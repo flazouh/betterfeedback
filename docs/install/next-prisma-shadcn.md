@@ -3,8 +3,9 @@
 This is the first BetterFeedback proof path: Next.js App Router, Prisma, Postgres, React, and an app-owned shadcn-style component surface.
 
 When a host app already has shadcn/ui, use its local primitives, tokens, and CSS variables. When it
-does not, BetterFeedback falls back to the Luminar-styled starter surface: Matter font, dark
-cinematic canvas, iris gradient accents, 18px panels, and pill controls.
+does not, BetterFeedback falls back to the Godmode/Luminar starter surface: shadcn `new-york`
+geometry, token-driven colors from the shared Godmode UI package, borderless cards, tight radius,
+and the iris gradient reserved for brand accents.
 
 The intended experience is five-minute setup plus a short agent handoff for app-specific glue.
 

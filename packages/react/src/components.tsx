@@ -14,14 +14,14 @@ const styles = {
   root: {
     position: "relative",
     overflow: "hidden",
-    borderRadius: 18,
-    padding: 18,
+    borderRadius: 12,
+    padding: 24,
     maxWidth: 680,
-    background:
-      "radial-gradient(circle at 8% 0%, rgba(255, 154, 209, 0.22), transparent 34%), radial-gradient(circle at 95% 8%, rgba(169, 194, 255, 0.18), transparent 32%), #101015",
-    color: "#e9e9f2",
-    fontFamily: "Matter, Inter, ui-sans-serif, system-ui, sans-serif",
-    boxShadow: "0 50px 120px -34px rgba(0, 0, 0, 0.82)"
+    background: "var(--card, #fbf9ff)",
+    color: "var(--card-foreground, #0d0d0d)",
+    fontFamily:
+      "var(--font-sans, Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif)",
+    boxShadow: "0 8px 40px rgba(13, 13, 13, 0.12)"
   },
   header: {
     display: "flex",
@@ -36,12 +36,12 @@ const styles = {
     margin: 0,
     fontSize: 22,
     lineHeight: 1.25,
-    fontWeight: 500,
-    letterSpacing: "-0.01em"
+    fontWeight: 600,
+    letterSpacing: "-0.02em"
   },
   description: {
     margin: "6px 0 0",
-    color: "#aeb0c4",
+    color: "var(--muted-foreground, #696574)",
     fontSize: 14,
     lineHeight: 1.45
   },
@@ -56,52 +56,53 @@ const styles = {
     width: "100%",
     minWidth: 0,
     boxSizing: "border-box",
-    border: 0,
-    borderRadius: 999,
-    padding: "11px 14px",
+    border: "1px solid var(--input, #ded8ea)",
+    borderRadius: 4,
+    padding: "9px 12px",
     font: "inherit",
     fontSize: 14,
-    background: "rgba(255, 255, 255, 0.1)",
-    color: "#e9e9f2",
-    outlineColor: "#a9c2ff"
+    background: "var(--background, #f7f4ff)",
+    color: "var(--foreground, #111113)",
+    outlineColor: "var(--ring, #a9c2ff)"
   },
   textarea: {
     width: "100%",
     minWidth: 0,
     boxSizing: "border-box",
-    border: 0,
-    borderRadius: 18,
-    padding: "12px 14px",
+    border: "1px solid var(--input, #ded8ea)",
+    borderRadius: 8,
+    padding: "10px 12px",
     font: "inherit",
     fontSize: 14,
     minHeight: 76,
     resize: "vertical",
-    background: "rgba(255, 255, 255, 0.1)",
-    color: "#e9e9f2",
-    outlineColor: "#a9c2ff"
+    background: "var(--background, #f7f4ff)",
+    color: "var(--foreground, #111113)",
+    outlineColor: "var(--ring, #a9c2ff)"
   },
   button: {
     justifySelf: "start",
     border: 0,
-    borderRadius: 999,
-    background: "linear-gradient(135deg, #ff9ad1 0%, #a9c2ff 52%, #ffc69d 100%)",
-    color: "#0d0d0d",
-    padding: "10px 16px",
+    borderRadius: 4,
+    background: "var(--primary, #171719)",
+    color: "var(--primary-foreground, #fbf9ff)",
+    minHeight: 36,
+    padding: "8px 16px",
     font: "inherit",
     fontSize: 14,
     fontWeight: 500,
     cursor: "pointer"
   },
   muted: {
-    color: "#aeb0c4",
+    color: "var(--muted-foreground, #696574)",
     fontSize: 13,
     position: "relative",
     zIndex: 1
   },
   error: {
-    background: "rgba(255, 154, 209, 0.14)",
-    color: "#ffd8ec",
-    borderRadius: 18,
+    background: "color-mix(in srgb, var(--destructive, #b42318) 12%, transparent)",
+    color: "var(--destructive, #b42318)",
+    borderRadius: 8,
     padding: "8px 10px",
     fontSize: 13,
     position: "relative",
@@ -120,19 +121,19 @@ const styles = {
     display: "grid",
     gridTemplateColumns: "74px minmax(0, 1fr)",
     gap: 12,
-    borderRadius: 18,
+    borderRadius: 8,
     padding: 12,
     alignItems: "start",
-    background: "rgba(255, 255, 255, 0.08)"
+    background: "var(--muted, #f1eef8)"
   },
   score: {
     display: "grid",
     placeItems: "center",
     minHeight: 42,
-    borderRadius: 999,
-    background: "#0d0d0d",
-    color: "#e9e9f2",
-    fontWeight: 500,
+    borderRadius: 8,
+    background: "var(--background, #f7f4ff)",
+    color: "var(--foreground, #111113)",
+    fontWeight: 600,
     fontVariantNumeric: "tabular-nums"
   },
   voteGroup: {
@@ -144,9 +145,9 @@ const styles = {
   clearVoteButton: {
     gridColumn: "1 / -1",
     border: 0,
-    borderRadius: 999,
-    background: "rgba(255, 255, 255, 0.08)",
-    color: "#aeb0c4",
+    borderRadius: 4,
+    background: "var(--secondary, #ede9f7)",
+    color: "var(--secondary-foreground, #171719)",
     minHeight: 24,
     padding: 0,
     cursor: "pointer",
@@ -156,9 +157,9 @@ const styles = {
   },
   voteButton: {
     border: 0,
-    borderRadius: 999,
-    background: "rgba(255, 255, 255, 0.1)",
-    color: "#e9e9f2",
+    borderRadius: 4,
+    background: "var(--secondary, #ede9f7)",
+    color: "var(--secondary-foreground, #171719)",
     minWidth: 22,
     minHeight: 32,
     padding: 0,
@@ -166,9 +167,9 @@ const styles = {
     lineHeight: 1
   },
   activeVoteButton: {
-    background: "linear-gradient(135deg, #ff9ad1 0%, #a9c2ff 52%, #ffc69d 100%)",
-    color: "#0d0d0d",
-    fontWeight: 500
+    background: "var(--primary, #171719)",
+    color: "var(--primary-foreground, #fbf9ff)",
+    fontWeight: 600
   },
   itemTitle: {
     margin: 0,
@@ -178,13 +179,13 @@ const styles = {
   },
   itemDescription: {
     margin: "5px 0 0",
-    color: "#c4c6d4",
+    color: "var(--foreground, #111113)",
     fontSize: 13,
     lineHeight: 1.45
   },
   itemMeta: {
     margin: "3px 0 0",
-    color: "#aeb0c4",
+    color: "var(--muted-foreground, #696574)",
     fontSize: 12
   },
   comments: {
@@ -194,12 +195,12 @@ const styles = {
   },
   comment: {
     margin: 0,
-    color: "#d9dae6",
+    color: "var(--foreground, #111113)",
     fontSize: 13,
     lineHeight: 1.45
   },
   commentMeta: {
-    color: "#aeb0c4",
+    color: "var(--muted-foreground, #696574)",
     fontSize: 12
   },
   commentForm: {
@@ -212,20 +213,20 @@ const styles = {
     width: "100%",
     minWidth: 0,
     boxSizing: "border-box",
-    border: 0,
-    borderRadius: 999,
-    padding: "8px 11px",
+    border: "1px solid var(--input, #ded8ea)",
+    borderRadius: 4,
+    padding: "7px 10px",
     font: "inherit",
     fontSize: 13,
-    background: "rgba(255, 255, 255, 0.1)",
-    color: "#e9e9f2",
-    outlineColor: "#a9c2ff"
+    background: "var(--background, #f7f4ff)",
+    color: "var(--foreground, #111113)",
+    outlineColor: "var(--ring, #a9c2ff)"
   },
   commentButton: {
     border: 0,
-    borderRadius: 999,
-    background: "rgba(255, 255, 255, 0.14)",
-    color: "#e9e9f2",
+    borderRadius: 4,
+    background: "var(--secondary, #ede9f7)",
+    color: "var(--secondary-foreground, #171719)",
     padding: "8px 12px",
     font: "inherit",
     fontSize: 13,
