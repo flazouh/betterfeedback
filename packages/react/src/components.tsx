@@ -358,7 +358,8 @@ export const FeedbackWidget = ({
                 <p style={styles.itemTitle}>{item.title}</p>
                 {item.description ? <p style={styles.itemDescription}>{item.description}</p> : null}
                 <p style={styles.itemMeta}>
-                  {item.author?.displayName ?? "Anonymous"} · {item.visibility}
+                  {item.author?.displayName ?? "Anonymous"} · {item.visibility} · {item.commentCount}{" "}
+                  {item.commentCount === 1 ? "comment" : "comments"}
                 </p>
                 <div style={styles.comments}>
                   {(state.commentsByFeedbackId[item.id] ?? []).map((comment) => (

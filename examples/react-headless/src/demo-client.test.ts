@@ -55,4 +55,8 @@ test("demo client submits and lists feedback through local route handlers", asyn
   expect(comments.ok && comments.data.comments.map((comment) => comment.body)).toEqual([
     "This is the loop we want in the first demo."
   ]);
+  expect(
+    listed.ok &&
+      listed.data.feedback.find((item) => item.title === "Screenshot-ready demo")?.commentCount
+  ).toBe(1);
 });

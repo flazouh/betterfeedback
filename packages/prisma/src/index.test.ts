@@ -66,6 +66,17 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
   const comments: CommentRow[] = [];
   const votes: { feedbackId: string; voterId: string; value: 1 | -1 }[] = [];
   const activity: unknown[] = [];
+  const withCommentCount = <T extends NonNullable<FeedbackRow>>(item: T): T => ({
+    ...item,
+    _count: {
+      comments: comments.filter(
+        (comment) =>
+          comment.feedbackId === item.id &&
+          comment.visibility === "visible" &&
+          equalJson(comment.scope, item.scope)
+      ).length
+    }
+  });
 
   return {
     activity,
@@ -100,14 +111,15 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
 
         if (!where?.id) return null;
 
-        return (
+        const row =
           feedback.find(
             (item) =>
               item.id === where.id &&
               (!where.visibility || item.visibility === where.visibility) &&
               equalJson(item.scope, where.scope)
-          ) ?? null
-        );
+          ) ?? null;
+
+        return row ? withCommentCount(row) : null;
       },
       async create(args) {
         const data = (args as { data: Record<string, unknown> }).data;
@@ -127,16 +139,18 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
           updatedAt: createdAt
         };
         feedback.push(row);
-        return row;
+        return withCommentCount(row);
       },
       async findMany(args) {
         const where = (args as { where: { boardId: string; visibility: string; scope: unknown } }).where;
-        return feedback.filter(
-          (item) =>
-            item.boardId === where.boardId &&
-            item.visibility === where.visibility &&
-            equalJson(item.scope, where.scope)
-        );
+        return feedback
+          .filter(
+            (item) =>
+              item.boardId === where.boardId &&
+              item.visibility === where.visibility &&
+              equalJson(item.scope, where.scope)
+          )
+          .map(withCommentCount);
       },
       async update(args) {
         const input = args as {
@@ -152,7 +166,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         row.upvotes = input.data.upvotes;
         row.downvotes = input.data.downvotes;
         row.score = input.data.score;
-        return row;
+        return withCommentCount(row);
       }
     },
     betterFeedbackVote: {
@@ -380,6 +394,7 @@ test("persists comments through the Prisma repository contract", async () => {
     body: "This needs a screenshot and a reproduction."
   });
   const listed = await listComments(config, { feedbackId: created.feedback.id });
+  const feedback = await listFeedback(config, { boardSlug: "feedback" });
 
   expect(commented).toMatchObject({
     ok: true,
@@ -394,5 +409,9 @@ test("persists comments through the Prisma repository contract", async () => {
   expect(listed.ok && listed.comments.map((comment) => comment.body)).toEqual([
     "This needs a screenshot and a reproduction."
   ]);
+  expect(feedback).toMatchObject({
+    ok: true,
+    feedback: [{ id: "feedback_1", commentCount: 1 }]
+  });
   expect(prisma.comments).toHaveLength(1);
 });

@@ -48,6 +48,7 @@ export type FeedbackItem = {
   upvotes: number;
   downvotes: number;
   score: number;
+  commentCount: number;
   currentUserVote?: VoteValue | null;
   createdAt: string;
   updatedAt: string;

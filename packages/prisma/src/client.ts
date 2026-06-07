@@ -55,6 +55,9 @@ type PrismaFeedbackRow = {
   upvotes: number;
   downvotes: number;
   score: number;
+  _count?: {
+    comments?: number;
+  };
   createdAt: Date | string;
   updatedAt: Date | string;
 };
@@ -173,6 +176,7 @@ const mapFeedback = (row: PrismaFeedbackRow): FeedbackItem => {
     upvotes: row.upvotes,
     downvotes: row.downvotes,
     score: row.score,
+    commentCount: row._count?.comments ?? 0,
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)
   };
@@ -260,7 +264,8 @@ export const createPrismaBetterFeedbackRepository = (
             }
           : {}),
         ...(input.scope ? { scope: input.scope } : {})
-      }
+      },
+      include: { _count: { select: { comments: true } } }
     });
 
     return mapFeedback(row);
@@ -272,7 +277,8 @@ export const createPrismaBetterFeedbackRepository = (
         id,
         visibility: "visible",
         scope: scopeWhere(scope ?? undefined, options.scopeJsonEquals)
-      }
+      },
+      include: { _count: { select: { comments: true } } }
     });
 
     return row ? mapFeedback(row) : null;
@@ -285,7 +291,8 @@ export const createPrismaBetterFeedbackRepository = (
         visibility: "visible",
         ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
       },
-      orderBy: [{ score: "desc" }, { createdAt: "desc" }]
+      orderBy: [{ score: "desc" }, { createdAt: "desc" }],
+      include: { _count: { select: { comments: true } } }
     });
 
     const feedback = rows.map(mapFeedback);
@@ -355,7 +362,8 @@ export const createPrismaBetterFeedbackRepository = (
           upvotes,
           downvotes,
           score: upvotes - downvotes
-        }
+        },
+        include: { _count: { select: { comments: true } } }
       });
 
       return {

@@ -30,6 +30,7 @@ demoData.feedback = [
     upvotes: 18,
     downvotes: 2,
     score: 16,
+    commentCount: 1,
     createdAt: "2026-06-07T08:00:00.000Z",
     updatedAt: "2026-06-07T08:18:00.000Z"
   },
@@ -50,6 +51,7 @@ demoData.feedback = [
     upvotes: 9,
     downvotes: 1,
     score: 8,
+    commentCount: 1,
     createdAt: "2026-06-07T07:35:00.000Z",
     updatedAt: "2026-06-07T08:05:00.000Z"
   }

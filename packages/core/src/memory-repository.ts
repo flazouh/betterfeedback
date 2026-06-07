@@ -93,7 +93,8 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
 
   async getFeedbackById(id: string, scope?: ScopeRef | null): Promise<FeedbackItem | null> {
     const normalizedScope = scope ?? undefined;
-    return this.data.feedback.find((item) => item.id === id && sameScope(item.scope, normalizedScope)) ?? null;
+    const item = this.data.feedback.find((feedback) => feedback.id === id && sameScope(feedback.scope, normalizedScope));
+    return item ? this.#withResponseState(item, { scope: normalizedScope }) : null;
   }
 
   async createFeedback(input: FeedbackCreateRecord): Promise<FeedbackItem> {
@@ -109,6 +110,7 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
       upvotes: 0,
       downvotes: 0,
       score: 0,
+      commentCount: 0,
       createdAt: timestamp,
       updatedAt: timestamp
     };
@@ -126,30 +128,19 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
     }
 
     this.data.feedback.push(item);
-    return item;
+    return this.#withResponseState(item, { scope: input.scope });
   }
 
   async listFeedback(query: FeedbackListQuery): Promise<FeedbackItem[]> {
     return this.data.feedback
       .filter((item) => item.boardId === query.boardId && sameScope(item.scope, query.scope))
-      .map((item) => {
-        if (!query.voterId) {
-          return item;
-        }
-
-        const vote = this.data.votes.find(
-          (record) => record.feedbackId === item.id && record.voterId === query.voterId
-        );
-
-        return {
-          ...item,
-          currentUserVote: vote?.value ?? null
-        };
-      });
+      .map((item) => this.#withResponseState(item, query));
   }
 
   async setVote(input: VoteSetRecord): Promise<FeedbackItem> {
-    const item = await this.getFeedbackById(input.feedbackId, input.scope);
+    const item = this.data.feedback.find(
+      (feedback) => feedback.id === input.feedbackId && sameScope(feedback.scope, input.scope)
+    );
 
     if (!item) {
       throw new Error("Feedback item not found");
@@ -198,13 +189,15 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
     item.updatedAt = timestamp;
 
     return {
-      ...item,
+      ...this.#withResponseState(item, { scope: input.scope }),
       currentUserVote: input.value
     };
   }
 
   async createComment(input: CommentCreateRecord): Promise<CommentRecord> {
-    const feedback = await this.getFeedbackById(input.feedbackId, input.scope);
+    const feedback = this.data.feedback.find(
+      (item) => item.id === input.feedbackId && sameScope(item.scope, input.scope)
+    );
 
     if (!feedback) {
       throw new Error("Feedback item not found");
@@ -231,6 +224,7 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
     }
 
     this.data.comments.push(comment);
+    feedback.commentCount = this.#visibleCommentCount(feedback.id, input.scope);
     feedback.updatedAt = timestamp;
     return comment;
   }
@@ -246,5 +240,31 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
 
   async recordActivity(event: ActivityEvent): Promise<void> {
     this.data.activity.push(event);
+  }
+
+  #visibleCommentCount(feedbackId: string, scope?: ScopeRef): number {
+    return this.data.comments.filter(
+      (comment) =>
+        comment.feedbackId === feedbackId &&
+        comment.visibility === "visible" &&
+        sameScope(comment.scope, scope)
+    ).length;
+  }
+
+  #withResponseState(
+    item: FeedbackItem,
+    query: { voterId?: string; scope?: ScopeRef | undefined }
+  ): FeedbackItem {
+    const vote = query.voterId
+      ? this.data.votes.find(
+          (record) => record.feedbackId === item.id && record.voterId === query.voterId
+        )
+      : undefined;
+
+    return {
+      ...item,
+      commentCount: this.#visibleCommentCount(item.id, query.scope),
+      ...(query.voterId ? { currentUserVote: vote?.value ?? null } : {})
+    };
   }
 }

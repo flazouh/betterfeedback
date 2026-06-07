@@ -134,6 +134,11 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
         ...current,
         [input.feedbackId]: [...(current[input.feedbackId] ?? []), result.data.comment]
       }));
+      setFeedback((current) =>
+        current.map((item) =>
+          item.id === input.feedbackId ? { ...item, commentCount: item.commentCount + 1 } : item
+        )
+      );
       setError(null);
       return true;
     },

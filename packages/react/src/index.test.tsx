@@ -17,6 +17,7 @@ const feedbackItem: FeedbackItem = {
   upvotes: 3,
   downvotes: 1,
   score: 2,
+  commentCount: 1,
   createdAt: "2026-06-07T00:00:00.000Z",
   updatedAt: "2026-06-07T00:00:00.000Z"
 };

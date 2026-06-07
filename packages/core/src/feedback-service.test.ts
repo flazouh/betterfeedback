@@ -58,7 +58,8 @@ test("creates feedback with an author snapshot and activity event", async () => 
     },
     upvotes: 0,
     downvotes: 0,
-    score: 0
+    score: 0,
+    commentCount: 0
   });
 
   expect(repository.data.activity).toHaveLength(1);
@@ -216,7 +217,7 @@ test("votes on feedback with upvote and downvote counts", async () => {
   const listedAfterUpvote = await listFeedback(config, { boardSlug: "feedback" });
   expect(listedAfterUpvote).toMatchObject({
     ok: true,
-    feedback: [{ currentUserVote: 1 }]
+    feedback: [{ upvotes: 1, downvotes: 0, score: 1, currentUserVote: 1 }]
   });
 
   const downvoted = await voteFeedback(config, { feedbackId: created.feedback.id, value: -1 });
@@ -285,6 +286,12 @@ test("creates and lists comments on feedback", async () => {
   expect(listed.ok && listed.comments.map((item) => item.body)).toEqual([
     "This should connect to GitHub issues next."
   ]);
+
+  const feedback = await listFeedback(config, { boardSlug: "feedback" });
+  expect(feedback).toMatchObject({
+    ok: true,
+    feedback: [{ id: "feedback_1", commentCount: 1 }]
+  });
 });
 
 test("fails closed when commenting permission is denied", async () => {

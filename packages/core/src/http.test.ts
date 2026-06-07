@@ -76,6 +76,7 @@ test("maps successful create feedback results", () => {
         upvotes: 0,
         downvotes: 0,
         score: 0,
+        commentCount: 0,
         createdAt: "2026-06-07T00:00:00.000Z",
         updatedAt: "2026-06-07T00:00:00.000Z"
       }
@@ -127,6 +128,7 @@ test("maps successful vote feedback results", () => {
         upvotes: 0,
         downvotes: 1,
         score: -1,
+        commentCount: 0,
         createdAt: "2026-06-07T00:00:00.000Z",
         updatedAt: "2026-06-07T00:00:00.000Z"
       }
