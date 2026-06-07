@@ -8,6 +8,7 @@ export type {
   BetterFeedbackFetch,
   BetterFeedbackMergeRequest,
   BetterFeedbackModerationRequest,
+  BetterFeedbackNotificationPreferenceRequest,
   BetterFeedbackStatusRequest,
   BetterFeedbackVoteRequest
 } from "./client";

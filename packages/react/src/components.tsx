@@ -188,6 +188,30 @@ const styles = {
     color: "var(--muted-foreground, #696574)",
     fontSize: 12
   },
+  itemToolbar: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: 8,
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 8
+  },
+  preferenceButton: {
+    border: "1px solid var(--border, #ded8ea)",
+    borderRadius: 4,
+    background: "var(--background, #f7f4ff)",
+    color: "var(--foreground, #111113)",
+    minHeight: 28,
+    padding: "5px 9px",
+    font: "inherit",
+    fontSize: 12,
+    fontWeight: 500,
+    cursor: "pointer"
+  },
+  mutedPreferenceButton: {
+    background: "var(--secondary, #ede9f7)",
+    color: "var(--muted-foreground, #696574)"
+  },
   comments: {
     display: "grid",
     gap: 6,
@@ -247,6 +271,8 @@ export const FeedbackWidget = ({
   const [feedbackTitle, setFeedbackTitle] = useState("");
   const [feedbackDescription, setFeedbackDescription] = useState("");
   const [commentBodies, setCommentBodies] = useState<Record<string, string>>({});
+  const [emailPreferences, setEmailPreferences] = useState<Record<string, boolean>>({});
+  const [savingPreferences, setSavingPreferences] = useState<Record<string, boolean>>({});
   const state = useBetterFeedback({
     ...(client ? { client } : {}),
     ...(endpoint ? { endpoint } : {})
@@ -277,6 +303,20 @@ export const FeedbackWidget = ({
 
     if (ok) {
       setCommentBodies((current) => ({ ...current, [feedbackId]: "" }));
+    }
+  };
+
+  const onPreferenceToggle = async (feedbackId: string, enabled: boolean) => {
+    setSavingPreferences((current) => ({ ...current, [feedbackId]: true }));
+    const ok = await state.setNotificationPreference({
+      feedbackId,
+      channel: "email",
+      enabled
+    });
+    setSavingPreferences((current) => ({ ...current, [feedbackId]: false }));
+
+    if (ok) {
+      setEmailPreferences((current) => ({ ...current, [feedbackId]: enabled }));
     }
   };
 
@@ -382,6 +422,30 @@ export const FeedbackWidget = ({
                   {item.author?.displayName ?? "Anonymous"} · {item.visibility} · {item.commentCount}{" "}
                   {item.commentCount === 1 ? "comment" : "comments"}
                 </p>
+                <div style={styles.itemToolbar}>
+                  <button
+                    type="button"
+                    aria-pressed={emailPreferences[item.id] === false}
+                    aria-label={
+                      emailPreferences[item.id] === false
+                        ? `Resume email updates for ${item.title}`
+                        : `Mute email updates for ${item.title}`
+                    }
+                    disabled={savingPreferences[item.id] === true}
+                    onClick={() => void onPreferenceToggle(item.id, emailPreferences[item.id] === false)}
+                    style={
+                      emailPreferences[item.id] === false
+                        ? { ...styles.preferenceButton, ...styles.mutedPreferenceButton }
+                        : styles.preferenceButton
+                    }
+                  >
+                    {savingPreferences[item.id] === true
+                      ? "Saving..."
+                      : emailPreferences[item.id] === false
+                      ? "Email muted"
+                      : "Email updates"}
+                  </button>
+                </div>
                 <div style={styles.comments}>
                   {(state.commentsByFeedbackId[item.id] ?? []).map((comment) => (
                     <p key={comment.id} style={styles.comment}>
