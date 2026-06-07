@@ -1,11 +1,12 @@
 import { BetterFeedbackWidget } from "@/betterfeedback/components/feedback-widget";
+import { BetterFeedbackModerationPanel } from "@/betterfeedback/components/moderation-panel";
 
 const proofPoints = [
   "App-owned route glue",
   "Capability permissions",
   "Host user snapshots",
   "Prisma schema artifacts",
-  "Voting and comments"
+  "Voting, comments, moderation"
 ];
 
 export default function Page() {
@@ -40,6 +41,10 @@ export default function Page() {
             <code>bun run doctor</code>
           </div>
         </aside>
+      </section>
+
+      <section className="admin-workspace" aria-label="BetterFeedback moderation">
+        <BetterFeedbackModerationPanel />
       </section>
     </main>
   );

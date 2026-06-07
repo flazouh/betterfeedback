@@ -350,6 +350,7 @@ test("moderates feedback status visibility lock duplicate and merge with activit
   });
   const hidden = await moderateFeedback(config, { feedbackId: source.feedback.id, action: "hide" });
   const listedAfterHide = await listFeedback(config, { boardSlug: "feedback" });
+  const moderationListAfterHide = await listFeedback(config, { boardSlug: "feedback", includeModerated: true });
   const shown = await moderateFeedback(config, { feedbackId: source.feedback.id, action: "show" });
   const locked = await moderateFeedback(config, { feedbackId: source.feedback.id, action: "lock" });
   const commentOnLocked = await createComment(config, {
@@ -369,6 +370,9 @@ test("moderates feedback status visibility lock duplicate and merge with activit
   expect(statusChanged).toMatchObject({ ok: true, feedback: { statusId: "status_planned" } });
   expect(hidden).toMatchObject({ ok: true, feedback: { visibility: "hidden" } });
   expect(listedAfterHide.ok && listedAfterHide.feedback.map((item) => item.id)).toEqual([target.feedback.id]);
+  expect(moderationListAfterHide.ok && moderationListAfterHide.feedback.map((item) => item.id)).toContain(
+    source.feedback.id
+  );
   expect(shown).toMatchObject({ ok: true, feedback: { visibility: "visible" } });
   expect(locked.ok && typeof locked.feedback.lockedAt).toBe("string");
   expect(commentOnLocked).toEqual({ ok: false, reason: "feedback_locked" });

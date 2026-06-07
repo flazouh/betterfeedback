@@ -138,7 +138,12 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
 
   async listFeedback(query: FeedbackListQuery): Promise<FeedbackItem[]> {
     return this.data.feedback
-      .filter((item) => item.boardId === query.boardId && item.visibility === "visible" && sameScope(item.scope, query.scope))
+      .filter(
+        (item) =>
+          item.boardId === query.boardId &&
+          (query.includeModerated || item.visibility === "visible") &&
+          sameScope(item.scope, query.scope)
+      )
       .map((item) => this.#withResponseState(item, query));
   }
 

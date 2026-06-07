@@ -226,7 +226,7 @@ export const listFeedback = async (
   const permission = await evaluatePermission(
     config.permissions,
     user,
-    "board.view",
+    input.includeModerated ? "feedback.moderate" : "board.view",
     resourceForBoard(board, scope.scope),
     { ...ctx, scope: scope.scope }
   );
@@ -240,6 +240,7 @@ export const listFeedback = async (
     feedback: await config.repository.listFeedback({
       boardId: board.id,
       ...(user ? { voterId: user.id } : {}),
+      ...(input.includeModerated ? { includeModerated: true } : {}),
       ...(scope.scope ? { scope: scope.scope } : {})
     })
   };

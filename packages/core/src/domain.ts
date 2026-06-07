@@ -91,6 +91,7 @@ export type CreateFeedbackInput = {
 
 export type ListFeedbackInput = {
   boardSlug: string;
+  includeModerated?: boolean;
 };
 
 export type VoteFeedbackInput = {

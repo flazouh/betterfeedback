@@ -11,6 +11,7 @@ This example includes the generated app-owned install surface:
 - `betterfeedback/*` adapter, route, scope, and UI files
 - `app/api/betterfeedback/feedback/route.ts`
 - `components.json` with shadcn `new-york` settings
+- a user feedback widget and moderator triage panel
 
 The runtime uses an in-memory repository seeded with feedback and moderation capabilities so the app
 can run without a Postgres service. The Prisma schema and migration artifacts are still present

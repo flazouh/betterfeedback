@@ -17,6 +17,7 @@ BetterFeedback does not send your users to a separate portal. It installs review
 - CLI commands: `init`, `doctor`, `status`, and additive `upgrade` / `upgrade --apply`, with terminal handoff prompts for coding agents.
 - Generated setup prompts for the app-specific glue a coding agent should finish.
 - Runnable React headless demo with seeded feedback, downvotes, and comments.
+- Runnable Next.js proof app with user feedback and moderator triage surfaces.
 
 ## First Install Path
 

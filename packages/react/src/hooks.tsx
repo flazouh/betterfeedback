@@ -5,6 +5,10 @@ import type {
   BetterFeedbackClientOptions,
   BetterFeedbackCommentRequest,
   BetterFeedbackCreateRequest,
+  BetterFeedbackDuplicateRequest,
+  BetterFeedbackMergeRequest,
+  BetterFeedbackModerationRequest,
+  BetterFeedbackStatusRequest,
   BetterFeedbackVoteRequest
 } from "./client";
 import { createBetterFeedbackClient, sortFeedbackForDisplay } from "./client";
@@ -12,6 +16,7 @@ import { createBetterFeedbackClient, sortFeedbackForDisplay } from "./client";
 export type UseBetterFeedbackOptions = BetterFeedbackClientOptions & {
   client?: BetterFeedbackClient;
   autoLoad?: boolean;
+  moderation?: boolean;
 };
 
 export type UseBetterFeedbackState = {
@@ -23,6 +28,10 @@ export type UseBetterFeedbackState = {
   refresh(): Promise<void>;
   submit(input: BetterFeedbackCreateRequest): Promise<boolean>;
   vote(input: BetterFeedbackVoteRequest): Promise<boolean>;
+  changeStatus(input: BetterFeedbackStatusRequest): Promise<boolean>;
+  moderate(input: BetterFeedbackModerationRequest): Promise<boolean>;
+  markDuplicate(input: BetterFeedbackDuplicateRequest): Promise<boolean>;
+  merge(input: BetterFeedbackMergeRequest): Promise<boolean>;
   loadComments(feedbackId: string): Promise<void>;
   comment(input: BetterFeedbackCommentRequest): Promise<boolean>;
 };
@@ -40,7 +49,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const result = await client.list();
+    const result = await client.list(options.moderation ? { moderation: true } : undefined);
 
     if (result.ok) {
       const sorted = sortFeedbackForDisplay(result.data.feedback);
@@ -63,7 +72,15 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     }
 
     setLoading(false);
-  }, [client]);
+  }, [client, options.moderation]);
+
+  const replaceFeedback = useCallback((nextFeedback: FeedbackItem) => {
+    setFeedback((current) =>
+      sortFeedbackForDisplay(
+        current.map((item) => (item.id === nextFeedback.id ? nextFeedback : item))
+      )
+    );
+  }, []);
 
   const submit = useCallback(
     async (input: BetterFeedbackCreateRequest) => {
@@ -92,15 +109,75 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
         return false;
       }
 
-      setFeedback((current) =>
-        sortFeedbackForDisplay(
-          current.map((item) => (item.id === result.data.feedback.id ? result.data.feedback : item))
-        )
-      );
+      replaceFeedback(result.data.feedback);
       setError(null);
       return true;
     },
-    [client]
+    [client, replaceFeedback]
+  );
+
+  const changeStatus = useCallback(
+    async (input: BetterFeedbackStatusRequest) => {
+      const result = await client.changeStatus(input);
+
+      if (!result.ok) {
+        setError(result);
+        return false;
+      }
+
+      replaceFeedback(result.data.feedback);
+      setError(null);
+      return true;
+    },
+    [client, replaceFeedback]
+  );
+
+  const moderate = useCallback(
+    async (input: BetterFeedbackModerationRequest) => {
+      const result = await client.moderate(input);
+
+      if (!result.ok) {
+        setError(result);
+        return false;
+      }
+
+      replaceFeedback(result.data.feedback);
+      setError(null);
+      return true;
+    },
+    [client, replaceFeedback]
+  );
+
+  const markDuplicate = useCallback(
+    async (input: BetterFeedbackDuplicateRequest) => {
+      const result = await client.markDuplicate(input);
+
+      if (!result.ok) {
+        setError(result);
+        return false;
+      }
+
+      replaceFeedback(result.data.feedback);
+      setError(null);
+      return true;
+    },
+    [client, replaceFeedback]
+  );
+
+  const merge = useCallback(
+    async (input: BetterFeedbackMergeRequest) => {
+      const result = await client.merge(input);
+
+      if (!result.ok) {
+        setError(result);
+        return false;
+      }
+
+      replaceFeedback(result.data.feedback);
+      setError(null);
+      return true;
+    },
+    [client, replaceFeedback]
   );
 
   const loadComments = useCallback(
@@ -160,6 +237,10 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     refresh,
     submit,
     vote,
+    changeStatus,
+    moderate,
+    markDuplicate,
+    merge,
     loadComments,
     comment
   };

@@ -247,7 +247,10 @@ export const decodeCreateFeedbackInput = (
   };
 };
 
-export const createListFeedbackInput = (boardSlug: string): ListFeedbackInput => ({ boardSlug });
+export const createListFeedbackInput = (boardSlug: string, includeModerated = false): ListFeedbackInput => ({
+  boardSlug,
+  ...(includeModerated ? { includeModerated: true } : {})
+});
 
 export const decodeVoteFeedbackInput = (value: unknown): VoteFeedbackInput | BetterFeedbackApiError => {
   const decoded = Schema.decodeUnknownEither(VoteFeedbackBodySchema)(value);

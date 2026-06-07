@@ -158,6 +158,10 @@ test("PATCH moderates feedback through the core service", async () => {
       body: JSON.stringify({ feedbackId, action: "hide" })
     })
   );
+  const publicListAfterHide = await handlers.GET(new Request("https://app.test/api/betterfeedback/feedback"));
+  const moderationListAfterHide = await handlers.GET(
+    new Request("https://app.test/api/betterfeedback/feedback?moderation=1")
+  );
   const duplicate = await handlers.PATCH(
     new Request("https://app.test/api/betterfeedback/feedback", {
       method: "PATCH",
@@ -180,6 +184,14 @@ test("PATCH moderates feedback through the core service", async () => {
   expect(await json(hidden)).toMatchObject({
     ok: true,
     data: { feedback: { id: feedbackId, visibility: "hidden" } }
+  });
+  expect(await json(publicListAfterHide)).toMatchObject({
+    ok: true,
+    data: { feedback: [{ id: targetFeedbackId }] }
+  });
+  expect(await json(moderationListAfterHide)).toMatchObject({
+    ok: true,
+    data: { feedback: [{ id: feedbackId }, { id: targetFeedbackId }] }
   });
   expect(duplicate.status).toBe(200);
   expect(await json(duplicate)).toMatchObject({

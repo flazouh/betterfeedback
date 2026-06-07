@@ -59,7 +59,7 @@ export type BetterFeedbackMergeRequest = {
 };
 
 export type BetterFeedbackClient = {
-  list(): Promise<BetterFeedbackApiResponse<FeedbackListPayload>>;
+  list(options?: { moderation?: boolean }): Promise<BetterFeedbackApiResponse<FeedbackListPayload>>;
   create(input: BetterFeedbackCreateRequest): Promise<BetterFeedbackApiResponse<FeedbackCreatePayload>>;
   vote(input: BetterFeedbackVoteRequest): Promise<BetterFeedbackApiResponse<FeedbackVotePayload>>;
   changeStatus(input: BetterFeedbackStatusRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
@@ -92,9 +92,10 @@ export const createBetterFeedbackClient = (
   const fetcher = options.fetch ?? globalThis.fetch.bind(globalThis);
 
   return {
-    async list() {
+    async list(listOptions) {
+      const url = listOptions?.moderation ? `${endpoint}?moderation=1` : endpoint;
       return parseJson<FeedbackListPayload>(
-        await fetcher(endpoint, {
+        await fetcher(url, {
           method: "GET",
           headers: { accept: "application/json" }
         })

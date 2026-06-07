@@ -90,6 +90,10 @@ test("client lists and creates feedback through the configured endpoint", async 
     ok: true,
     data: { feedback: [{ id: "feedback_1" }] }
   });
+  await expect(client.list({ moderation: true })).resolves.toMatchObject({
+    ok: true,
+    data: { feedback: [{ id: "feedback_1" }] }
+  });
   await expect(client.create({ title: "Add GitHub issue linking" })).resolves.toMatchObject({
     ok: true,
     data: { feedback: { id: "feedback_1" } }
@@ -129,6 +133,7 @@ test("client lists and creates feedback through the configured endpoint", async 
 
   expect(calls.map((call) => [call.input, call.init?.method])).toEqual([
     ["/custom-feedback", "GET"],
+    ["/custom-feedback?moderation=1", "GET"],
     ["/custom-feedback", "POST"],
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PATCH"],
@@ -139,14 +144,14 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback", "PUT"],
     ["/custom-feedback?feedbackId=feedback_1", "GET"]
   ]);
-  expect(calls[1]?.init?.body).toBe(JSON.stringify({ title: "Add GitHub issue linking" }));
-  expect(calls[2]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: -1 }));
-  expect(calls[3]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: null }));
-  expect(calls[4]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", statusId: "status_planned" }));
-  expect(calls[5]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", action: "hide" }));
-  expect(calls[6]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" }));
-  expect(calls[7]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", targetFeedbackId: "feedback_2" }));
-  expect(calls[8]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
+  expect(calls[2]?.init?.body).toBe(JSON.stringify({ title: "Add GitHub issue linking" }));
+  expect(calls[3]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: -1 }));
+  expect(calls[4]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: null }));
+  expect(calls[5]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", statusId: "status_planned" }));
+  expect(calls[6]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", action: "hide" }));
+  expect(calls[7]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" }));
+  expect(calls[8]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", targetFeedbackId: "feedback_2" }));
+  expect(calls[9]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
 });
 
 test("client returns invalid_request for malformed API JSON", async () => {

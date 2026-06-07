@@ -15,6 +15,7 @@ export type FeedbackListQuery = {
   boardId: string;
   voterId?: string;
   scope?: ScopeRef;
+  includeModerated?: boolean;
 };
 
 export type VoteSetRecord = {

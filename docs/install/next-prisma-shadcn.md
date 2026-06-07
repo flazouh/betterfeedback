@@ -126,6 +126,8 @@ export default function SupportPanel() {
 
 The wrapper is app-owned. Replace the starter component with local shadcn primitives when you want full visual fit.
 
+Moderator surfaces can use the same endpoint with `?moderation=1` for permission-gated lists that include hidden and deleted feedback.
+
 ## 7. Run Doctor
 
 ```bash

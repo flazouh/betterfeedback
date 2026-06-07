@@ -91,6 +91,8 @@ const statusFor = (body: BetterFeedbackApiResponse<unknown>): number => {
     case "feedback_locked":
       return 409;
   }
+
+  return 500;
 };
 
 const headersToContext = (headers: Headers): NonNullable<RequestContext["headers"]> => {
@@ -143,13 +145,14 @@ export const createBetterFeedbackRouteHandlers = (
 
       const url = new URL(request.url);
       const feedbackId = url.searchParams.get("feedbackId");
+      const includeModerated = url.searchParams.get("moderation") === "1";
 
       if (feedbackId) {
         const result = await listComments(config, createListCommentsInput(feedbackId), ctx);
         return jsonResponse<FeedbackCommentsPayload>(mapListCommentsResult(result));
       }
 
-      const result = await listFeedback(config, createListFeedbackInput(boardSlug), ctx);
+      const result = await listFeedback(config, createListFeedbackInput(boardSlug, includeModerated), ctx);
       return jsonResponse(mapListFeedbackResult(result));
     },
 

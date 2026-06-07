@@ -341,7 +341,7 @@ export const createPrismaBetterFeedbackRepository = (
     const rows = await prisma.betterFeedbackFeedback.findMany({
       where: {
         boardId: query.boardId,
-        visibility: "visible",
+        ...(query.includeModerated ? {} : { visibility: "visible" }),
         ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
       },
       orderBy: [{ score: "desc" }, { createdAt: "desc" }],
