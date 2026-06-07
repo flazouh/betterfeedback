@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { BetterFeedbackApiError, CommentRecord, FeedbackItem } from "@betterfeedback/core";
+import type { AttachmentRecord, BetterFeedbackApiError, CommentRecord, FeedbackItem } from "@betterfeedback/core";
 import type {
+  BetterFeedbackAttachmentRequest,
   BetterFeedbackClient,
   BetterFeedbackClientOptions,
   BetterFeedbackCommentRequest,
@@ -26,6 +27,7 @@ export type UseBetterFeedbackState = {
   submitting: boolean;
   error: BetterFeedbackApiError | null;
   commentsByFeedbackId: Record<string, CommentRecord[]>;
+  attachmentsByFeedbackId: Record<string, AttachmentRecord[]>;
   refresh(): Promise<void>;
   submit(input: BetterFeedbackCreateRequest): Promise<boolean>;
   vote(input: BetterFeedbackVoteRequest): Promise<boolean>;
@@ -36,6 +38,9 @@ export type UseBetterFeedbackState = {
   setNotificationPreference(input: BetterFeedbackNotificationPreferenceRequest): Promise<boolean>;
   loadComments(feedbackId: string): Promise<void>;
   comment(input: BetterFeedbackCommentRequest): Promise<boolean>;
+  loadAttachments(feedbackId: string): Promise<void>;
+  createAttachment(input: BetterFeedbackAttachmentRequest): Promise<boolean>;
+  getAttachmentAccess(attachmentId: string): Promise<AttachmentRecord | null>;
 };
 
 export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBetterFeedbackState => {
@@ -48,6 +53,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<BetterFeedbackApiError | null>(null);
   const [commentsByFeedbackId, setCommentsByFeedbackId] = useState<Record<string, CommentRecord[]>>({});
+  const [attachmentsByFeedbackId, setAttachmentsByFeedbackId] = useState<Record<string, AttachmentRecord[]>>({});
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -58,16 +64,25 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
       setFeedback(sorted);
 
       const nextComments: Record<string, CommentRecord[]> = {};
+      const nextAttachments: Record<string, AttachmentRecord[]> = {};
       await Promise.all(
         sorted.map(async (item) => {
-          const comments = await client.listComments(item.id);
+          const [comments, attachments] = await Promise.all([
+            client.listComments(item.id),
+            client.listAttachments(item.id)
+          ]);
 
           if (comments.ok) {
             nextComments[item.id] = comments.data.comments;
           }
+
+          if (attachments.ok) {
+            nextAttachments[item.id] = attachments.data.attachments;
+          }
         })
       );
       setCommentsByFeedbackId(nextComments);
+      setAttachmentsByFeedbackId(nextAttachments);
       setError(null);
     } else {
       setError(result);
@@ -239,6 +254,58 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     [client]
   );
 
+  const loadAttachments = useCallback(
+    async (feedbackId: string) => {
+      const result = await client.listAttachments(feedbackId);
+
+      if (!result.ok) {
+        setError(result);
+        return;
+      }
+
+      setAttachmentsByFeedbackId((current) => ({
+        ...current,
+        [feedbackId]: result.data.attachments
+      }));
+      setError(null);
+    },
+    [client]
+  );
+
+  const createAttachment = useCallback(
+    async (input: BetterFeedbackAttachmentRequest) => {
+      const result = await client.createAttachment(input);
+
+      if (!result.ok) {
+        setError(result);
+        return false;
+      }
+
+      setAttachmentsByFeedbackId((current) => ({
+        ...current,
+        [input.feedbackId]: [...(current[input.feedbackId] ?? []), result.data.attachment]
+      }));
+      setError(null);
+      return true;
+    },
+    [client]
+  );
+
+  const getAttachmentAccess = useCallback(
+    async (attachmentId: string) => {
+      const result = await client.getAttachmentAccess(attachmentId);
+
+      if (!result.ok) {
+        setError(result);
+        return null;
+      }
+
+      setError(null);
+      return result.data.attachment;
+    },
+    [client]
+  );
+
   useEffect(() => {
     if (options.autoLoad ?? true) {
       void refresh();
@@ -251,6 +318,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     submitting,
     error,
     commentsByFeedbackId,
+    attachmentsByFeedbackId,
     refresh,
     submit,
     vote,
@@ -260,6 +328,9 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     merge,
     setNotificationPreference,
     loadComments,
-    comment
+    comment,
+    loadAttachments,
+    createAttachment,
+    getAttachmentAccess
   };
 };

@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties, type FormEvent } from "react";
+import { useId, useState, type CSSProperties, type ChangeEvent, type FormEvent } from "react";
 import type { BetterFeedbackClient } from "./client";
 import { useBetterFeedback } from "./hooks";
 
@@ -212,6 +212,36 @@ const styles = {
     background: "var(--secondary, #ede9f7)",
     color: "var(--muted-foreground, #696574)"
   },
+  attachmentInput: {
+    width: 170,
+    maxWidth: "100%",
+    color: "var(--muted-foreground, #696574)",
+    font: "inherit",
+    fontSize: 12,
+    marginLeft: 6
+  },
+  attachments: {
+    display: "grid",
+    gap: 6,
+    marginTop: 10
+  },
+  attachment: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: 6,
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: 6,
+    padding: "7px 9px",
+    background: "var(--background, #f7f4ff)",
+    color: "var(--foreground, #111113)",
+    fontSize: 12
+  },
+  attachmentLink: {
+    color: "var(--foreground, #111113)",
+    fontWeight: 500,
+    textDecoration: "underline"
+  },
   comments: {
     display: "grid",
     gap: 6,
@@ -273,6 +303,7 @@ export const FeedbackWidget = ({
   const [commentBodies, setCommentBodies] = useState<Record<string, string>>({});
   const [emailPreferences, setEmailPreferences] = useState<Record<string, boolean>>({});
   const [savingPreferences, setSavingPreferences] = useState<Record<string, boolean>>({});
+  const [savingAttachments, setSavingAttachments] = useState<Record<string, boolean>>({});
   const state = useBetterFeedback({
     ...(client ? { client } : {}),
     ...(endpoint ? { endpoint } : {})
@@ -318,6 +349,24 @@ export const FeedbackWidget = ({
     if (ok) {
       setEmailPreferences((current) => ({ ...current, [feedbackId]: enabled }));
     }
+  };
+
+  const onAttachmentSelected = async (event: ChangeEvent<HTMLInputElement>, feedbackId: string) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+
+    if (!file) {
+      return;
+    }
+
+    setSavingAttachments((current) => ({ ...current, [feedbackId]: true }));
+    await state.createAttachment({
+      feedbackId,
+      fileName: file.name,
+      contentType: file.type || "application/octet-stream",
+      byteSize: file.size
+    });
+    setSavingAttachments((current) => ({ ...current, [feedbackId]: false }));
   };
 
   return (
@@ -445,7 +494,37 @@ export const FeedbackWidget = ({
                       ? "Email muted"
                       : "Email updates"}
                   </button>
+                  <label style={styles.preferenceButton}>
+                    {savingAttachments[item.id] === true ? "Preparing..." : "Attach file"}
+                    <input
+                      aria-label={`Attach file to ${item.title}`}
+                      type="file"
+                      disabled={savingAttachments[item.id] === true}
+                      onChange={(event) => void onAttachmentSelected(event, item.id)}
+                      style={styles.attachmentInput}
+                    />
+                  </label>
                 </div>
+                {(state.attachmentsByFeedbackId[item.id] ?? []).length > 0 ? (
+                  <div style={styles.attachments} aria-label={`Attachments for ${item.title}`}>
+                    {(state.attachmentsByFeedbackId[item.id] ?? []).map((attachment) => (
+                      <div key={attachment.id} style={styles.attachment}>
+                        <span>
+                          {attachment.fileName} · {Math.ceil(attachment.byteSize / 1024)} KB
+                        </span>
+                        {attachment.uploadUrl ? (
+                          <a href={attachment.uploadUrl} target="_blank" rel="noreferrer" style={styles.attachmentLink}>
+                            Upload
+                          </a>
+                        ) : attachment.accessUrl ? (
+                          <a href={attachment.accessUrl} target="_blank" rel="noreferrer" style={styles.attachmentLink}>
+                            Open
+                          </a>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
                 <div style={styles.comments}>
                   {(state.commentsByFeedbackId[item.id] ?? []).map((comment) => (
                     <p key={comment.id} style={styles.comment}>
