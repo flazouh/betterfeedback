@@ -62,7 +62,7 @@ test("warns when generated setup glue is still stubbed", () => {
     status: "warn",
     label: "shadcn UI",
     message: "components.json not found",
-    detail: "BetterFeedback will use the Godmode/Luminar fallback widget until local shadcn primitives are wired.",
+    detail: "BetterFeedback will use the Godmode fallback widget until local shadcn primitives are wired.",
     fix: "Add shadcn/ui or adapt betterfeedback/components/feedback-widget.tsx to your existing component system."
   });
   expect(checks).toContainEqual({

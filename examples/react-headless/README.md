@@ -2,7 +2,7 @@
 
 Runnable app-style demo for the BetterFeedback React surface.
 
-The demo uses the Godmode/Luminar visual system from `/Users/ace/personal/godmode`: shadcn
+The demo uses the Godmode visual system from `/Users/ace/personal/godmode`: shadcn
 `new-york` geometry, shared token colors, borderless surfaces, tight controls, Matter display
 type on marketing copy, and iris accents. This is the intended starter/fallback style when a host
 app does not already provide a shadcn component set.

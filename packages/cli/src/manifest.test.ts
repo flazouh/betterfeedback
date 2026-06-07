@@ -36,7 +36,7 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(uiPrompt).toContain("BetterFeedbackWidget");
   expect(uiPrompt).toContain("components.json");
   expect(uiPrompt).toContain("Button, Card, Badge");
-  expect(uiPrompt).toContain("Godmode/Luminar fallback starter");
+  expect(uiPrompt).toContain("Godmode fallback starter");
 
   const manifest = readManifest(cwd);
   expect(manifest.ok).toBe(true);
