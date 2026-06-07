@@ -7,7 +7,7 @@ export type SubmissionMode = "public_post" | "private_report" | "moderated_post"
 
 export type VotingMode = "upvote_downvote" | "upvote_only" | "disabled";
 
-export type SemanticStatusKey = "new" | "planned" | "in_progress" | "done" | "closed";
+export type SemanticStatusKey = "under_review" | "planned" | "in_progress" | "shipped" | "closed";
 
 export type Board = {
   id: string;

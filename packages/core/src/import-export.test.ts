@@ -41,7 +41,7 @@ const data = (): BetterFeedbackData => ({
       id: "status_a_new",
       boardId: "board_a",
       name: "New",
-      key: "new",
+      key: "under_review",
       position: 0,
       isDefault: true,
       createdAt: now,
@@ -51,7 +51,7 @@ const data = (): BetterFeedbackData => ({
       id: "status_b_new",
       boardId: "board_b",
       name: "New",
-      key: "new",
+      key: "under_review",
       position: 0,
       isDefault: true,
       createdAt: now,
@@ -315,9 +315,9 @@ test("dry-run import reports invalid relationships and attachment URL risk witho
 test("dry-run CSV import validates feedback rows against target boards and statuses", () => {
   const csv = [
     "boardSlug,title,description,statusKey,authorId,authorDisplayName,authorEmail,scopeType,scopeId",
-    'feedback,"Quoted, title",Please import this,new,user_1,Ada,ada@example.com,workspace,team_a',
-    "feedback,Missing target board,,new,,,,workspace,team_c",
-    "feedback,Missing status,,done,,,,workspace,team_a",
+    'feedback,"Quoted, title",Please import this,under_review,user_1,Ada,ada@example.com,workspace,team_a',
+    "feedback,Missing target board,,under_review,,,,workspace,team_c",
+    "feedback,Missing status,,shipped,,,,workspace,team_a",
     "feedback,,,,,,,workspace,"
   ].join("\n");
   const report = dryRunImportBetterFeedbackCsv(csv, data());
@@ -329,7 +329,7 @@ test("dry-run CSV import validates feedback rows against target boards and statu
     boardSlug: "feedback",
     title: "Quoted, title",
     description: "Please import this",
-    statusKey: "new",
+    statusKey: "under_review",
     authorId: "user_1",
     authorDisplayName: "Ada",
     authorEmail: "ada@example.com",

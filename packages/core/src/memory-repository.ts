@@ -59,7 +59,7 @@ export const createDefaultBetterFeedbackData = (createdAt = now()): BetterFeedba
         id: statusId,
         boardId,
         name: "New",
-        key: "new",
+        key: "under_review",
         position: 0,
         isDefault: true,
         createdAt,

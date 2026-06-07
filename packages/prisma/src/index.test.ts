@@ -72,7 +72,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
       id: "status_1",
       boardId: "board_1",
       name: "New",
-      key: "new",
+      key: "under_review",
       position: 0,
       isDefault: true,
       createdAt,

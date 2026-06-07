@@ -103,7 +103,7 @@ export type CsvImportDryRunReport = {
 
 const defaultExportSnapshotFields = ["id"] as const satisfies readonly UserSnapshotField[];
 
-const validStatusKeys = new Set<SemanticStatusKey>(["new", "planned", "in_progress", "done", "closed"]);
+const validStatusKeys = new Set<SemanticStatusKey>(["under_review", "planned", "in_progress", "shipped", "closed"]);
 const validScopeTypes = new Set<ScopeType>([
   "organization",
   "workspace",

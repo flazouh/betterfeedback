@@ -47,7 +47,7 @@ const betterFeedbackData = () => ({
       id: "status_1",
       boardId: "board_1",
       name: "New",
-      key: "new",
+      key: "under_review",
       position: 0,
       isDefault: true,
       createdAt: "2026-06-08T00:00:00.000Z",
@@ -165,7 +165,7 @@ test("import dry-run validates CSV feedback rows", () => {
   writeFileSync(join(cwd, "data.json"), JSON.stringify(betterFeedbackData()));
   writeFileSync(
     join(cwd, "feedback.csv"),
-    ["boardSlug,title,description,statusKey", "feedback,CSV idea,From a spreadsheet,new"].join("\n")
+    ["boardSlug,title,description,statusKey", "feedback,CSV idea,From a spreadsheet,under_review"].join("\n")
   );
 
   const result = runCli(
