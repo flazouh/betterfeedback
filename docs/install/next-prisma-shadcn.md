@@ -2,6 +2,10 @@
 
 This is the first BetterFeedback proof path: Next.js App Router, Prisma, Postgres, React, and an app-owned shadcn-style component surface.
 
+When a host app already has shadcn/ui, use its local primitives, tokens, and CSS variables. When it
+does not, BetterFeedback falls back to the Luminar-styled starter surface: Matter font, dark
+cinematic canvas, iris gradient accents, 18px panels, and pill controls.
+
 The intended experience is five-minute setup plus a short agent handoff for app-specific glue.
 
 ## 1. Generate App-Owned Files

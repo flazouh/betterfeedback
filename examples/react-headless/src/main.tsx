@@ -13,6 +13,14 @@ if (!root) {
 createRoot(root).render(
   <StrictMode>
     <main className="shell">
+      <header className="topbar" aria-label="Demo install flow">
+        <div>
+          <span className="brand-mark">BetterFeedback</span>
+          <span className="muted">app-owned feedback loop</span>
+        </div>
+        <code>bunx betterfeedback@latest init</code>
+      </header>
+
       <section className="product-panel" aria-labelledby="demo-title">
         <p className="eyebrow">BetterFeedback live loop</p>
         <h1 id="demo-title">Your users become your roadmap.</h1>
@@ -35,6 +43,13 @@ createRoot(root).render(
             <dd>GitHub + agents</dd>
           </div>
         </dl>
+
+        <div className="repo-strip" aria-label="App-owned files">
+          <span>schema.prisma</span>
+          <span>route.ts</span>
+          <span>permissions.ts</span>
+          <span>feedback-widget.tsx</span>
+        </div>
       </section>
 
       <section className="workspace" aria-label="Feedback workspace">
@@ -46,7 +61,8 @@ createRoot(root).render(
       </section>
 
       <aside className="checklist" aria-label="Setup checklist">
-        <h2>Agent handoff</h2>
+        <p className="rail-label">Agent handoff</p>
+        <h2>Generated prompts finish the glue.</h2>
         <ol>
           <li>Run <code>betterfeedback init</code></li>
           <li>Open the generated setup prompts</li>
@@ -54,6 +70,11 @@ createRoot(root).render(
           <li>Connect the Prisma repository</li>
           <li>Run <code>betterfeedback doctor</code></li>
         </ol>
+
+        <div className="next-layer">
+          <span>Next layer</span>
+          <strong>GitHub issue linking + background agents</strong>
+        </div>
       </aside>
     </main>
   </StrictMode>

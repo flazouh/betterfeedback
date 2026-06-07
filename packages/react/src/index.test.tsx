@@ -184,4 +184,6 @@ test("renders the starter widget shell", () => {
   expect(html).toContain("Product feedback");
   expect(html).toContain("Short title");
   expect(html).toContain("Send feedback");
+  expect(html).toContain("Matter, Inter");
+  expect(html).toContain("#101015");
 });

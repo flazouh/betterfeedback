@@ -1,17 +1,24 @@
+@font-face {
+  font-family: "Matter";
+  src: url("/fonts/Matter-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Matter";
+  src: url("/fonts/Matter-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: block;
+}
+
 :root {
-  color: #17202a;
-  background:
-    linear-gradient(135deg, rgba(245, 247, 250, 0.96), rgba(229, 236, 241, 0.92)),
-    #eef1f4;
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  color: #e9e9f2;
+  background: #08080a;
+  font-family: "Matter", "Inter", ui-sans-serif, system-ui, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
@@ -22,6 +29,22 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 154, 209, 0.24), transparent 30%),
+    radial-gradient(circle at 82% 14%, rgba(169, 194, 255, 0.2), transparent 32%),
+    radial-gradient(circle at 70% 92%, rgba(255, 198, 157, 0.16), transparent 32%),
+    #08080a;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  content: "";
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
 }
 
 button,
@@ -33,10 +56,35 @@ textarea {
 .shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: minmax(280px, 0.85fr) minmax(420px, 1.25fr) minmax(230px, 0.7fr);
-  gap: 26px;
+  grid-template-columns: minmax(286px, 0.8fr) minmax(448px, 1.28fr) minmax(250px, 0.74fr);
+  gap: 30px;
   align-items: start;
   padding: 34px;
+  animation: rise-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.topbar {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: center;
+  border-radius: 999px;
+  padding: 12px 14px 12px 18px;
+  background: rgba(16, 16, 21, 0.82);
+  box-shadow: 0 30px 90px -48px rgba(169, 194, 255, 0.75);
+}
+
+.brand-mark {
+  margin-right: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.muted {
+  color: #aeb0c4;
+  font-size: 13px;
 }
 
 .product-panel,
@@ -46,62 +94,74 @@ textarea {
 }
 
 .product-panel {
-  padding-top: 16px;
+  padding-top: 28px;
 }
 
-.eyebrow {
-  margin: 0 0 12px;
-  color: #0d6b5f;
+.eyebrow,
+.rail-label {
+  margin: 0 0 16px;
+  color: #a9c2ff;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0;
+  font-weight: 500;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 
 h1 {
-  max-width: 12ch;
+  max-width: 11ch;
   margin: 0;
-  font-size: 50px;
-  line-height: 0.98;
-  letter-spacing: 0;
+  font-size: 64px;
+  line-height: 1.02;
+  font-weight: 400;
+  letter-spacing: -0.03em;
 }
 
 .intro {
-  max-width: 430px;
-  margin: 18px 0 0;
-  color: #4c5966;
-  font-size: 15px;
-  line-height: 1.55;
+  max-width: 470px;
+  margin: 22px 0 0;
+  color: #aeb0c4;
+  font-size: 17px;
+  line-height: 1.48;
 }
 
 .facts {
   display: grid;
-  gap: 10px;
-  margin: 30px 0 0;
+  gap: 12px;
+  margin: 34px 0 0;
 }
 
 .facts div,
 .checklist {
-  border: 1px solid #cfd8df;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.78);
+  border-radius: 18px;
+  background: rgba(16, 16, 21, 0.84);
+  box-shadow: 0 42px 110px -70px rgba(255, 154, 209, 0.76);
 }
 
 .facts div {
-  padding: 13px 14px;
+  padding: 16px 17px;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 180ms ease;
+}
+
+.facts div:hover {
+  transform: translateY(-3px);
+  background: rgba(26, 26, 34, 0.94);
 }
 
 .facts dt {
-  color: #62707c;
+  color: #aeb0c4;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .facts dd {
-  margin: 3px 0 0;
-  font-size: 14px;
-  font-weight: 650;
+  margin: 4px 0 0;
+  color: #e9e9f2;
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .workspace {
@@ -111,54 +171,98 @@ h1 {
 
 .workspace > section {
   width: 100%;
-  box-shadow:
-    0 24px 58px rgba(23, 32, 42, 0.1),
-    0 1px 0 rgba(255, 255, 255, 0.8) inset;
+}
+
+.repo-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 26px;
+}
+
+.repo-strip span,
+code {
+  border-radius: 999px;
+  padding: 7px 11px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #e9e9f2;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .checklist {
-  padding: 17px;
+  padding: 22px;
 }
 
 .checklist h2 {
-  margin: 0 0 12px;
-  font-size: 16px;
+  margin: 0 0 18px;
+  color: #e9e9f2;
+  font-size: 28px;
+  line-height: 1.12;
+  font-weight: 400;
+  letter-spacing: -0.03em;
 }
 
 .checklist ol {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   margin: 0;
-  padding-left: 20px;
-  color: #465462;
+  padding-left: 21px;
+  color: #aeb0c4;
   font-size: 14px;
   line-height: 1.45;
 }
 
-code {
-  border: 1px solid #d5dce3;
-  border-radius: 5px;
-  padding: 1px 5px;
-  background: #f8fafb;
-  color: #202b36;
+.checklist li::marker {
+  color: #a9c2ff;
+}
+
+.next-layer {
+  display: grid;
+  gap: 6px;
+  margin-top: 22px;
+  border-radius: 18px;
+  padding: 16px;
+  background: linear-gradient(135deg, #ff9ad1 0%, #a9c2ff 52%, #ffc69d 100%);
+  color: #0d0d0d;
+}
+
+.next-layer span {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.68;
+}
+
+.next-layer strong {
+  font-size: 15px;
+  line-height: 1.34;
+  font-weight: 500;
 }
 
 button:focus-visible,
 input:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #0d9488;
+  outline: 2px solid #a9c2ff;
   outline-offset: 2px;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1040px) {
   .shell {
     grid-template-columns: 1fr;
     padding: 22px;
   }
 
+  .topbar {
+    align-items: flex-start;
+    flex-direction: column;
+    border-radius: 18px;
+  }
+
   h1 {
     max-width: 14ch;
-    font-size: 40px;
+    font-size: 48px;
   }
 }
 
@@ -168,6 +272,22 @@ textarea:focus-visible {
   }
 
   h1 {
-    font-size: 34px;
+    font-size: 38px;
+  }
+
+  .checklist h2 {
+    font-size: 24px;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
