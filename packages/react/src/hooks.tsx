@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { AttachmentRecord, BetterFeedbackApiError, CommentRecord, FeedbackItem } from "@betterfeedback/core";
+import type { AttachmentRecord, BetterFeedbackApiError, Board, CommentRecord, FeedbackItem } from "@betterfeedback/core";
 import type {
   BetterFeedbackAttachmentRequest,
   BetterFeedbackClient,
@@ -19,16 +19,21 @@ export type UseBetterFeedbackOptions = BetterFeedbackClientOptions & {
   client?: BetterFeedbackClient;
   autoLoad?: boolean;
   moderation?: boolean;
+  boardSlug?: string;
 };
 
 export type UseBetterFeedbackState = {
   feedback: FeedbackItem[];
+  boards: Board[];
+  currentBoard: Board | null;
   loading: boolean;
   submitting: boolean;
   error: BetterFeedbackApiError | null;
   commentsByFeedbackId: Record<string, CommentRecord[]>;
   attachmentsByFeedbackId: Record<string, AttachmentRecord[]>;
   refresh(): Promise<void>;
+  loadBoards(): Promise<void>;
+  loadBoard(boardSlug: string): Promise<Board | null>;
   submit(input: BetterFeedbackCreateRequest): Promise<boolean>;
   vote(input: BetterFeedbackVoteRequest): Promise<boolean>;
   changeStatus(input: BetterFeedbackStatusRequest): Promise<boolean>;
@@ -49,18 +54,62 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     [options.client, options.endpoint, options.fetch]
   );
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
+  const [boards, setBoards] = useState<Board[]>([]);
+  const [currentBoard, setCurrentBoard] = useState<Board | null>(null);
   const [loading, setLoading] = useState(Boolean(options.autoLoad ?? true));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<BetterFeedbackApiError | null>(null);
   const [commentsByFeedbackId, setCommentsByFeedbackId] = useState<Record<string, CommentRecord[]>>({});
   const [attachmentsByFeedbackId, setAttachmentsByFeedbackId] = useState<Record<string, AttachmentRecord[]>>({});
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    const result = await client.list(options.moderation ? { moderation: true } : undefined);
+  const loadBoards = useCallback(async () => {
+    const result = await client.listBoards();
 
     if (result.ok) {
-      const sorted = sortFeedbackForDisplay(result.data.feedback);
+      setBoards(result.data.boards);
+      setError(null);
+      return;
+    }
+
+    setError(result);
+  }, [client]);
+
+  const loadBoard = useCallback(
+    async (boardSlug: string) => {
+      const result = await client.getBoard(boardSlug);
+
+      if (!result.ok) {
+        setError(result);
+        return null;
+      }
+
+      setCurrentBoard(result.data.board);
+      setError(null);
+      return result.data.board;
+    },
+    [client]
+  );
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    const [feedbackResult, boardsResult, boardResult] = await Promise.all([
+      client.list(options.moderation ? { moderation: true } : undefined),
+      client.listBoards(),
+      options.boardSlug ? client.getBoard(options.boardSlug) : Promise.resolve(null)
+    ]);
+
+    if (boardsResult.ok) {
+      setBoards(boardsResult.data.boards);
+    }
+
+    if (boardResult?.ok) {
+      setCurrentBoard(boardResult.data.board);
+    } else if (!options.boardSlug) {
+      setCurrentBoard(null);
+    }
+
+    if (feedbackResult.ok) {
+      const sorted = sortFeedbackForDisplay(feedbackResult.data.feedback);
       setFeedback(sorted);
 
       const nextComments: Record<string, CommentRecord[]> = {};
@@ -85,11 +134,11 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
       setAttachmentsByFeedbackId(nextAttachments);
       setError(null);
     } else {
-      setError(result);
+      setError(feedbackResult);
     }
 
     setLoading(false);
-  }, [client, options.moderation]);
+  }, [client, options.boardSlug, options.moderation]);
 
   const replaceFeedback = useCallback((nextFeedback: FeedbackItem) => {
     setFeedback((current) =>
@@ -102,7 +151,11 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
   const submit = useCallback(
     async (input: BetterFeedbackCreateRequest) => {
       setSubmitting(true);
-      const result = await client.create(input);
+      const submitBoardSlug = input.boardSlug ?? options.boardSlug;
+      const result = await client.create({
+        ...input,
+        ...(submitBoardSlug ? { boardSlug: submitBoardSlug } : {})
+      });
       setSubmitting(false);
 
       if (!result.ok) {
@@ -114,7 +167,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
       await refresh();
       return true;
     },
-    [client, refresh]
+    [client, options.boardSlug, refresh]
   );
 
   const vote = useCallback(
@@ -314,12 +367,16 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
 
   return {
     feedback,
+    boards,
+    currentBoard,
     loading,
     submitting,
     error,
     commentsByFeedbackId,
     attachmentsByFeedbackId,
     refresh,
+    loadBoards,
+    loadBoard,
     submit,
     vote,
     changeStatus,

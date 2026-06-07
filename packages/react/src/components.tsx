@@ -7,6 +7,7 @@ export type FeedbackWidgetProps = {
   endpoint?: string;
   title?: string;
   description?: string;
+  boardSlug?: string;
   className?: string;
 };
 
@@ -294,6 +295,7 @@ export const FeedbackWidget = ({
   endpoint,
   title = "Feedback",
   description = "Collect ideas, bugs, and requests from the people using this product.",
+  boardSlug,
   className
 }: FeedbackWidgetProps) => {
   const titleId = useId();
@@ -306,14 +308,16 @@ export const FeedbackWidget = ({
   const [savingAttachments, setSavingAttachments] = useState<Record<string, boolean>>({});
   const state = useBetterFeedback({
     ...(client ? { client } : {}),
-    ...(endpoint ? { endpoint } : {})
+    ...(endpoint ? { endpoint } : {}),
+    ...(boardSlug ? { boardSlug } : {})
   });
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const ok = await state.submit({
       title: feedbackTitle,
-      ...(feedbackDescription ? { description: feedbackDescription } : {})
+      ...(feedbackDescription ? { description: feedbackDescription } : {}),
+      ...(boardSlug ? { boardSlug } : {})
     });
 
     if (ok) {
