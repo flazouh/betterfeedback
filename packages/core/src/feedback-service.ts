@@ -1,12 +1,16 @@
 import type { BetterFeedbackConfig } from "./config";
 import type {
   Board,
+  ChangeFeedbackStatusInput,
   CommentRecord,
   CreateCommentInput,
   CreateFeedbackInput,
   FeedbackItem,
   ListCommentsInput,
   ListFeedbackInput,
+  MarkFeedbackDuplicateInput,
+  MergeFeedbackInput,
+  ModerateFeedbackInput,
   VoteFeedbackInput
 } from "./domain";
 import type { PermissionEvaluation, PermissionResource } from "./permissions";
@@ -15,6 +19,8 @@ import type { BetterFeedbackRepository } from "./repository";
 import type { RequestContext } from "./context";
 import type { ScopeResolution } from "./scope";
 import { resolveScope } from "./scope";
+import type { ActivityEventName } from "./events";
+import type { CurrentUser } from "./users";
 import { snapshotUser } from "./users";
 
 export type FeedbackServiceConfig = BetterFeedbackConfig & {
@@ -27,6 +33,9 @@ export type FeedbackServiceFailure =
   | { ok: false; reason: "default_status_missing" }
   | { ok: false; reason: "current_user_required" }
   | { ok: false; reason: "voting_disabled" }
+  | { ok: false; reason: "feedback_locked" }
+  | { ok: false; reason: "status_not_found" }
+  | { ok: false; reason: "merge_target_not_found" }
   | { ok: false; reason: "scope_resolution_failed"; detail: ScopeResolution }
   | { ok: false; reason: "permission_denied"; detail: PermissionEvaluation };
 
@@ -60,6 +69,7 @@ export type CreateCommentResult =
           | "feedback_not_found"
           | "board_not_found"
           | "current_user_required"
+          | "feedback_locked"
           | "scope_resolution_failed"
           | "permission_denied";
       }
@@ -70,6 +80,22 @@ export type ListCommentsResult =
   | Extract<
       FeedbackServiceFailure,
       { reason: "feedback_not_found" | "board_not_found" | "scope_resolution_failed" | "permission_denied" }
+    >;
+
+export type ModerateFeedbackResult =
+  | { ok: true; feedback: FeedbackItem }
+  | Extract<
+      FeedbackServiceFailure,
+      {
+        reason:
+          | "feedback_not_found"
+          | "board_not_found"
+          | "status_not_found"
+          | "merge_target_not_found"
+          | "current_user_required"
+          | "scope_resolution_failed"
+          | "permission_denied";
+      }
     >;
 
 const eventId = () => `event_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -286,6 +312,11 @@ export const voteFeedback = async (
   return { ok: true, feedback: nextFeedback };
 };
 
+const requireCurrentUser = async (
+  config: FeedbackServiceConfig,
+  ctx: RequestContext
+): Promise<CurrentUser | null> => config.currentUser(ctx);
+
 const resolveFeedbackResource = async (
   config: FeedbackServiceConfig,
   feedbackId: string,
@@ -326,6 +357,10 @@ export const createComment = async (
     return resolved;
   }
 
+  if (resolved.feedback.lockedAt) {
+    return { ok: false, reason: "feedback_locked" };
+  }
+
   const user = await config.currentUser(ctx);
 
   if (!user) {
@@ -362,6 +397,246 @@ export const createComment = async (
   });
 
   return { ok: true, comment };
+};
+
+const moderateFeedbackResource = async (
+  config: FeedbackServiceConfig,
+  feedback: FeedbackItem,
+  board: Board,
+  scope: ScopeResolution & { ok: true },
+  ctx: RequestContext,
+  action: "feedback.moderate" | "feedback.merge" | "feedback.delete"
+): Promise<
+  | { ok: true; user: CurrentUser }
+  | Extract<FeedbackServiceFailure, { reason: "current_user_required" | "permission_denied" }>
+> => {
+  const user = await requireCurrentUser(config, ctx);
+
+  if (!user) {
+    return { ok: false, reason: "current_user_required" };
+  }
+
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    action,
+    resourceForFeedback(feedback, board, scope.scope),
+    { ...ctx, scope: scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  return { ok: true, user };
+};
+
+const recordFeedbackActivity = async (
+  config: FeedbackServiceConfig,
+  name: ActivityEventName,
+  user: CurrentUser,
+  before: FeedbackItem,
+  after: FeedbackItem,
+  scope: ScopeResolution & { ok: true },
+  metadata?: Record<string, unknown>
+): Promise<void> => {
+  await config.repository.recordActivity({
+    id: eventId(),
+    name,
+    actor: snapshotUser(user),
+    resource: { type: "feedback", id: after.id },
+    ...(scope.scope ? { scope: scope.scope } : {}),
+    before,
+    after,
+    ...(metadata ? { metadata } : {}),
+    createdAt: after.updatedAt
+  });
+};
+
+export const changeFeedbackStatus = async (
+  config: FeedbackServiceConfig,
+  input: ChangeFeedbackStatusInput,
+  ctx: RequestContext = {}
+): Promise<ModerateFeedbackResult> => {
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+
+  if (!resolved.ok) {
+    return resolved;
+  }
+
+  const status = await config.repository.getStatusById(input.statusId);
+
+  if (!status || status.boardId !== resolved.board.id) {
+    return { ok: false, reason: "status_not_found" };
+  }
+
+  const allowed = await moderateFeedbackResource(
+    config,
+    resolved.feedback,
+    resolved.board,
+    resolved.scope,
+    ctx,
+    "feedback.moderate"
+  );
+
+  if (!allowed.ok) {
+    return allowed;
+  }
+
+  const nextFeedback = await config.repository.updateFeedback({
+    feedbackId: resolved.feedback.id,
+    statusId: status.id,
+    ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
+  });
+
+  await recordFeedbackActivity(
+    config,
+    "feedback.status_changed",
+    allowed.user,
+    resolved.feedback,
+    nextFeedback,
+    resolved.scope,
+    { statusId: status.id, statusKey: status.key }
+  );
+
+  return { ok: true, feedback: nextFeedback };
+};
+
+export const moderateFeedback = async (
+  config: FeedbackServiceConfig,
+  input: ModerateFeedbackInput,
+  ctx: RequestContext = {}
+): Promise<ModerateFeedbackResult> => {
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+
+  if (!resolved.ok) {
+    return resolved;
+  }
+
+  const action = input.action === "delete" ? "feedback.delete" : "feedback.moderate";
+  const allowed = await moderateFeedbackResource(
+    config,
+    resolved.feedback,
+    resolved.board,
+    resolved.scope,
+    ctx,
+    action
+  );
+
+  if (!allowed.ok) {
+    return allowed;
+  }
+
+  const lockedAt = input.action === "lock" ? new Date().toISOString() : input.action === "unlock" ? null : undefined;
+  const visibility =
+    input.action === "hide" ? "hidden" : input.action === "show" ? "visible" : input.action === "delete" ? "deleted" : undefined;
+  const nextFeedback = await config.repository.updateFeedback({
+    feedbackId: resolved.feedback.id,
+    ...(visibility ? { visibility } : {}),
+    ...(lockedAt !== undefined ? { lockedAt } : {}),
+    ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
+  });
+  const eventName =
+    input.action === "delete"
+      ? "feedback.deleted"
+      : input.action === "lock" || input.action === "unlock"
+      ? "feedback.locked"
+      : "feedback.hidden";
+
+  await recordFeedbackActivity(config, eventName, allowed.user, resolved.feedback, nextFeedback, resolved.scope, {
+    action: input.action
+  });
+
+  return { ok: true, feedback: nextFeedback };
+};
+
+export const markFeedbackDuplicate = async (
+  config: FeedbackServiceConfig,
+  input: MarkFeedbackDuplicateInput,
+  ctx: RequestContext = {}
+): Promise<ModerateFeedbackResult> => {
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+
+  if (!resolved.ok) {
+    return resolved;
+  }
+
+  const duplicateOf = await config.repository.getFeedbackById(input.duplicateOfId, resolved.scope.scope);
+
+  if (!duplicateOf) {
+    return { ok: false, reason: "merge_target_not_found" };
+  }
+
+  const allowed = await moderateFeedbackResource(
+    config,
+    resolved.feedback,
+    resolved.board,
+    resolved.scope,
+    ctx,
+    "feedback.moderate"
+  );
+
+  if (!allowed.ok) {
+    return allowed;
+  }
+
+  const nextFeedback = await config.repository.updateFeedback({
+    feedbackId: resolved.feedback.id,
+    duplicateOfId: duplicateOf.id,
+    ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
+  });
+
+  await recordFeedbackActivity(config, "feedback.duplicate_marked", allowed.user, resolved.feedback, nextFeedback, resolved.scope, {
+    duplicateOfId: duplicateOf.id
+  });
+
+  return { ok: true, feedback: nextFeedback };
+};
+
+export const mergeFeedback = async (
+  config: FeedbackServiceConfig,
+  input: MergeFeedbackInput,
+  ctx: RequestContext = {}
+): Promise<ModerateFeedbackResult> => {
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+
+  if (!resolved.ok) {
+    return resolved;
+  }
+
+  const target = await config.repository.getFeedbackById(input.targetFeedbackId, resolved.scope.scope);
+
+  if (!target) {
+    return { ok: false, reason: "merge_target_not_found" };
+  }
+
+  const allowed = await moderateFeedbackResource(
+    config,
+    resolved.feedback,
+    resolved.board,
+    resolved.scope,
+    ctx,
+    "feedback.merge"
+  );
+
+  if (!allowed.ok) {
+    return allowed;
+  }
+
+  const nextFeedback = await config.repository.updateFeedback({
+    feedbackId: resolved.feedback.id,
+    mergedIntoId: target.id,
+    visibility: "deleted",
+    ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
+  });
+
+  await recordFeedbackActivity(config, "feedback.merged", allowed.user, resolved.feedback, nextFeedback, resolved.scope, {
+    targetFeedbackId: target.id,
+    movedVotes: false,
+    movedComments: false
+  });
+
+  return { ok: true, feedback: nextFeedback };
 };
 
 export const listComments = async (

@@ -52,6 +52,7 @@ type PrismaFeedbackRow = {
   authorSnapshot: JsonValue | null;
   scope: JsonValue | null;
   visibility: FeedbackVisibility;
+  moderation: JsonValue | null;
   upvotes: number;
   downvotes: number;
   score: number;
@@ -125,6 +126,22 @@ const isUserSnapshot = (value: unknown): value is UserSnapshot => {
   return typeof candidate.id === "string";
 };
 
+const isFeedbackModeration = (
+  value: unknown
+): value is { lockedAt?: string | null; duplicateOfId?: string | null; mergedIntoId?: string | null } => {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    (candidate.lockedAt === undefined || candidate.lockedAt === null || typeof candidate.lockedAt === "string") &&
+    (candidate.duplicateOfId === undefined ||
+      candidate.duplicateOfId === null ||
+      typeof candidate.duplicateOfId === "string") &&
+    (candidate.mergedIntoId === undefined ||
+      candidate.mergedIntoId === null ||
+      typeof candidate.mergedIntoId === "string")
+  );
+};
+
 const scopeWhere = (
   scope: ScopeRef | undefined,
   mode: PrismaBetterFeedbackRepositoryOptions["scopeJsonEquals"]
@@ -189,8 +206,36 @@ const mapFeedback = (row: PrismaFeedbackRow): FeedbackItem => {
     item.scope = row.scope;
   }
 
+  if (isFeedbackModeration(row.moderation)) {
+    if (row.moderation.lockedAt !== undefined) {
+      item.lockedAt = row.moderation.lockedAt;
+    }
+
+    if (row.moderation.duplicateOfId !== undefined) {
+      item.duplicateOfId = row.moderation.duplicateOfId;
+    }
+
+    if (row.moderation.mergedIntoId !== undefined) {
+      item.mergedIntoId = row.moderation.mergedIntoId;
+    }
+  }
+
   return item;
 };
+
+const moderationFromFeedback = (
+  item: FeedbackItem,
+  updates: {
+    lockedAt?: string | null;
+    duplicateOfId?: string | null;
+    mergedIntoId?: string | null;
+  }
+): Record<string, unknown> => ({
+  ...(item.lockedAt !== undefined ? { lockedAt: item.lockedAt } : {}),
+  ...(item.duplicateOfId !== undefined ? { duplicateOfId: item.duplicateOfId } : {}),
+  ...(item.mergedIntoId !== undefined ? { mergedIntoId: item.mergedIntoId } : {}),
+  ...updates
+});
 
 const mapComment = (row: PrismaCommentRow): CommentRecord => {
   const comment: CommentRecord = {
@@ -245,6 +290,14 @@ export const createPrismaBetterFeedbackRepository = (
         boardId,
         isDefault: true
       }
+    });
+
+    return row ? mapStatus(row) : null;
+  },
+
+  async getStatusById(id) {
+    const row = await prisma.betterFeedbackStatus.findFirst({
+      where: { id }
     });
 
     return row ? mapStatus(row) : null;
@@ -316,6 +369,44 @@ export const createPrismaBetterFeedbackRepository = (
         };
       })
     );
+  },
+
+  async updateFeedback(input) {
+    const existingRow = await prisma.betterFeedbackFeedback.findFirst({
+      where: {
+        id: input.feedbackId,
+        visibility: "visible",
+        scope: scopeWhere(input.scope, options.scopeJsonEquals)
+      },
+      include: { _count: { select: { comments: true } } }
+    });
+    const existing = existingRow ? mapFeedback(existingRow) : null;
+
+    if (!existing) {
+      throw new Error("Feedback item not found");
+    }
+
+    const row = await prisma.betterFeedbackFeedback.update({
+      where: { id: input.feedbackId },
+      data: {
+        ...(input.statusId !== undefined ? { statusId: input.statusId } : {}),
+        ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
+        ...(input.lockedAt !== undefined ||
+        input.duplicateOfId !== undefined ||
+        input.mergedIntoId !== undefined
+          ? {
+              moderation: moderationFromFeedback(existing, {
+                ...(input.lockedAt !== undefined ? { lockedAt: input.lockedAt } : {}),
+                ...(input.duplicateOfId !== undefined ? { duplicateOfId: input.duplicateOfId } : {}),
+                ...(input.mergedIntoId !== undefined ? { mergedIntoId: input.mergedIntoId } : {})
+              })
+            }
+          : {})
+      },
+      include: { _count: { select: { comments: true } } }
+    });
+
+    return mapFeedback(row);
   },
 
   async setVote(input: VoteSetRecord) {

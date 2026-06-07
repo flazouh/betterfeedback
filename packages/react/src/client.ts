@@ -6,6 +6,8 @@ import type {
   FeedbackCreatePayload,
   FeedbackItem,
   FeedbackListPayload,
+  FeedbackModerationPayload,
+  ModerateFeedbackAction,
   FeedbackVotePayload,
   VoteValue
 } from "@betterfeedback/core";
@@ -36,10 +38,34 @@ export type BetterFeedbackCommentRequest = {
   body: string;
 };
 
+export type BetterFeedbackStatusRequest = {
+  feedbackId: string;
+  statusId: string;
+};
+
+export type BetterFeedbackModerationRequest = {
+  feedbackId: string;
+  action: ModerateFeedbackAction;
+};
+
+export type BetterFeedbackDuplicateRequest = {
+  feedbackId: string;
+  duplicateOfId: string;
+};
+
+export type BetterFeedbackMergeRequest = {
+  feedbackId: string;
+  targetFeedbackId: string;
+};
+
 export type BetterFeedbackClient = {
   list(): Promise<BetterFeedbackApiResponse<FeedbackListPayload>>;
   create(input: BetterFeedbackCreateRequest): Promise<BetterFeedbackApiResponse<FeedbackCreatePayload>>;
   vote(input: BetterFeedbackVoteRequest): Promise<BetterFeedbackApiResponse<FeedbackVotePayload>>;
+  changeStatus(input: BetterFeedbackStatusRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
+  moderate(input: BetterFeedbackModerationRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
+  markDuplicate(input: BetterFeedbackDuplicateRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
+  merge(input: BetterFeedbackMergeRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
   listComments(feedbackId: string): Promise<BetterFeedbackApiResponse<FeedbackCommentsPayload>>;
   comment(input: BetterFeedbackCommentRequest): Promise<BetterFeedbackApiResponse<FeedbackCommentPayload>>;
 };
@@ -90,6 +116,58 @@ export const createBetterFeedbackClient = (
 
     async vote(input) {
       return parseJson<FeedbackVotePayload>(
+        await fetcher(endpoint, {
+          method: "PATCH",
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify(input)
+        })
+      );
+    },
+
+    async changeStatus(input) {
+      return parseJson<FeedbackModerationPayload>(
+        await fetcher(endpoint, {
+          method: "PATCH",
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify(input)
+        })
+      );
+    },
+
+    async moderate(input) {
+      return parseJson<FeedbackModerationPayload>(
+        await fetcher(endpoint, {
+          method: "PATCH",
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify(input)
+        })
+      );
+    },
+
+    async markDuplicate(input) {
+      return parseJson<FeedbackModerationPayload>(
+        await fetcher(endpoint, {
+          method: "PATCH",
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify(input)
+        })
+      );
+    },
+
+    async merge(input) {
+      return parseJson<FeedbackModerationPayload>(
         await fetcher(endpoint, {
           method: "PATCH",
           headers: {

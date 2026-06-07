@@ -3,7 +3,11 @@ export type {
   BetterFeedbackClientOptions,
   BetterFeedbackCommentRequest,
   BetterFeedbackCreateRequest,
+  BetterFeedbackDuplicateRequest,
   BetterFeedbackFetch,
+  BetterFeedbackMergeRequest,
+  BetterFeedbackModerationRequest,
+  BetterFeedbackStatusRequest,
   BetterFeedbackVoteRequest
 } from "./client";
 export { createBetterFeedbackClient, sortFeedbackForDisplay } from "./client";

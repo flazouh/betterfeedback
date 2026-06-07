@@ -10,6 +10,16 @@ declare global {
 
 const createSeededRepository = (): BetterFeedbackRepository => {
   const data = createDefaultBetterFeedbackData("2026-06-07T00:00:00.000Z");
+  data.statuses.push({
+    id: "status_planned",
+    boardId: "board_default",
+    name: "Planned",
+    key: "planned",
+    position: 1,
+    isDefault: false,
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
   data.feedback.push({
     id: "feedback_seed_1",
     boardId: "board_default",

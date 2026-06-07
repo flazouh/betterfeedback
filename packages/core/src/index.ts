@@ -5,6 +5,7 @@ export type { RequestContext } from "./context";
 export type {
   Board,
   BoardVisibility,
+  ChangeFeedbackStatusInput,
   CommentRecord,
   CommentVisibility,
   CreateCommentInput,
@@ -13,6 +14,10 @@ export type {
   FeedbackVisibility,
   ListFeedbackInput,
   ListCommentsInput,
+  MarkFeedbackDuplicateInput,
+  MergeFeedbackInput,
+  ModerateFeedbackAction,
+  ModerateFeedbackInput,
   SemanticStatusKey,
   Status,
   SubmissionMode,
@@ -29,24 +34,44 @@ export type {
   FeedbackServiceFailure,
   ListCommentsResult,
   ListFeedbackResult,
+  ModerateFeedbackResult,
   VoteFeedbackResult
 } from "./feedback-service";
-export { createComment, createFeedback, listComments, listFeedback, voteFeedback } from "./feedback-service";
+export {
+  changeFeedbackStatus,
+  createComment,
+  createFeedback,
+  listComments,
+  listFeedback,
+  markFeedbackDuplicate,
+  mergeFeedback,
+  moderateFeedback,
+  voteFeedback
+} from "./feedback-service";
 export type {
   BetterFeedbackApiError,
   BetterFeedbackApiErrorState,
   BetterFeedbackApiResponse,
   BetterFeedbackApiSuccess,
   CreateFeedbackBody,
+  ChangeFeedbackStatusBody,
   FeedbackCommentPayload,
   FeedbackCommentsPayload,
   FeedbackCreatePayload,
   FeedbackListPayload,
+  FeedbackModerationPayload,
+  MarkFeedbackDuplicateBody,
+  MergeFeedbackBody,
+  ModerateFeedbackBody,
   FeedbackVotePayload
 } from "./http";
 export {
+  ChangeFeedbackStatusBodySchema,
   CreateFeedbackBodySchema,
   CreateCommentBodySchema,
+  MarkFeedbackDuplicateBodySchema,
+  MergeFeedbackBodySchema,
+  ModerateFeedbackBodySchema,
   VoteFeedbackBodySchema,
   createAuthRequired,
   createInvalidRequest,
@@ -54,7 +79,12 @@ export {
   createListCommentsInput,
   decodeCreateCommentInput,
   decodeCreateFeedbackInput,
+  decodeChangeFeedbackStatusInput,
+  decodeMarkFeedbackDuplicateInput,
+  decodeMergeFeedbackInput,
+  decodeModerateFeedbackInput,
   decodeVoteFeedbackInput,
+  mapModerateFeedbackResult,
   mapCreateFeedbackResult,
   mapCreateCommentResult,
   mapFeedbackFailure,

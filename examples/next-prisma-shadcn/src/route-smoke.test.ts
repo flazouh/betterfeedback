@@ -34,14 +34,28 @@ test("Next example route handlers create vote and comment on feedback", async ()
 
   const commented = await PUT(request("PUT", { feedbackId, body: "Confirmed in the example smoke test." }));
   const commentedBody = await commented.json();
+  const statusChanged = await PATCH(request("PATCH", { feedbackId, statusId: "status_planned" }));
+  const statusChangedBody = await statusChanged.json();
+  const hidden = await PATCH(request("PATCH", { feedbackId, action: "hide" }));
+  const hiddenBody = await hidden.json();
 
   expect(commented.status).toBe(200);
   expect(commentedBody.ok).toBe(true);
+  expect(statusChanged.status).toBe(200);
+  expect(statusChangedBody).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, statusId: "status_planned" } }
+  });
+  expect(hidden.status).toBe(200);
+  expect(hiddenBody).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, visibility: "hidden" } }
+  });
 
   const listed = await GET(request("GET"));
   const listedBody = await listed.json();
 
   expect(listed.status).toBe(200);
   expect(listedBody.ok).toBe(true);
-  expect(listedBody.data.feedback.some((item: { id: string }) => item.id === feedbackId)).toBe(true);
+  expect(listedBody.data.feedback.some((item: { id: string }) => item.id === feedbackId)).toBe(false);
 });

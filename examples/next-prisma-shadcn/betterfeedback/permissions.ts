@@ -5,7 +5,10 @@ const allowedActions = new Set([
   "feedback.create",
   "feedback.view",
   "feedback.vote",
-  "feedback.comment"
+  "feedback.comment",
+  "feedback.moderate",
+  "feedback.merge",
+  "feedback.delete"
 ]);
 
 export const can: PermissionAdapter = async (user, action) => {

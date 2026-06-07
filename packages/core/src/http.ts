@@ -1,11 +1,15 @@
 import { Schema } from "effect";
 import type {
+  ChangeFeedbackStatusInput,
   CommentRecord,
   CreateCommentInput,
   CreateFeedbackInput,
   FeedbackItem,
   ListCommentsInput,
   ListFeedbackInput,
+  MarkFeedbackDuplicateInput,
+  MergeFeedbackInput,
+  ModerateFeedbackInput,
   VoteFeedbackInput
 } from "./domain";
 import type {
@@ -14,6 +18,7 @@ import type {
   FeedbackServiceFailure,
   ListCommentsResult,
   ListFeedbackResult,
+  ModerateFeedbackResult,
   VoteFeedbackResult
 } from "./feedback-service";
 
@@ -33,17 +38,44 @@ export const CreateCommentBodySchema = Schema.Struct({
   body: Schema.NonEmptyString
 });
 
+export const ChangeFeedbackStatusBodySchema = Schema.Struct({
+  feedbackId: Schema.NonEmptyString,
+  statusId: Schema.NonEmptyString
+});
+
+export const ModerateFeedbackBodySchema = Schema.Struct({
+  feedbackId: Schema.NonEmptyString,
+  action: Schema.Literal("hide", "show", "lock", "unlock", "delete")
+});
+
+export const MarkFeedbackDuplicateBodySchema = Schema.Struct({
+  feedbackId: Schema.NonEmptyString,
+  duplicateOfId: Schema.NonEmptyString
+});
+
+export const MergeFeedbackBodySchema = Schema.Struct({
+  feedbackId: Schema.NonEmptyString,
+  targetFeedbackId: Schema.NonEmptyString
+});
+
 export type CreateFeedbackBody = Schema.Schema.Type<typeof CreateFeedbackBodySchema>;
+export type ChangeFeedbackStatusBody = Schema.Schema.Type<typeof ChangeFeedbackStatusBodySchema>;
+export type ModerateFeedbackBody = Schema.Schema.Type<typeof ModerateFeedbackBodySchema>;
+export type MarkFeedbackDuplicateBody = Schema.Schema.Type<typeof MarkFeedbackDuplicateBodySchema>;
+export type MergeFeedbackBody = Schema.Schema.Type<typeof MergeFeedbackBodySchema>;
 
 export type BetterFeedbackApiErrorState =
   | "invalid_request"
   | "auth_required"
   | "board_not_found"
   | "feedback_not_found"
+  | "status_not_found"
+  | "merge_target_not_found"
   | "default_status_missing"
   | "permission_denied"
   | "scope_required"
-  | "voting_disabled";
+  | "voting_disabled"
+  | "feedback_locked";
 
 export type BetterFeedbackApiError = {
   ok: false;
@@ -80,6 +112,10 @@ export type FeedbackCommentsPayload = {
   comments: CommentRecord[];
 };
 
+export type FeedbackModerationPayload = {
+  feedback: FeedbackItem;
+};
+
 export const createInvalidRequest = (detail?: unknown): BetterFeedbackApiError => ({
   ok: false,
   state: "invalid_request",
@@ -101,6 +137,10 @@ const messageForFailure = (failure: FeedbackServiceFailure): string => {
       return "The requested feedback item was not found.";
     case "default_status_missing":
       return "The requested feedback board is missing its default status.";
+    case "status_not_found":
+      return "The requested feedback status was not found.";
+    case "merge_target_not_found":
+      return "The requested merge or duplicate target was not found.";
     case "current_user_required":
       return "Sign in before voting on feedback.";
     case "permission_denied":
@@ -109,6 +149,8 @@ const messageForFailure = (failure: FeedbackServiceFailure): string => {
       return "BetterFeedback could not resolve the active scope.";
     case "voting_disabled":
       return "Voting is disabled for this feedback board.";
+    case "feedback_locked":
+      return "This feedback item is locked.";
   }
 };
 
@@ -183,6 +225,11 @@ export const mapListCommentsResult = (
 ): BetterFeedbackApiResponse<FeedbackCommentsPayload> =>
   result.ok ? { ok: true, data: { comments: result.comments } } : mapFeedbackFailure(result);
 
+export const mapModerateFeedbackResult = (
+  result: ModerateFeedbackResult
+): BetterFeedbackApiResponse<FeedbackModerationPayload> =>
+  result.ok ? { ok: true, data: { feedback: result.feedback } } : mapFeedbackFailure(result);
+
 export const decodeCreateFeedbackInput = (
   value: unknown,
   fallbackBoardSlug: string
@@ -223,3 +270,47 @@ export const decodeCreateCommentInput = (value: unknown): CreateCommentInput | B
 };
 
 export const createListCommentsInput = (feedbackId: string): ListCommentsInput => ({ feedbackId });
+
+export const decodeChangeFeedbackStatusInput = (
+  value: unknown
+): ChangeFeedbackStatusInput | BetterFeedbackApiError => {
+  const decoded = Schema.decodeUnknownEither(ChangeFeedbackStatusBodySchema)(value);
+
+  if (decoded._tag === "Left") {
+    return createInvalidRequest(String(decoded.left));
+  }
+
+  return decoded.right;
+};
+
+export const decodeModerateFeedbackInput = (value: unknown): ModerateFeedbackInput | BetterFeedbackApiError => {
+  const decoded = Schema.decodeUnknownEither(ModerateFeedbackBodySchema)(value);
+
+  if (decoded._tag === "Left") {
+    return createInvalidRequest(String(decoded.left));
+  }
+
+  return decoded.right;
+};
+
+export const decodeMarkFeedbackDuplicateInput = (
+  value: unknown
+): MarkFeedbackDuplicateInput | BetterFeedbackApiError => {
+  const decoded = Schema.decodeUnknownEither(MarkFeedbackDuplicateBodySchema)(value);
+
+  if (decoded._tag === "Left") {
+    return createInvalidRequest(String(decoded.left));
+  }
+
+  return decoded.right;
+};
+
+export const decodeMergeFeedbackInput = (value: unknown): MergeFeedbackInput | BetterFeedbackApiError => {
+  const decoded = Schema.decodeUnknownEither(MergeFeedbackBodySchema)(value);
+
+  if (decoded._tag === "Left") {
+    return createInvalidRequest(String(decoded.left));
+  }
+
+  return decoded.right;
+};

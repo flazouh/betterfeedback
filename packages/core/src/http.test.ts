@@ -1,13 +1,18 @@
 import { expect, test } from "bun:test";
 import {
   createAuthRequired,
+  decodeChangeFeedbackStatusInput,
   decodeCreateCommentInput,
   decodeCreateFeedbackInput,
+  decodeMarkFeedbackDuplicateInput,
+  decodeMergeFeedbackInput,
+  decodeModerateFeedbackInput,
   decodeVoteFeedbackInput,
   mapCreateCommentResult,
   mapCreateFeedbackResult,
   mapFeedbackFailure,
   mapListCommentsResult,
+  mapModerateFeedbackResult,
   mapVoteFeedbackResult
 } from "./http";
 
@@ -165,5 +170,48 @@ test("decodes and maps comment responses", () => {
   expect(mapListCommentsResult({ ok: true, comments: [comment] })).toMatchObject({
     ok: true,
     data: { comments: [{ id: "comment_1", body: "Needs repro steps" }] }
+  });
+});
+
+test("decodes and maps moderation responses", () => {
+  expect(decodeChangeFeedbackStatusInput({ feedbackId: "feedback_1", statusId: "status_planned" })).toEqual({
+    feedbackId: "feedback_1",
+    statusId: "status_planned"
+  });
+  expect(decodeModerateFeedbackInput({ feedbackId: "feedback_1", action: "lock" })).toEqual({
+    feedbackId: "feedback_1",
+    action: "lock"
+  });
+  expect(decodeMarkFeedbackDuplicateInput({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" })).toEqual({
+    feedbackId: "feedback_1",
+    duplicateOfId: "feedback_2"
+  });
+  expect(decodeMergeFeedbackInput({ feedbackId: "feedback_1", targetFeedbackId: "feedback_2" })).toEqual({
+    feedbackId: "feedback_1",
+    targetFeedbackId: "feedback_2"
+  });
+
+  const feedback = {
+    id: "feedback_1",
+    boardId: "board_1",
+    statusId: "status_1",
+    title: "Moderate this",
+    visibility: "hidden" as const,
+    upvotes: 0,
+    downvotes: 0,
+    score: 0,
+    commentCount: 0,
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  };
+
+  expect(mapModerateFeedbackResult({ ok: true, feedback })).toMatchObject({
+    ok: true,
+    data: { feedback: { id: "feedback_1", visibility: "hidden" } }
+  });
+  expect(mapFeedbackFailure({ ok: false, reason: "feedback_locked" })).toEqual({
+    ok: false,
+    state: "feedback_locked",
+    message: "This feedback item is locked."
   });
 });

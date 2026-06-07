@@ -7,6 +7,7 @@ import type {
   CommentListQuery,
   FeedbackCreateRecord,
   FeedbackListQuery,
+  FeedbackUpdateRecord,
   VoteSetRecord
 } from "./repository";
 import type { ScopeRef } from "./scope";
@@ -91,6 +92,10 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
     return this.data.statuses.find((status) => status.boardId === boardId && status.isDefault) ?? null;
   }
 
+  async getStatusById(id: string): Promise<Status | null> {
+    return this.data.statuses.find((status) => status.id === id) ?? null;
+  }
+
   async getFeedbackById(id: string, scope?: ScopeRef | null): Promise<FeedbackItem | null> {
     const normalizedScope = scope ?? undefined;
     const item = this.data.feedback.find((feedback) => feedback.id === id && sameScope(feedback.scope, normalizedScope));
@@ -133,8 +138,41 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
 
   async listFeedback(query: FeedbackListQuery): Promise<FeedbackItem[]> {
     return this.data.feedback
-      .filter((item) => item.boardId === query.boardId && sameScope(item.scope, query.scope))
+      .filter((item) => item.boardId === query.boardId && item.visibility === "visible" && sameScope(item.scope, query.scope))
       .map((item) => this.#withResponseState(item, query));
+  }
+
+  async updateFeedback(input: FeedbackUpdateRecord): Promise<FeedbackItem> {
+    const item = this.data.feedback.find(
+      (feedback) => feedback.id === input.feedbackId && sameScope(feedback.scope, input.scope)
+    );
+
+    if (!item) {
+      throw new Error("Feedback item not found");
+    }
+
+    if (input.statusId !== undefined) {
+      item.statusId = input.statusId;
+    }
+
+    if (input.visibility !== undefined) {
+      item.visibility = input.visibility;
+    }
+
+    if (input.lockedAt !== undefined) {
+      item.lockedAt = input.lockedAt;
+    }
+
+    if (input.duplicateOfId !== undefined) {
+      item.duplicateOfId = input.duplicateOfId;
+    }
+
+    if (input.mergedIntoId !== undefined) {
+      item.mergedIntoId = input.mergedIntoId;
+    }
+
+    item.updatedAt = now();
+    return this.#withResponseState(item, { scope: input.scope });
   }
 
   async setVote(input: VoteSetRecord): Promise<FeedbackItem> {

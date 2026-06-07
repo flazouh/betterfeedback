@@ -12,9 +12,9 @@ This example includes the generated app-owned install surface:
 - `app/api/betterfeedback/feedback/route.ts`
 - `components.json` with shadcn `new-york` settings
 
-The runtime uses an in-memory repository seeded with feedback so the app can run without a Postgres
-service. The Prisma schema and migration artifacts are still present because they are the app-owned
-database handoff for production installs.
+The runtime uses an in-memory repository seeded with feedback and moderation capabilities so the app
+can run without a Postgres service. The Prisma schema and migration artifacts are still present
+because they are the app-owned database handoff for production installs.
 
 Run it:
 

@@ -116,6 +116,83 @@ test("PATCH votes on feedback through the core service", async () => {
   });
 });
 
+test("PATCH moderates feedback through the core service", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.statuses.push({
+    id: "status_planned",
+    boardId: "board_default",
+    name: "Planned",
+    key: "planned",
+    position: 1,
+    isDefault: false,
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  const handlers = createBetterFeedbackRouteHandlers(createConfig({ repository }));
+  const sourceResponse = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "Duplicate route request" })
+    })
+  );
+  const targetResponse = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "Canonical route request" })
+    })
+  );
+  const source = await json(sourceResponse);
+  const target = await json(targetResponse);
+  const feedbackId = (source.data as { feedback: { id: string } }).feedback.id;
+  const targetFeedbackId = (target.data as { feedback: { id: string } }).feedback.id;
+
+  const statusChanged = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({ feedbackId, statusId: "status_planned" })
+    })
+  );
+  const hidden = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({ feedbackId, action: "hide" })
+    })
+  );
+  const duplicate = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({ feedbackId, duplicateOfId: targetFeedbackId })
+    })
+  );
+  const merged = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({ feedbackId, targetFeedbackId })
+    })
+  );
+
+  expect(statusChanged.status).toBe(200);
+  expect(await json(statusChanged)).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, statusId: "status_planned" } }
+  });
+  expect(hidden.status).toBe(200);
+  expect(await json(hidden)).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, visibility: "hidden" } }
+  });
+  expect(duplicate.status).toBe(200);
+  expect(await json(duplicate)).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, duplicateOfId: targetFeedbackId } }
+  });
+  expect(merged.status).toBe(200);
+  expect(await json(merged)).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, mergedIntoId: targetFeedbackId, visibility: "deleted" } }
+  });
+});
+
 test("PUT creates comments and GET lists comments for feedback", async () => {
   const config = createConfig();
   const handlers = createBetterFeedbackRouteHandlers(config);

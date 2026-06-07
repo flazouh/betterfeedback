@@ -147,6 +147,9 @@ export const repository: BetterFeedbackRepository = {
   async getDefaultStatus() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
+  async getStatusById() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
   async getFeedbackById() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
@@ -154,6 +157,9 @@ export const repository: BetterFeedbackRepository = {
     throw new Error("BetterFeedback repository is not wired yet");
   },
   async listFeedback() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async updateFeedback() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
   async setVote() {

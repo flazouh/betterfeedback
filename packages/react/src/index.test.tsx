@@ -49,7 +49,8 @@ test("client lists and creates feedback through the configured endpoint", async 
                     ...feedbackItem,
                     downvotes: 1,
                     score: 2,
-                    currentUserVote: JSON.parse(String(init.body)).value
+                    currentUserVote: JSON.parse(String(init.body)).value,
+                    ...JSON.parse(String(init.body))
                   }
                 }
               : init?.method === "POST"
@@ -101,6 +102,22 @@ test("client lists and creates feedback through the configured endpoint", async 
     ok: true,
     data: { feedback: { id: "feedback_1", currentUserVote: null } }
   });
+  await expect(client.changeStatus({ feedbackId: "feedback_1", statusId: "status_planned" })).resolves.toMatchObject({
+    ok: true,
+    data: { feedback: { id: "feedback_1", statusId: "status_planned" } }
+  });
+  await expect(client.moderate({ feedbackId: "feedback_1", action: "hide" })).resolves.toMatchObject({
+    ok: true,
+    data: { feedback: { id: "feedback_1", action: "hide" } }
+  });
+  await expect(client.markDuplicate({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" })).resolves.toMatchObject({
+    ok: true,
+    data: { feedback: { id: "feedback_1", duplicateOfId: "feedback_2" } }
+  });
+  await expect(client.merge({ feedbackId: "feedback_1", targetFeedbackId: "feedback_2" })).resolves.toMatchObject({
+    ok: true,
+    data: { feedback: { id: "feedback_1", targetFeedbackId: "feedback_2" } }
+  });
   await expect(client.comment({ feedbackId: "feedback_1", body: "Exactly this" })).resolves.toMatchObject({
     ok: true,
     data: { comment: { id: "comment_1" } }
@@ -115,13 +132,21 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback", "POST"],
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PATCH"],
+    ["/custom-feedback", "PATCH"],
+    ["/custom-feedback", "PATCH"],
+    ["/custom-feedback", "PATCH"],
+    ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PUT"],
     ["/custom-feedback?feedbackId=feedback_1", "GET"]
   ]);
   expect(calls[1]?.init?.body).toBe(JSON.stringify({ title: "Add GitHub issue linking" }));
   expect(calls[2]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: -1 }));
   expect(calls[3]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: null }));
-  expect(calls[4]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
+  expect(calls[4]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", statusId: "status_planned" }));
+  expect(calls[5]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", action: "hide" }));
+  expect(calls[6]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" }));
+  expect(calls[7]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", targetFeedbackId: "feedback_2" }));
+  expect(calls[8]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
 });
 
 test("client returns invalid_request for malformed API JSON", async () => {
@@ -158,6 +183,18 @@ test("renders the starter widget shell", () => {
         ok: true as const,
         data: { feedback: { ...feedbackItem, downvotes: 1, score: -1 } }
       };
+    },
+    async changeStatus() {
+      return { ok: true as const, data: { feedback: { ...feedbackItem, statusId: "status_planned" } } };
+    },
+    async moderate() {
+      return { ok: true as const, data: { feedback: { ...feedbackItem, visibility: "hidden" as const } } };
+    },
+    async markDuplicate() {
+      return { ok: true as const, data: { feedback: { ...feedbackItem, duplicateOfId: "feedback_2" } } };
+    },
+    async merge() {
+      return { ok: true as const, data: { feedback: { ...feedbackItem, mergedIntoId: "feedback_2" } } };
     },
     async listComments() {
       return { ok: true as const, data: { comments: [] } };

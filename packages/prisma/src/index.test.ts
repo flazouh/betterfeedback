@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  changeFeedbackStatus,
   createComment,
   createFeedback,
   createStaticPermissionAdapter,
@@ -7,6 +8,9 @@ import {
   createStaticUserAdapter,
   listComments,
   listFeedback,
+  markFeedbackDuplicate,
+  mergeFeedback,
+  moderateFeedback,
   voteFeedback,
   type ScopeRef
 } from "@betterfeedback/core";
@@ -98,9 +102,14 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
     },
     betterFeedbackStatus: {
       async findFirst(args) {
-        const where = (args as { where: { boardId: string; isDefault: boolean } }).where;
+        const where = (args as { where: { id?: string; boardId?: string; isDefault?: boolean } }).where;
         return (
-          statuses.find((status) => status.boardId === where.boardId && status.isDefault === where.isDefault) ??
+          statuses.find(
+            (status) =>
+              (!where.id || status.id === where.id) &&
+              (!where.boardId || status.boardId === where.boardId) &&
+              (where.isDefault === undefined || status.isDefault === where.isDefault)
+          ) ??
           null
         );
       }
@@ -132,6 +141,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
           authorSnapshot: data.authorSnapshot ?? null,
           scope: data.scope ?? null,
           visibility: "visible",
+          moderation: null,
           upvotes: 0,
           downvotes: 0,
           score: 0,
@@ -155,7 +165,14 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
       async update(args) {
         const input = args as {
           where: { id: string };
-          data: { upvotes: number; downvotes: number; score: number };
+          data: {
+            statusId?: string;
+            visibility?: FeedbackRow["visibility"];
+            moderation?: unknown;
+            upvotes?: number;
+            downvotes?: number;
+            score?: number;
+          };
         };
         const row = feedback.find((item) => item.id === input.where.id);
 
@@ -163,9 +180,12 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
           throw new Error("Feedback item not found");
         }
 
-        row.upvotes = input.data.upvotes;
-        row.downvotes = input.data.downvotes;
-        row.score = input.data.score;
+        if (input.data.statusId !== undefined) row.statusId = input.data.statusId;
+        if (input.data.visibility !== undefined) row.visibility = input.data.visibility;
+        if (input.data.moderation !== undefined) row.moderation = input.data.moderation;
+        if (input.data.upvotes !== undefined) row.upvotes = input.data.upvotes;
+        if (input.data.downvotes !== undefined) row.downvotes = input.data.downvotes;
+        if (input.data.score !== undefined) row.score = input.data.score;
         return withCommentCount(row);
       }
     },
@@ -414,4 +434,59 @@ test("persists comments through the Prisma repository contract", async () => {
     feedback: [{ id: "feedback_1", commentCount: 1 }]
   });
   expect(prisma.comments).toHaveLength(1);
+});
+
+test("persists moderation state through the Prisma repository contract", async () => {
+  const prisma = createFakePrisma();
+  const repository = createPrismaBetterFeedbackRepository(prisma);
+  const config = {
+    mode: "scoped" as const,
+    repository,
+    scope: createStaticScopeResolver({ type: "team", id: "team_a" }),
+    currentUser: createStaticUserAdapter({
+      id: "user_1",
+      displayName: "Ada",
+      email: "ada@example.com"
+    }),
+    permissions: createStaticPermissionAdapter({ allow: true })
+  };
+
+  const source = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Duplicate Prisma feedback"
+  });
+  const target = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Canonical Prisma feedback"
+  });
+
+  expect(source.ok).toBe(true);
+  expect(target.ok).toBe(true);
+  if (!source.ok || !target.ok) return;
+
+  const statusChanged = await changeFeedbackStatus(config, {
+    feedbackId: source.feedback.id,
+    statusId: "status_1"
+  });
+  const locked = await moderateFeedback(config, { feedbackId: source.feedback.id, action: "lock" });
+  const duplicate = await markFeedbackDuplicate(config, {
+    feedbackId: source.feedback.id,
+    duplicateOfId: target.feedback.id
+  });
+  const merged = await mergeFeedback(config, {
+    feedbackId: source.feedback.id,
+    targetFeedbackId: target.feedback.id
+  });
+
+  expect(statusChanged).toMatchObject({ ok: true, feedback: { statusId: "status_1" } });
+  expect(locked.ok && typeof locked.feedback.lockedAt).toBe("string");
+  expect(duplicate).toMatchObject({ ok: true, feedback: { duplicateOfId: target.feedback.id } });
+  expect(merged).toMatchObject({
+    ok: true,
+    feedback: { mergedIntoId: target.feedback.id, visibility: "deleted" }
+  });
+  expect(prisma.feedback[0]?.moderation).toMatchObject({
+    duplicateOfId: target.feedback.id,
+    mergedIntoId: target.feedback.id
+  });
 });

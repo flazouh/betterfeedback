@@ -50,6 +50,9 @@ export type FeedbackItem = {
   score: number;
   commentCount: number;
   currentUserVote?: VoteValue | null;
+  lockedAt?: string | null;
+  duplicateOfId?: string | null;
+  mergedIntoId?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -102,4 +105,26 @@ export type CreateCommentInput = {
 
 export type ListCommentsInput = {
   feedbackId: string;
+};
+
+export type ChangeFeedbackStatusInput = {
+  feedbackId: string;
+  statusId: string;
+};
+
+export type ModerateFeedbackAction = "hide" | "show" | "lock" | "unlock" | "delete";
+
+export type ModerateFeedbackInput = {
+  feedbackId: string;
+  action: ModerateFeedbackAction;
+};
+
+export type MarkFeedbackDuplicateInput = {
+  feedbackId: string;
+  duplicateOfId: string;
+};
+
+export type MergeFeedbackInput = {
+  feedbackId: string;
+  targetFeedbackId: string;
 };

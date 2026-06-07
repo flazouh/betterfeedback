@@ -110,6 +110,7 @@ Handlers:
 - `POST /api/betterfeedback/feedback` creates feedback.
 - `PUT /api/betterfeedback/feedback` creates a comment.
 - `PATCH /api/betterfeedback/feedback` upvotes, downvotes, or clears the current user's vote with `value: null`.
+- `PATCH /api/betterfeedback/feedback` also supports moderator actions by body shape: `{ feedbackId, statusId }`, `{ feedbackId, action }`, `{ feedbackId, duplicateOfId }`, or `{ feedbackId, targetFeedbackId }`.
 
 ## 6. Render The Widget
 

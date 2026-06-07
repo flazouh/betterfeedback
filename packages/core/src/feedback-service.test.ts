@@ -1,9 +1,13 @@
 import { expect, test } from "bun:test";
 import {
+  changeFeedbackStatus,
   createComment,
   createFeedback,
   listComments,
   listFeedback,
+  markFeedbackDuplicate,
+  mergeFeedback,
+  moderateFeedback,
   voteFeedback,
   type FeedbackServiceConfig
 } from "./feedback-service";
@@ -318,4 +322,91 @@ test("fails closed when commenting permission is denied", async () => {
     detail: { allow: false, reason: "permission_denied", detail: "read-only" }
   });
   expect(repository.data.comments).toHaveLength(0);
+});
+
+test("moderates feedback status visibility lock duplicate and merge with activity", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.statuses.push({
+    id: "status_planned",
+    boardId: "board_default",
+    name: "Planned",
+    key: "planned",
+    position: 1,
+    isDefault: false,
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  const config = createConfig({ repository });
+  const source = await createFeedback(config, { boardSlug: "feedback", title: "Duplicate request" });
+  const target = await createFeedback(config, { boardSlug: "feedback", title: "Canonical request" });
+
+  expect(source.ok).toBe(true);
+  expect(target.ok).toBe(true);
+  if (!source.ok || !target.ok) return;
+
+  const statusChanged = await changeFeedbackStatus(config, {
+    feedbackId: source.feedback.id,
+    statusId: "status_planned"
+  });
+  const hidden = await moderateFeedback(config, { feedbackId: source.feedback.id, action: "hide" });
+  const listedAfterHide = await listFeedback(config, { boardSlug: "feedback" });
+  const shown = await moderateFeedback(config, { feedbackId: source.feedback.id, action: "show" });
+  const locked = await moderateFeedback(config, { feedbackId: source.feedback.id, action: "lock" });
+  const commentOnLocked = await createComment(config, {
+    feedbackId: source.feedback.id,
+    body: "This should wait until unlocked."
+  });
+  const unlocked = await moderateFeedback(config, { feedbackId: source.feedback.id, action: "unlock" });
+  const duplicate = await markFeedbackDuplicate(config, {
+    feedbackId: source.feedback.id,
+    duplicateOfId: target.feedback.id
+  });
+  const merged = await mergeFeedback(config, {
+    feedbackId: source.feedback.id,
+    targetFeedbackId: target.feedback.id
+  });
+
+  expect(statusChanged).toMatchObject({ ok: true, feedback: { statusId: "status_planned" } });
+  expect(hidden).toMatchObject({ ok: true, feedback: { visibility: "hidden" } });
+  expect(listedAfterHide.ok && listedAfterHide.feedback.map((item) => item.id)).toEqual([target.feedback.id]);
+  expect(shown).toMatchObject({ ok: true, feedback: { visibility: "visible" } });
+  expect(locked.ok && typeof locked.feedback.lockedAt).toBe("string");
+  expect(commentOnLocked).toEqual({ ok: false, reason: "feedback_locked" });
+  expect(unlocked).toMatchObject({ ok: true, feedback: { lockedAt: null } });
+  expect(duplicate).toMatchObject({ ok: true, feedback: { duplicateOfId: target.feedback.id } });
+  expect(merged).toMatchObject({
+    ok: true,
+    feedback: { mergedIntoId: target.feedback.id, visibility: "deleted" }
+  });
+  expect(repository.data.activity.map((event) => event.name)).toContain("feedback.status_changed");
+  expect(repository.data.activity.map((event) => event.name)).toContain("feedback.hidden");
+  expect(repository.data.activity.map((event) => event.name)).toContain("feedback.locked");
+  expect(repository.data.activity.map((event) => event.name)).toContain("feedback.duplicate_marked");
+  expect(repository.data.activity.map((event) => event.name)).toContain("feedback.merged");
+});
+
+test("fails closed when moderation permission is denied", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const created = await createFeedback(createConfig({ repository }), {
+    boardSlug: "feedback",
+    title: "Moderation permissions"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const denied = await moderateFeedback(
+    createConfig({
+      repository,
+      permissions: createStaticPermissionAdapter({ allow: false, reason: "moderators-only" })
+    }),
+    { feedbackId: created.feedback.id, action: "hide" }
+  );
+
+  expect(denied).toEqual({
+    ok: false,
+    reason: "permission_denied",
+    detail: { allow: false, reason: "permission_denied", detail: "moderators-only" }
+  });
+  expect(repository.data.feedback[0]?.visibility).toBe("visible");
 });

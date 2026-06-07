@@ -1,20 +1,29 @@
 import {
+  changeFeedbackStatus,
   createAuthRequired,
   createComment,
   createFeedback,
   createInvalidRequest,
   createListCommentsInput,
   createListFeedbackInput,
+  decodeChangeFeedbackStatusInput,
   decodeCreateCommentInput,
   decodeCreateFeedbackInput,
+  decodeMarkFeedbackDuplicateInput,
+  decodeMergeFeedbackInput,
+  decodeModerateFeedbackInput,
   decodeVoteFeedbackInput,
   listComments,
   listFeedback,
+  markFeedbackDuplicate,
   mapCreateCommentResult,
   mapCreateFeedbackResult,
   mapListCommentsResult,
   mapListFeedbackResult,
+  mapModerateFeedbackResult,
   mapVoteFeedbackResult,
+  mergeFeedback,
+  moderateFeedback,
   voteFeedback,
   type BetterFeedbackApiResponse,
   type BetterFeedbackApiError,
@@ -22,6 +31,7 @@ import {
   type FeedbackCommentsPayload,
   type FeedbackCreatePayload,
   type FeedbackListPayload,
+  type FeedbackModerationPayload,
   type FeedbackVotePayload,
   type FeedbackServiceConfig,
   type RequestContext
@@ -72,10 +82,13 @@ const statusFor = (body: BetterFeedbackApiResponse<unknown>): number => {
       return 403;
     case "board_not_found":
     case "feedback_not_found":
+    case "status_not_found":
+    case "merge_target_not_found":
       return 404;
     case "default_status_missing":
     case "scope_required":
     case "voting_disabled":
+    case "feedback_locked":
       return 409;
   }
 };
@@ -108,6 +121,9 @@ const jsonResponse = <T>(body: BetterFeedbackApiResponse<T>): Response => json(b
 
 const isApiError = (value: unknown): value is BetterFeedbackApiError =>
   Boolean(value && typeof value === "object" && "ok" in value && (value as { ok: unknown }).ok === false);
+
+const bodyHas = (body: unknown, key: string): boolean =>
+  Boolean(body && typeof body === "object" && key in body);
 
 export const createBetterFeedbackRouteHandlers = (
   config: FeedbackServiceConfig,
@@ -203,6 +219,50 @@ export const createBetterFeedbackRouteHandlers = (
         body = await request.json();
       } catch {
         return jsonResponse<FeedbackVotePayload>(createInvalidRequest("Request body must be JSON."));
+      }
+
+      if (bodyHas(body, "statusId")) {
+        const input = decodeChangeFeedbackStatusInput(body);
+
+        if (isApiError(input)) {
+          return jsonResponse<FeedbackModerationPayload>(input);
+        }
+
+        const result = await changeFeedbackStatus(config, input, ctx);
+        return jsonResponse(mapModerateFeedbackResult(result));
+      }
+
+      if (bodyHas(body, "action")) {
+        const input = decodeModerateFeedbackInput(body);
+
+        if (isApiError(input)) {
+          return jsonResponse<FeedbackModerationPayload>(input);
+        }
+
+        const result = await moderateFeedback(config, input, ctx);
+        return jsonResponse(mapModerateFeedbackResult(result));
+      }
+
+      if (bodyHas(body, "duplicateOfId")) {
+        const input = decodeMarkFeedbackDuplicateInput(body);
+
+        if (isApiError(input)) {
+          return jsonResponse<FeedbackModerationPayload>(input);
+        }
+
+        const result = await markFeedbackDuplicate(config, input, ctx);
+        return jsonResponse(mapModerateFeedbackResult(result));
+      }
+
+      if (bodyHas(body, "targetFeedbackId")) {
+        const input = decodeMergeFeedbackInput(body);
+
+        if (isApiError(input)) {
+          return jsonResponse<FeedbackModerationPayload>(input);
+        }
+
+        const result = await mergeFeedback(config, input, ctx);
+        return jsonResponse(mapModerateFeedbackResult(result));
       }
 
       const input = decodeVoteFeedbackInput(body);

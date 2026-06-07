@@ -37,13 +37,25 @@ export type CommentListQuery = {
   scope?: ScopeRef;
 };
 
+export type FeedbackUpdateRecord = {
+  feedbackId: string;
+  scope?: ScopeRef;
+  statusId?: string;
+  visibility?: FeedbackItem["visibility"];
+  lockedAt?: string | null;
+  duplicateOfId?: string | null;
+  mergedIntoId?: string | null;
+};
+
 export type BetterFeedbackRepository = {
   getBoardBySlug(slug: string, scope?: ScopeRef | null): Promise<Board | null>;
   getBoardById(id: string, scope?: ScopeRef | null): Promise<Board | null>;
   getDefaultStatus(boardId: string): Promise<Status | null>;
+  getStatusById(id: string): Promise<Status | null>;
   getFeedbackById(id: string, scope?: ScopeRef | null): Promise<FeedbackItem | null>;
   createFeedback(input: FeedbackCreateRecord): Promise<FeedbackItem>;
   listFeedback(query: FeedbackListQuery): Promise<FeedbackItem[]>;
+  updateFeedback(input: FeedbackUpdateRecord): Promise<FeedbackItem>;
   setVote(input: VoteSetRecord): Promise<FeedbackItem>;
   createComment(input: CommentCreateRecord): Promise<CommentRecord>;
   listComments(query: CommentListQuery): Promise<CommentRecord[]>;
