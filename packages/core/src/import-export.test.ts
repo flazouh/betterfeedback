@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import type { BetterFeedbackData } from "./repository";
-import { dryRunImportBetterFeedbackData, exportBetterFeedbackData, type BetterFeedbackExportPayload } from "./import-export";
+import {
+  dryRunImportBetterFeedbackCsv,
+  dryRunImportBetterFeedbackData,
+  exportBetterFeedbackData,
+  type BetterFeedbackExportPayload
+} from "./import-export";
 
 const now = "2026-06-08T00:00:00.000Z";
 
@@ -280,4 +285,57 @@ test("dry-run import reports invalid relationships and attachment URL risk witho
     "attachment_urls_present"
   ]);
   expect(invalidPayload.data.attachments[0]).toHaveProperty("uploadUrl");
+});
+
+test("dry-run CSV import validates feedback rows against target boards and statuses", () => {
+  const csv = [
+    "boardSlug,title,description,statusKey,authorId,authorDisplayName,authorEmail,scopeType,scopeId",
+    'feedback,"Quoted, title",Please import this,new,user_1,Ada,ada@example.com,workspace,team_a',
+    "feedback,Missing target board,,new,,,,workspace,team_c",
+    "feedback,Missing status,,done,,,,workspace,team_a",
+    "feedback,,,,,,,workspace,"
+  ].join("\n");
+  const report = dryRunImportBetterFeedbackCsv(csv, data());
+
+  expect(report.ok).toBe(false);
+  expect(report.rows).toBe(4);
+  expect(report.validRows).toBe(1);
+  expect(report.preview[0]).toEqual({
+    boardSlug: "feedback",
+    title: "Quoted, title",
+    description: "Please import this",
+    statusKey: "new",
+    authorId: "user_1",
+    authorDisplayName: "Ada",
+    authorEmail: "ada@example.com",
+    scopeType: "workspace",
+    scopeId: "team_a"
+  });
+  expect(report.issues.map((issue) => issue.code)).toEqual([
+    "missing_board",
+    "missing_status",
+    "missing_title",
+    "incomplete_scope"
+  ]);
+});
+
+test("dry-run CSV import reports missing required headers", () => {
+  const report = dryRunImportBetterFeedbackCsv("title\nNo board", data());
+
+  expect(report.ok).toBe(false);
+  expect(report.issues).toEqual([
+    {
+      level: "error",
+      code: "missing_header",
+      message: "CSV is missing required 'boardSlug' header.",
+      column: "boardSlug"
+    },
+    {
+      level: "error",
+      code: "missing_board",
+      message: "Board '' was not found in the target data.",
+      row: 2,
+      column: "boardSlug"
+    }
+  ]);
 });

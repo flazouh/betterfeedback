@@ -9,7 +9,7 @@ import type {
 } from "./domain";
 import type { ActivityEvent } from "./events";
 import type { BetterFeedbackData } from "./repository";
-import type { ScopeRef } from "./scope";
+import type { ScopeRef, ScopeType } from "./scope";
 import { redactUserSnapshot, type UserSnapshotField } from "./users";
 
 export type BetterFeedbackExportPayload = {
@@ -66,9 +66,52 @@ export type ImportDryRunReport = {
   issues: ImportDryRunIssue[];
 };
 
+export type CsvFeedbackImportRow = {
+  boardSlug: string;
+  title: string;
+  description?: string;
+  statusKey?: SemanticStatusKey;
+  authorId?: string;
+  authorDisplayName?: string;
+  authorEmail?: string;
+  scopeType?: string;
+  scopeId?: string;
+};
+
+export type CsvImportDryRunIssue = {
+  level: "error" | "warning";
+  code:
+    | "missing_header"
+    | "invalid_row"
+    | "missing_board"
+    | "missing_status"
+    | "missing_title"
+    | "incomplete_scope";
+  message: string;
+  row?: number;
+  column?: string;
+};
+
+export type CsvImportDryRunReport = {
+  ok: boolean;
+  rows: number;
+  validRows: number;
+  issues: CsvImportDryRunIssue[];
+  preview: CsvFeedbackImportRow[];
+};
+
 const defaultExportSnapshotFields = ["id"] as const satisfies readonly UserSnapshotField[];
 
 const validStatusKeys = new Set<SemanticStatusKey>(["new", "planned", "in_progress", "done", "closed"]);
+const validScopeTypes = new Set<ScopeType>([
+  "organization",
+  "workspace",
+  "project",
+  "team",
+  "product",
+  "environment",
+  "custom"
+]);
 
 const sameScope = (left: ScopeRef | undefined, right: ScopeRef | undefined): boolean => {
   if (!left && !right) return true;
@@ -248,6 +291,8 @@ export const exportBetterFeedbackData = (
 };
 
 const issue = (input: ImportDryRunIssue): ImportDryRunIssue => input;
+
+const csvIssue = (input: CsvImportDryRunIssue): CsvImportDryRunIssue => input;
 
 export const dryRunImportBetterFeedbackData = (
   payload: BetterFeedbackExportPayload,
@@ -433,5 +478,203 @@ export const dryRunImportBetterFeedbackData = (
     },
     redaction: payload.redaction,
     issues
+  };
+};
+
+const parseCsvLine = (line: string): string[] => {
+  const cells: string[] = [];
+  let current = "";
+  let quoted = false;
+
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    const next = line[index + 1];
+
+    if (char === '"' && quoted && next === '"') {
+      current += '"';
+      index += 1;
+      continue;
+    }
+
+    if (char === '"') {
+      quoted = !quoted;
+      continue;
+    }
+
+    if (char === "," && !quoted) {
+      cells.push(current.trim());
+      current = "";
+      continue;
+    }
+
+    current += char;
+  }
+
+  cells.push(current.trim());
+  return cells;
+};
+
+const parseCsv = (csv: string): { headers: string[]; rows: Record<string, string>[] } => {
+  const lines = csv
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .filter((line) => line.trim().length > 0);
+  const headers = lines[0] ? parseCsvLine(lines[0]).map((header) => header.trim()) : [];
+  const rows = lines.slice(1).map((line) => {
+    const values = parseCsvLine(line);
+    const row: Record<string, string> = {};
+
+    headers.forEach((header, index) => {
+      row[header] = values[index] ?? "";
+    });
+
+    return row;
+  });
+
+  return { headers, rows };
+};
+
+const optional = (value: string): string | undefined => {
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+};
+
+const rowScope = (row: CsvFeedbackImportRow): ScopeRef | undefined =>
+  row.scopeType && row.scopeId && validScopeTypes.has(row.scopeType as ScopeType)
+    ? { type: row.scopeType as ScopeType, id: row.scopeId }
+    : undefined;
+
+export const dryRunImportBetterFeedbackCsv = (
+  csv: string,
+  target: Pick<BetterFeedbackData, "boards" | "statuses">
+): CsvImportDryRunReport => {
+  const parsed = parseCsv(csv);
+  const issues: CsvImportDryRunIssue[] = [];
+  const requiredHeaders = ["boardSlug", "title"];
+
+  for (const header of requiredHeaders) {
+    if (!parsed.headers.includes(header)) {
+      issues.push(
+        csvIssue({
+          level: "error",
+          code: "missing_header",
+          message: `CSV is missing required '${header}' header.`,
+          column: header
+        })
+      );
+    }
+  }
+
+  const preview: CsvFeedbackImportRow[] = [];
+  let validRows = 0;
+
+  parsed.rows.forEach((source, index) => {
+    const rowNumber = index + 2;
+    const statusKey = optional(source.statusKey ?? "");
+    const row: CsvFeedbackImportRow = {
+      boardSlug: source.boardSlug ?? "",
+      title: source.title ?? ""
+    };
+    const description = optional(source.description ?? "");
+    const authorId = optional(source.authorId ?? "");
+    const authorDisplayName = optional(source.authorDisplayName ?? "");
+    const authorEmail = optional(source.authorEmail ?? "");
+    const scopeType = optional(source.scopeType ?? "");
+    const scopeId = optional(source.scopeId ?? "");
+
+    if (description) row.description = description;
+    if (statusKey) row.statusKey = statusKey as SemanticStatusKey;
+    if (authorId) row.authorId = authorId;
+    if (authorDisplayName) row.authorDisplayName = authorDisplayName;
+    if (authorEmail) row.authorEmail = authorEmail;
+    if (scopeType) row.scopeType = scopeType;
+    if (scopeId) row.scopeId = scopeId;
+    let rowValid = true;
+
+    if (!row.title.trim()) {
+      rowValid = false;
+      issues.push(
+        csvIssue({
+          level: "error",
+          code: "missing_title",
+          message: "Feedback title is required.",
+          row: rowNumber,
+          column: "title"
+        })
+      );
+    }
+
+    if ((row.scopeType && !row.scopeId) || (!row.scopeType && row.scopeId)) {
+      rowValid = false;
+      issues.push(
+        csvIssue({
+          level: "error",
+          code: "incomplete_scope",
+          message: "CSV scope requires both scopeType and scopeId.",
+          row: rowNumber
+        })
+      );
+    }
+
+    const scope = rowScope(row);
+    const board =
+      (row.scopeType && !row.scopeId) || (!row.scopeType && row.scopeId)
+        ? undefined
+        : target.boards.find((item) => item.slug === row.boardSlug && sameScope(item.scope, scope));
+
+    if (!board && !((row.scopeType && !row.scopeId) || (!row.scopeType && row.scopeId))) {
+      rowValid = false;
+      issues.push(
+        csvIssue({
+          level: "error",
+          code: "missing_board",
+          message: `Board '${row.boardSlug}' was not found in the target data.`,
+          row: rowNumber,
+          column: "boardSlug"
+        })
+      );
+    } else if (board && row.statusKey) {
+      const status = target.statuses.find((item) => item.boardId === board.id && item.key === row.statusKey);
+
+      if (!status) {
+        rowValid = false;
+        issues.push(
+          csvIssue({
+            level: "error",
+            code: "missing_status",
+            message: `Status '${row.statusKey}' was not found for board '${row.boardSlug}'.`,
+            row: rowNumber,
+            column: "statusKey"
+          })
+        );
+      }
+    }
+
+    if (statusKey && !validStatusKeys.has(statusKey as SemanticStatusKey)) {
+      rowValid = false;
+      issues.push(
+        csvIssue({
+          level: "error",
+          code: "invalid_row",
+          message: `Status key '${statusKey}' is not a supported BetterFeedback semantic status.`,
+          row: rowNumber,
+          column: "statusKey"
+        })
+      );
+    }
+
+    if (rowValid) {
+      validRows += 1;
+    }
+
+    preview.push(row);
+  });
+
+  return {
+    ok: !issues.some((item) => item.level === "error"),
+    rows: parsed.rows.length,
+    validRows,
+    issues,
+    preview: preview.slice(0, 10)
   };
 };

@@ -159,6 +159,46 @@ test("import dry-run validates an export payload", () => {
   });
 });
 
+test("import dry-run validates CSV feedback rows", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  writeFileSync(join(cwd, "data.json"), JSON.stringify(betterFeedbackData()));
+  writeFileSync(
+    join(cwd, "feedback.csv"),
+    ["boardSlug,title,description,statusKey", "feedback,CSV idea,From a spreadsheet,new"].join("\n")
+  );
+
+  const result = runCli(
+    ["bun", "betterfeedback", "import", "--csv", "feedback.csv", "--existing", "data.json", "--json"],
+    cwd
+  );
+  const body = parseJson(result.stdout);
+
+  expect(result.exitCode).toBe(0);
+  expect(body).toMatchObject({
+    command: "import",
+    ok: true,
+    dryRun: true,
+    format: "csv"
+  });
+  expect((body.report as any)).toMatchObject({
+    rows: 1,
+    validRows: 1,
+    issues: []
+  });
+});
+
+test("import dry-run reports CSV validation errors", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  writeFileSync(join(cwd, "feedback.csv"), ["boardSlug,title", "missing,"].join("\n"));
+
+  const result = runCli(["bun", "betterfeedback", "import", "--csv", "feedback.csv", "--no-color"], cwd);
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toContain("CSV dry-run report");
+  expect(result.stdout).toContain("missing_title");
+  expect(result.stdout).toContain("missing_board");
+});
+
 test("renders doctor output", () => {
   const result = runCli(["bun", "betterfeedback", "doctor", "--no-color"], "/tmp/missing-project");
   expect(result.exitCode).toBe(1);

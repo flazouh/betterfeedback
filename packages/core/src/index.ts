@@ -132,11 +132,14 @@ export {
 } from "./http";
 export type {
   BetterFeedbackExportPayload,
+  CsvFeedbackImportRow,
+  CsvImportDryRunIssue,
+  CsvImportDryRunReport,
   ExportBetterFeedbackDataOptions,
   ImportDryRunIssue,
   ImportDryRunReport
 } from "./import-export";
-export { dryRunImportBetterFeedbackData, exportBetterFeedbackData } from "./import-export";
+export { dryRunImportBetterFeedbackCsv, dryRunImportBetterFeedbackData, exportBetterFeedbackData } from "./import-export";
 export { createDefaultBetterFeedbackData, InMemoryBetterFeedbackRepository } from "./memory-repository";
 export type {
   NotificationPreferenceTokenPayload,

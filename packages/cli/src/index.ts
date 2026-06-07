@@ -3,6 +3,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import {
+  createDefaultBetterFeedbackData,
+  dryRunImportBetterFeedbackCsv,
   dryRunImportBetterFeedbackData,
   exportBetterFeedbackData,
   type BetterFeedbackData,
@@ -35,7 +37,7 @@ const parseColorMode = (args: readonly string[]): ColorMode => {
 
 const shouldRenderJson = (args: readonly string[]): boolean => args.includes("--json");
 
-const valueOptions = new Set(["--data", "--existing", "--file", "--out", "--snapshot-fields"]);
+const valueOptions = new Set(["--csv", "--data", "--existing", "--file", "--out", "--snapshot-fields"]);
 
 const positionalArgs = (args: readonly string[]): string[] => {
   const positionals: string[] = [];
@@ -129,6 +131,7 @@ ${theme.heading("Options:")}
   --json        print machine-readable output for agents and CI
   --data FILE   BetterFeedbackData JSON source for export
   --file FILE   BetterFeedback export payload for import dry-run
+  --csv FILE    CSV feedback rows for import dry-run
   --out FILE    write export payload to a file instead of stdout
   -h, --help    show this help
 
@@ -137,6 +140,7 @@ ${theme.heading("Examples:")}
   bunx betterfeedback@latest doctor ./apps/web
   bunx betterfeedback@latest export --data ./betterfeedback-data.json --out ./betterfeedback-export.json
   bunx betterfeedback@latest import --file ./betterfeedback-export.json
+  bunx betterfeedback@latest import --csv ./feedback.csv --existing ./betterfeedback-data.json
   bunx betterfeedback@latest doctor --no-color
 `;
 };
@@ -681,6 +685,75 @@ const runImport = (
 ): { exitCode: number; stdout: string } => {
   const theme = createTheme(colorMode);
   const filePath = optionValue(args, "--file");
+  const csvPath = optionValue(args, "--csv");
+
+  if (csvPath) {
+    try {
+      const csv = readFileSync(resolvePath(cwd, csvPath), "utf8");
+      const existingPath = optionValue(args, "--existing");
+      const existing = existingPath ? readJsonFile<BetterFeedbackData>(cwd, existingPath) : createDefaultBetterFeedbackData();
+      const report = dryRunImportBetterFeedbackCsv(csv, existing);
+      const exitCode = report.ok ? 0 : 1;
+
+      if (asJson) {
+        return {
+          exitCode,
+          stdout: json({
+            command: "import",
+            version,
+            cwd,
+            ok: report.ok,
+            dryRun: true,
+            format: "csv",
+            file: resolvePath(cwd, csvPath),
+            report
+          })
+        };
+      }
+
+      const issueLines = report.issues.length
+        ? report.issues
+            .map((item) => {
+              const marker = item.level === "error" ? theme.error("x") : theme.warning("!");
+              const location = item.row ? `row ${item.row}${item.column ? `:${item.column}` : ""}` : item.column ?? "";
+              return `  ${marker} ${item.code} ${theme.dim(location)} ${item.message}`;
+            })
+            .join("\n")
+        : `  ${theme.success("ok")} No CSV import issues found.`;
+
+      return {
+        exitCode,
+        stdout: `${theme.brand("BetterFeedback Import")} ${theme.dim(`v${version}`)}
+
+${theme.dim(cwd)}
+
+${renderBox("CSV dry-run report", [
+  `${renderPill(theme, "rows", report.rows)}   ${renderPill(theme, "valid", report.validRows)}   ${renderPill(theme, "issues", report.issues.length)}`,
+  "CSV imports create feedback drafts only. Votes, comments, attachments, and moderation history stay JSON-only.",
+  existingPath ? `Validated against: ${resolvePath(cwd, existingPath)}` : "Validated against the default BetterFeedback board."
+])}
+
+${theme.heading("Issues:")}
+${issueLines}
+
+${theme.heading("Next:")} ${report.ok ? "Review the dry-run report before applying through app-owned repository code." : "Fix CSV errors, then rerun import dry-run."}
+`
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+
+      return {
+        exitCode: 1,
+        stdout: asJson
+          ? json({ command: "import", version, cwd, ok: false, reason: "csv-import-failed", message })
+          : `${theme.brand("BetterFeedback Import")} ${theme.dim(`v${version}`)}
+
+${theme.warning("!")} CSV import dry-run failed
+${theme.dim(message)}
+`
+      };
+    }
+  }
 
   if (!filePath) {
     const message = "Import dry-run needs --file pointing to a BetterFeedback export payload.";
