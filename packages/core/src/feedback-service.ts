@@ -213,6 +213,7 @@ export const listFeedback = async (
     ok: true,
     feedback: await config.repository.listFeedback({
       boardId: board.id,
+      ...(user ? { voterId: user.id } : {}),
       ...(scope.scope ? { scope: scope.scope } : {})
     })
   };

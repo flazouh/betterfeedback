@@ -13,6 +13,7 @@ export type FeedbackCreateRecord = {
 
 export type FeedbackListQuery = {
   boardId: string;
+  voterId?: string;
   scope?: ScopeRef;
 };
 

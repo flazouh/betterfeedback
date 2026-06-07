@@ -130,9 +130,22 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
   }
 
   async listFeedback(query: FeedbackListQuery): Promise<FeedbackItem[]> {
-    return this.data.feedback.filter(
-      (item) => item.boardId === query.boardId && sameScope(item.scope, query.scope)
-    );
+    return this.data.feedback
+      .filter((item) => item.boardId === query.boardId && sameScope(item.scope, query.scope))
+      .map((item) => {
+        if (!query.voterId) {
+          return item;
+        }
+
+        const vote = this.data.votes.find(
+          (record) => record.feedbackId === item.id && record.voterId === query.voterId
+        );
+
+        return {
+          ...item,
+          currentUserVote: vote?.value ?? null
+        };
+      });
   }
 
   async setVote(input: VoteSetRecord): Promise<FeedbackItem> {
@@ -184,7 +197,10 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
     item.score = item.upvotes - item.downvotes;
     item.updatedAt = timestamp;
 
-    return item;
+    return {
+      ...item,
+      currentUserVote: input.value
+    };
   }
 
   async createComment(input: CommentCreateRecord): Promise<CommentRecord> {

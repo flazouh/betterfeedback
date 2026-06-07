@@ -83,7 +83,7 @@ type FeedbackDelegate = Delegate<PrismaFeedbackRow> & {
 type VoteDelegate = {
   upsert(args: unknown): Promise<unknown>;
   deleteMany(args: unknown): Promise<unknown>;
-  findMany(args: unknown): Promise<{ value: 1 | -1 }[]>;
+  findMany(args: unknown): Promise<{ value: 1 | -1; voterId?: string }[]>;
 };
 
 type CommentDelegate = {
@@ -288,7 +288,27 @@ export const createPrismaBetterFeedbackRepository = (
       orderBy: [{ score: "desc" }, { createdAt: "desc" }]
     });
 
-    return rows.map(mapFeedback);
+    const feedback = rows.map(mapFeedback);
+
+    if (!query.voterId) {
+      return feedback;
+    }
+
+    return Promise.all(
+      feedback.map(async (item) => {
+        const votes = await prisma.betterFeedbackVote.findMany({
+          where: {
+            feedbackId: item.id,
+            voterId: query.voterId
+          }
+        });
+
+        return {
+          ...item,
+          currentUserVote: votes[0]?.value ?? null
+        };
+      })
+    );
   },
 
   async setVote(input: VoteSetRecord) {
@@ -338,7 +358,10 @@ export const createPrismaBetterFeedbackRepository = (
         }
       });
 
-      return mapFeedback(row);
+      return {
+        ...mapFeedback(row),
+        currentUserVote: input.value
+      };
     };
 
     return prisma.$transaction ? prisma.$transaction(run) : run(prisma);

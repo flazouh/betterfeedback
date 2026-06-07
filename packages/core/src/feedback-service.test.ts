@@ -210,21 +210,27 @@ test("votes on feedback with upvote and downvote counts", async () => {
   const upvoted = await voteFeedback(config, { feedbackId: created.feedback.id, value: 1 });
   expect(upvoted).toMatchObject({
     ok: true,
-    feedback: { upvotes: 1, downvotes: 0, score: 1 }
+    feedback: { upvotes: 1, downvotes: 0, score: 1, currentUserVote: 1 }
+  });
+
+  const listedAfterUpvote = await listFeedback(config, { boardSlug: "feedback" });
+  expect(listedAfterUpvote).toMatchObject({
+    ok: true,
+    feedback: [{ currentUserVote: 1 }]
   });
 
   const downvoted = await voteFeedback(config, { feedbackId: created.feedback.id, value: -1 });
 
   expect(downvoted).toMatchObject({
     ok: true,
-    feedback: { upvotes: 0, downvotes: 1, score: -1 }
+    feedback: { upvotes: 0, downvotes: 1, score: -1, currentUserVote: -1 }
   });
 
   const cleared = await voteFeedback(config, { feedbackId: created.feedback.id, value: null });
 
   expect(cleared).toMatchObject({
     ok: true,
-    feedback: { upvotes: 0, downvotes: 0, score: 0 }
+    feedback: { upvotes: 0, downvotes: 0, score: 0, currentUserVote: null }
   });
 });
 

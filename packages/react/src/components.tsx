@@ -147,6 +147,12 @@ const styles = {
     cursor: "pointer",
     lineHeight: 1
   },
+  activeVoteButton: {
+    border: "1px solid #0f766e",
+    background: "#e6f6f3",
+    color: "#0f5f59",
+    fontWeight: 700
+  },
   itemTitle: {
     margin: 0,
     fontSize: 14,
@@ -313,8 +319,13 @@ export const FeedbackWidget = ({
                 <button
                   type="button"
                   aria-label={`Upvote ${item.title}`}
+                  aria-pressed={item.currentUserVote === 1}
                   onClick={() => void state.vote({ feedbackId: item.id, value: 1 })}
-                  style={styles.voteButton}
+                  style={
+                    item.currentUserVote === 1
+                      ? { ...styles.voteButton, ...styles.activeVoteButton }
+                      : styles.voteButton
+                  }
                 >
                   +
                 </button>
@@ -324,8 +335,13 @@ export const FeedbackWidget = ({
                 <button
                   type="button"
                   aria-label={`Downvote ${item.title}`}
+                  aria-pressed={item.currentUserVote === -1}
                   onClick={() => void state.vote({ feedbackId: item.id, value: -1 })}
-                  style={styles.voteButton}
+                  style={
+                    item.currentUserVote === -1
+                      ? { ...styles.voteButton, ...styles.activeVoteButton }
+                      : styles.voteButton
+                  }
                 >
                   -
                 </button>

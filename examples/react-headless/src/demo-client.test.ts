@@ -36,11 +36,11 @@ test("demo client submits and lists feedback through local route handlers", asyn
   );
   expect(voted).toMatchObject({
     ok: true,
-    data: { feedback: { downvotes: 1, score: -1 } }
+    data: { feedback: { downvotes: 1, score: -1, currentUserVote: -1 } }
   });
   expect(clearedVote).toMatchObject({
     ok: true,
-    data: { feedback: { downvotes: 0, score: 0 } }
+    data: { feedback: { downvotes: 0, score: 0, currentUserVote: null } }
   });
   expect(commented).toMatchObject({
     ok: true,

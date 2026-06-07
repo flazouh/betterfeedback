@@ -43,7 +43,14 @@ test("client lists and creates feedback through the configured endpoint", async 
           ok: true,
           data:
             init?.method === "PATCH"
-              ? { feedback: { ...feedbackItem, downvotes: 1, score: 2 } }
+              ? {
+                  feedback: {
+                    ...feedbackItem,
+                    downvotes: 1,
+                    score: 2,
+                    currentUserVote: JSON.parse(String(init.body)).value
+                  }
+                }
               : init?.method === "POST"
               ? { feedback: feedbackItem }
               : init?.method === "PUT"
@@ -87,11 +94,11 @@ test("client lists and creates feedback through the configured endpoint", async 
   });
   await expect(client.vote({ feedbackId: "feedback_1", value: -1 })).resolves.toMatchObject({
     ok: true,
-    data: { feedback: { id: "feedback_1" } }
+    data: { feedback: { id: "feedback_1", currentUserVote: -1 } }
   });
   await expect(client.vote({ feedbackId: "feedback_1", value: null })).resolves.toMatchObject({
     ok: true,
-    data: { feedback: { id: "feedback_1" } }
+    data: { feedback: { id: "feedback_1", currentUserVote: null } }
   });
   await expect(client.comment({ feedbackId: "feedback_1", body: "Exactly this" })).resolves.toMatchObject({
     ok: true,

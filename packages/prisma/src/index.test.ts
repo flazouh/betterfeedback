@@ -193,8 +193,11 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         return {};
       },
       async findMany(args) {
-        const where = (args as { where: { feedbackId: string } }).where;
-        return votes.filter((vote) => vote.feedbackId === where.feedbackId);
+        const where = (args as { where: { feedbackId: string; voterId?: string } }).where;
+        return votes.filter(
+          (vote) =>
+            vote.feedbackId === where.feedbackId && (!where.voterId || vote.voterId === where.voterId)
+        );
       }
     },
     betterFeedbackComment: {
@@ -326,20 +329,25 @@ test("persists votes through the Prisma repository contract", async () => {
   if (!created.ok) return;
 
   const upvoted = await voteFeedback(config, { feedbackId: created.feedback.id, value: 1 });
+  const listedAfterUpvote = await listFeedback(config, { boardSlug: "feedback" });
   const downvoted = await voteFeedback(config, { feedbackId: created.feedback.id, value: -1 });
   const cleared = await voteFeedback(config, { feedbackId: created.feedback.id, value: null });
 
   expect(upvoted).toMatchObject({
     ok: true,
-    feedback: { upvotes: 1, downvotes: 0, score: 1 }
+    feedback: { upvotes: 1, downvotes: 0, score: 1, currentUserVote: 1 }
+  });
+  expect(listedAfterUpvote).toMatchObject({
+    ok: true,
+    feedback: [{ currentUserVote: 1 }]
   });
   expect(downvoted).toMatchObject({
     ok: true,
-    feedback: { upvotes: 0, downvotes: 1, score: -1 }
+    feedback: { upvotes: 0, downvotes: 1, score: -1, currentUserVote: -1 }
   });
   expect(cleared).toMatchObject({
     ok: true,
-    feedback: { upvotes: 0, downvotes: 0, score: 0 }
+    feedback: { upvotes: 0, downvotes: 0, score: 0, currentUserVote: null }
   });
   expect(prisma.votes).toEqual([]);
 });
