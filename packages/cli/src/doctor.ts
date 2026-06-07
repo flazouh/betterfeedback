@@ -138,6 +138,66 @@ const shadcnChecks = (cwd: string): CheckResult[] => {
   return checks;
 };
 
+const nextRouteChecks = (cwd: string): CheckResult[] => {
+  const candidates = [
+    "app/api/betterfeedback/feedback/route.ts",
+    "app/api/betterfeedback/feedback/route.tsx",
+    "src/app/api/betterfeedback/feedback/route.ts",
+    "src/app/api/betterfeedback/feedback/route.tsx"
+  ];
+  const found = candidates
+    .map((path) => ({ path, body: readIfExists(cwd, path) }))
+    .find((candidate): candidate is { path: string; body: string } => candidate.body !== null);
+
+  if (!found) {
+    return [
+      {
+        status: "warn",
+        label: "Next route",
+        message: "BetterFeedback API route is not mounted",
+        detail: candidates.join(", "),
+        fix: "Create app/api/betterfeedback/feedback/route.ts and re-export GET, POST, PUT, PATCH, and runtime from betterfeedback/route-handlers."
+      }
+    ];
+  }
+
+  const requiredExports = ["GET", "POST", "PUT", "PATCH", "runtime"];
+  const missingExports = requiredExports.filter((name) => !found.body.includes(name));
+
+  if (!found.body.includes("betterfeedback/route-handlers") && !found.body.includes("betterfeedback/route-handlers.ts")) {
+    return [
+      {
+        status: "warn",
+        label: "Next route",
+        message: "BetterFeedback API route does not reference route-handlers",
+        detail: found.path,
+        fix: "Re-export GET, POST, PUT, PATCH, and runtime from betterfeedback/route-handlers."
+      }
+    ];
+  }
+
+  if (missingExports.length > 0) {
+    return [
+      {
+        status: "warn",
+        label: "Next route",
+        message: "BetterFeedback API route is missing exports",
+        detail: `${found.path}: ${missingExports.join(", ")}`,
+        fix: "Re-export GET, POST, PUT, PATCH, and runtime from betterfeedback/route-handlers."
+      }
+    ];
+  }
+
+  return [
+    {
+      status: "pass",
+      label: "Next route",
+      message: "BetterFeedback API route is mounted",
+      detail: found.path
+    }
+  ];
+};
+
 const checkFileContains = (
   cwd: string,
   path: string,
@@ -303,6 +363,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
 
     checks.push(
       ...shadcnChecks(cwd),
+      ...nextRouteChecks(cwd),
       checkStub(
         cwd,
         "betterfeedback/current-user.ts",

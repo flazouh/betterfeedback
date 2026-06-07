@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
@@ -60,6 +60,14 @@ test("warns when generated setup glue is still stubbed", () => {
   });
   expect(checks).toContainEqual({
     status: "warn",
+    label: "Next route",
+    message: "BetterFeedback API route is not mounted",
+    detail:
+      "app/api/betterfeedback/feedback/route.ts, app/api/betterfeedback/feedback/route.tsx, src/app/api/betterfeedback/feedback/route.ts, src/app/api/betterfeedback/feedback/route.tsx",
+    fix: "Create app/api/betterfeedback/feedback/route.ts and re-export GET, POST, PUT, PATCH, and runtime from betterfeedback/route-handlers."
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
     label: "Current user",
     message: "current-user adapter is still the generated stub",
     detail: "betterfeedback/current-user.ts",
@@ -78,6 +86,43 @@ test("warns when generated setup glue is still stubbed", () => {
     message: "repository adapter is still the generated stub",
     detail: "betterfeedback/repository.ts",
     fix: "Replace the stub with createPrismaBetterFeedbackRepository(prisma)."
+  });
+});
+
+test("passes when the Next route re-exports BetterFeedback handlers", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  mkdirSync(join(cwd, "app/api/betterfeedback/feedback"), { recursive: true });
+  writeFileSync(
+    join(cwd, "app/api/betterfeedback/feedback/route.ts"),
+    `export { GET, POST, PUT, PATCH, runtime } from "@/betterfeedback/route-handlers";`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "pass",
+    label: "Next route",
+    message: "BetterFeedback API route is mounted",
+    detail: "app/api/betterfeedback/feedback/route.ts"
+  });
+});
+
+test("warns when the Next route is present but incomplete", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  mkdirSync(join(cwd, "src/app/api/betterfeedback/feedback"), { recursive: true });
+  writeFileSync(
+    join(cwd, "src/app/api/betterfeedback/feedback/route.ts"),
+    `export { GET, POST } from "@/betterfeedback/route-handlers";`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "warn",
+    label: "Next route",
+    message: "BetterFeedback API route is missing exports",
+    detail: "src/app/api/betterfeedback/feedback/route.ts: PUT, PATCH, runtime",
+    fix: "Re-export GET, POST, PUT, PATCH, and runtime from betterfeedback/route-handlers."
   });
 });
 

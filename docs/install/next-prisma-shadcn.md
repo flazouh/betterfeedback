@@ -121,12 +121,15 @@ The wrapper is app-owned. Replace the starter component with local shadcn primit
 bunx betterfeedback@latest doctor
 ```
 
-Doctor should pass file/schema checks and warn while app-specific glue is still stubbed. Warnings are expected until current user, permissions, scope, and repository glue are wired.
+Doctor should pass file/schema checks and warn while app-specific glue is still stubbed. Warnings are expected until current user, permissions, scope, repository glue, and the app route are wired.
 
 For shadcn installs, doctor also inspects `components.json`. It checks whether local shadcn config
 is present, whether the style is `new-york`, whether Tailwind CSS and CSS variables are configured,
 and whether component aliases are complete enough for an agent to import local primitives. If
 `components.json` is missing, BetterFeedback falls back to the Godmode/Luminar starter widget until
 the app owns a local UI implementation.
+
+Doctor also checks whether `app/api/betterfeedback/feedback/route.ts` or the `src/app` equivalent
+is mounted and re-exports `GET`, `POST`, `PUT`, `PATCH`, and `runtime`.
 
 Production-facing installs should not ignore failed checks.
