@@ -51,5 +51,21 @@ matching activity.
 - missing board, status, or feedback relationships
 - attachment URL data that should only be imported intentionally
 
+## CLI
+
+The CLI can work with JSON files produced by app-owned repository code:
+
+```bash
+betterfeedback export --data ./betterfeedback-data.json --out ./betterfeedback-export.json
+betterfeedback import --file ./betterfeedback-export.json
+```
+
+`betterfeedback export` redacts snapshots and attachment URLs by default. Use
+`--snapshot-fields id,displayName` or `--include-attachment-urls` only after the host app has
+checked the caller's export permission.
+
+`betterfeedback import` is dry-run only in v0.1. It validates the payload and reports what would be
+imported, but applying data remains app-owned repository code.
+
 CSV import and persistence-specific apply flows are separate adapter/CLI layers on top of this
 core contract.

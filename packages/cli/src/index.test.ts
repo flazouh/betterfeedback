@@ -8,7 +8,7 @@ import { cliCommands, runCli, terminalUiPrinciples } from "./index";
 const parseJson = (stdout: string) => JSON.parse(stdout) as Record<string, unknown>;
 
 test("declares the initial CLI commands", () => {
-  expect(cliCommands).toEqual(["init", "doctor", "status", "upgrade", "uninstall"]);
+  expect(cliCommands).toEqual(["init", "doctor", "status", "upgrade", "uninstall", "export", "import"]);
 });
 
 test("keeps the CLI terminal UI direction explicit", () => {
@@ -22,8 +22,141 @@ test("renders no-color help", () => {
   expect(result.stdout).toContain("Commands:");
   expect(result.stdout).toContain("betterfeedback [command] [directory] [options]");
   expect(result.stdout).toContain("uninstall");
+  expect(result.stdout).toContain("export");
+  expect(result.stdout).toContain("import");
   expect(result.stdout).toContain("--json");
   expect(result.stdout).not.toContain("\u001b[");
+});
+
+const betterFeedbackData = () => ({
+  boards: [
+    {
+      id: "board_1",
+      slug: "feedback",
+      name: "Feedback",
+      visibility: "authenticated",
+      submissionMode: "public_post",
+      votingMode: "upvote_downvote",
+      defaultStatusId: "status_1",
+      createdAt: "2026-06-08T00:00:00.000Z",
+      updatedAt: "2026-06-08T00:00:00.000Z"
+    }
+  ],
+  statuses: [
+    {
+      id: "status_1",
+      boardId: "board_1",
+      name: "New",
+      key: "new",
+      position: 0,
+      isDefault: true,
+      createdAt: "2026-06-08T00:00:00.000Z",
+      updatedAt: "2026-06-08T00:00:00.000Z"
+    }
+  ],
+  feedback: [
+    {
+      id: "feedback_1",
+      boardId: "board_1",
+      statusId: "status_1",
+      title: "Ship import/export",
+      author: {
+        id: "user_1",
+        displayName: "Ada",
+        email: "ada@example.com"
+      },
+      visibility: "visible",
+      upvotes: 0,
+      downvotes: 0,
+      score: 0,
+      commentCount: 0,
+      createdAt: "2026-06-08T00:00:00.000Z",
+      updatedAt: "2026-06-08T00:00:00.000Z"
+    }
+  ],
+  votes: [],
+  comments: [],
+  attachments: [
+    {
+      id: "attachment_1",
+      feedbackId: "feedback_1",
+      objectKey: "feedback/feedback_1/screen.png",
+      fileName: "screen.png",
+      contentType: "image/png",
+      byteSize: 1200,
+      visibility: "visible",
+      uploadUrl: "https://storage.test/upload",
+      accessUrl: "https://storage.test/download",
+      createdAt: "2026-06-08T00:00:00.000Z",
+      updatedAt: "2026-06-08T00:00:00.000Z"
+    }
+  ],
+  activity: []
+});
+
+test("export writes a redacted payload file from BetterFeedbackData", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  writeFileSync(join(cwd, "data.json"), JSON.stringify(betterFeedbackData()));
+
+  const result = runCli(
+    ["bun", "betterfeedback", "export", "--data", "data.json", "--out", "export.json", "--no-color"],
+    cwd
+  );
+  const payload = JSON.parse(readFileSync(join(cwd, "export.json"), "utf8")) as Record<string, any>;
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toContain("BetterFeedback Export v0.0.0");
+  expect(result.stdout).toContain("Attachment URLs removed by default");
+  expect(payload).toMatchObject({
+    format: "betterfeedback.export",
+    version: 1,
+    redaction: {
+      snapshotFields: ["id"],
+      attachmentUrlsIncluded: false
+    }
+  });
+  expect(payload.data.feedback[0].author).toEqual({ id: "user_1" });
+  expect(payload.data.attachments[0]).not.toHaveProperty("uploadUrl");
+});
+
+test("export renders JSON when no output file is requested", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  writeFileSync(join(cwd, "data.json"), JSON.stringify(betterFeedbackData()));
+
+  const result = runCli(
+    ["bun", "betterfeedback", "export", "--data", "data.json", "--snapshot-fields", "id,displayName", "--json"],
+    cwd
+  );
+  const body = parseJson(result.stdout);
+
+  expect(result.exitCode).toBe(0);
+  expect(body).toMatchObject({
+    command: "export",
+    ok: true,
+    cwd
+  });
+  expect((body.payload as any).data.feedback[0].author).toEqual({ id: "user_1", displayName: "Ada" });
+});
+
+test("import dry-run validates an export payload", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  writeFileSync(join(cwd, "data.json"), JSON.stringify(betterFeedbackData()));
+  runCli(["bun", "betterfeedback", "export", "--data", "data.json", "--out", "export.json"], cwd);
+
+  const result = runCli(["bun", "betterfeedback", "import", "--file", "export.json", "--json"], cwd);
+  const body = parseJson(result.stdout);
+
+  expect(result.exitCode).toBe(0);
+  expect(body).toMatchObject({
+    command: "import",
+    ok: true,
+    dryRun: true
+  });
+  expect((body.report as any).counts).toMatchObject({
+    boards: 1,
+    feedback: 1,
+    attachments: 1
+  });
 });
 
 test("renders doctor output", () => {

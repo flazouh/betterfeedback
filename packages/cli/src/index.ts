@@ -1,13 +1,23 @@
 #!/usr/bin/env bun
 
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
+import {
+  dryRunImportBetterFeedbackData,
+  exportBetterFeedbackData,
+  type BetterFeedbackData,
+  type BetterFeedbackExportPayload,
+  type ImportDryRunIssue,
+  type UserSnapshotField
+} from "@betterfeedback/core";
 import { renderBox, renderChecks, renderPill, summarizeChecks } from "./render";
 import { createTheme, type ColorMode } from "./theme";
 import { runDoctorChecks } from "./doctor";
 import { planUninstall, readManifest, upgradeManifest, writeInitialManifest } from "./manifest";
 
-export type BetterFeedbackCliCommand = "init" | "doctor" | "status" | "upgrade" | "uninstall";
+export type BetterFeedbackCliCommand = "init" | "doctor" | "status" | "upgrade" | "uninstall" | "export" | "import";
 
-export const cliCommands: BetterFeedbackCliCommand[] = ["init", "doctor", "status", "upgrade", "uninstall"];
+export const cliCommands: BetterFeedbackCliCommand[] = ["init", "doctor", "status", "upgrade", "uninstall", "export", "import"];
 
 export const terminalUiPrinciples = {
   style: "react-doctor-inspired",
@@ -25,7 +35,30 @@ const parseColorMode = (args: readonly string[]): ColorMode => {
 
 const shouldRenderJson = (args: readonly string[]): boolean => args.includes("--json");
 
-const positionalArgs = (args: readonly string[]): string[] => args.filter((arg) => !arg.startsWith("-"));
+const valueOptions = new Set(["--data", "--existing", "--file", "--out", "--snapshot-fields"]);
+
+const positionalArgs = (args: readonly string[]): string[] => {
+  const positionals: string[] = [];
+
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+
+    if (!arg) {
+      continue;
+    }
+
+    if (valueOptions.has(arg)) {
+      index += 1;
+      continue;
+    }
+
+    if (!arg.startsWith("-")) {
+      positionals.push(arg);
+    }
+  }
+
+  return positionals;
+};
 
 const targetCwd = (args: readonly string[], fallback: string): string => {
   const positionals = positionalArgs(args);
@@ -35,6 +68,38 @@ const targetCwd = (args: readonly string[], fallback: string): string => {
 const shouldApply = (args: readonly string[]): boolean => args.includes("--apply");
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+
+const optionValue = (args: readonly string[], name: string): string | undefined => {
+  const index = args.indexOf(name);
+  return index >= 0 ? args[index + 1] : undefined;
+};
+
+const resolvePath = (cwd: string, path: string): string => (isAbsolute(path) ? path : join(cwd, path));
+
+const snapshotFieldValues = ["id", "displayName", "email", "imageUrl", "customer"] as const satisfies readonly UserSnapshotField[];
+
+const parseSnapshotFields = (value: string | undefined): UserSnapshotField[] | undefined => {
+  if (!value) {
+    return undefined;
+  }
+
+  const fields = value
+    .split(",")
+    .map((field) => field.trim())
+    .filter(Boolean);
+
+  if (fields.length === 0) {
+    return undefined;
+  }
+
+  for (const field of fields) {
+    if (!snapshotFieldValues.includes(field as UserSnapshotField)) {
+      throw new Error(`Unknown snapshot field '${field}'. Use one of: ${snapshotFieldValues.join(", ")}.`);
+    }
+  }
+
+  return fields as UserSnapshotField[];
+};
 
 const agentCommand = (cwd: string): string =>
   `Use the BetterFeedback setup prompts in ${cwd}/.betterfeedback/prompts. Wire the host app current user, permission adapter, scope resolver, Prisma repository, Next.js route, and UI placement. Preserve app-owned files, keep adapters fail-closed, then run betterfeedback doctor.`;
@@ -54,17 +119,24 @@ ${theme.heading("Commands:")}
   status     Show manifest and generated-file status
   upgrade    Preview additive upgrades without overwriting app-owned files
   uninstall  Preview uninstall cleanup without deleting app-owned files
+  export     Write a redacted JSON export payload from BetterFeedbackData
+  import     Dry-run validate a JSON export payload
   version    Print the CLI version
 
 ${theme.heading("Options:")}
   --color       force colored output
   --no-color    disable colored output, also respects NO_COLOR
   --json        print machine-readable output for agents and CI
+  --data FILE   BetterFeedbackData JSON source for export
+  --file FILE   BetterFeedback export payload for import dry-run
+  --out FILE    write export payload to a file instead of stdout
   -h, --help    show this help
 
 ${theme.heading("Examples:")}
   bunx betterfeedback@latest init
   bunx betterfeedback@latest doctor ./apps/web
+  bunx betterfeedback@latest export --data ./betterfeedback-data.json --out ./betterfeedback-export.json
+  bunx betterfeedback@latest import --file ./betterfeedback-export.json
   bunx betterfeedback@latest doctor --no-color
 `;
 };
@@ -498,6 +570,212 @@ ${renderBox("Agent handoff", [
   };
 };
 
+const readJsonFile = <T>(cwd: string, path: string): T => {
+  const absolutePath = resolvePath(cwd, path);
+  return JSON.parse(readFileSync(absolutePath, "utf8")) as T;
+};
+
+const runExport = (
+  cwd: string,
+  args: readonly string[],
+  colorMode: ColorMode,
+  asJson: boolean
+): { exitCode: number; stdout: string } => {
+  const theme = createTheme(colorMode);
+  const dataPath = optionValue(args, "--data");
+  const outPath = optionValue(args, "--out");
+
+  if (!dataPath) {
+    const message = "Export needs --data pointing to a BetterFeedbackData JSON file.";
+
+    if (asJson) {
+      return {
+        exitCode: 1,
+        stdout: json({
+          command: "export",
+          version,
+          cwd,
+          ok: false,
+          reason: "missing-data",
+          message
+        })
+      };
+    }
+
+    return {
+      exitCode: 1,
+      stdout: `${theme.brand("BetterFeedback Export")} ${theme.dim(`v${version}`)}
+
+${theme.warning("!")} ${message}
+
+${theme.heading("Next:")} Dump your app-owned BetterFeedback repository data to JSON, then run ${theme.info("betterfeedback export --data ./betterfeedback-data.json")}.
+`
+    };
+  }
+
+  try {
+    const data = readJsonFile<BetterFeedbackData>(cwd, dataPath);
+    const snapshotFields = parseSnapshotFields(optionValue(args, "--snapshot-fields"));
+    const payload = exportBetterFeedbackData(data, {
+      ...(snapshotFields ? { snapshotFields } : {}),
+      includeAttachmentUrls: args.includes("--include-attachment-urls")
+    });
+
+    if (outPath) {
+      const absoluteOutPath = resolvePath(cwd, outPath);
+      mkdirSync(dirname(absoluteOutPath), { recursive: true });
+      writeFileSync(absoluteOutPath, JSON.stringify(payload, null, 2));
+    }
+
+    if (asJson || !outPath) {
+      return {
+        exitCode: 0,
+        stdout: json({
+          command: "export",
+          version,
+          cwd,
+          ok: true,
+          out: outPath ? resolvePath(cwd, outPath) : null,
+          payload
+        })
+      };
+    }
+
+    return {
+      exitCode: 0,
+      stdout: `${theme.brand("BetterFeedback Export")} ${theme.dim(`v${version}`)}
+
+${theme.dim(cwd)}
+
+${renderBox("Export written", [
+  `${renderPill(theme, "boards", payload.data.boards.length)}   ${renderPill(theme, "feedback", payload.data.feedback.length)}   ${renderPill(theme, "attachments", payload.data.attachments.length)}`,
+  `Output: ${resolvePath(cwd, outPath)}`,
+  `Snapshot fields: ${payload.redaction.snapshotFields.join(", ")}`,
+  payload.redaction.attachmentUrlsIncluded ? "Attachment URLs included by explicit flag." : "Attachment URLs removed by default."
+])}
+
+${theme.heading("Next:")} Run ${theme.info(`betterfeedback import --file ${outPath}`)} to validate the payload before applying it anywhere.
+`
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+
+    return {
+      exitCode: 1,
+      stdout: asJson
+        ? json({ command: "export", version, cwd, ok: false, reason: "export-failed", message })
+        : `${theme.brand("BetterFeedback Export")} ${theme.dim(`v${version}`)}
+
+${theme.warning("!")} Export failed
+${theme.dim(message)}
+`
+    };
+  }
+};
+
+const runImport = (
+  cwd: string,
+  args: readonly string[],
+  colorMode: ColorMode,
+  asJson: boolean
+): { exitCode: number; stdout: string } => {
+  const theme = createTheme(colorMode);
+  const filePath = optionValue(args, "--file");
+
+  if (!filePath) {
+    const message = "Import dry-run needs --file pointing to a BetterFeedback export payload.";
+
+    if (asJson) {
+      return {
+        exitCode: 1,
+        stdout: json({
+          command: "import",
+          version,
+          cwd,
+          ok: false,
+          reason: "missing-file",
+          message
+        })
+      };
+    }
+
+    return {
+      exitCode: 1,
+      stdout: `${theme.brand("BetterFeedback Import")} ${theme.dim(`v${version}`)}
+
+${theme.warning("!")} ${message}
+
+${theme.heading("Next:")} Run ${theme.info("betterfeedback import --file ./betterfeedback-export.json")} before applying imported data.
+`
+    };
+  }
+
+  try {
+    const payload = readJsonFile<BetterFeedbackExportPayload>(cwd, filePath);
+    const existingPath = optionValue(args, "--existing");
+    const existing = existingPath ? readJsonFile<BetterFeedbackData>(cwd, existingPath) : undefined;
+    const report = dryRunImportBetterFeedbackData(payload, existing);
+    const exitCode = report.ok ? 0 : 1;
+
+    if (asJson) {
+      return {
+        exitCode,
+        stdout: json({
+          command: "import",
+          version,
+          cwd,
+          ok: report.ok,
+          dryRun: true,
+          file: resolvePath(cwd, filePath),
+          report
+        })
+      };
+    }
+
+    const issueLines = report.issues.length
+      ? report.issues
+          .map((item: ImportDryRunIssue) => {
+            const marker = item.level === "error" ? theme.error("x") : theme.warning("!");
+            return `  ${marker} ${item.code} ${theme.dim(item.path ?? "")} ${item.message}`;
+          })
+          .join("\n")
+      : `  ${theme.success("ok")} No import issues found.`;
+
+    return {
+      exitCode,
+      stdout: `${theme.brand("BetterFeedback Import")} ${theme.dim(`v${version}`)}
+
+${theme.dim(cwd)}
+
+${renderBox("Dry-run report", [
+  `${renderPill(theme, "boards", report.counts.boards)}   ${renderPill(theme, "feedback", report.counts.feedback)}   ${renderPill(theme, "attachments", report.counts.attachments)}`,
+  `${renderPill(theme, "scope", report.scopes.mode)}   ${renderPill(theme, "issues", report.issues.length)}`,
+  `Snapshot fields: ${report.redaction.snapshotFields.join(", ")}`,
+  report.redaction.attachmentUrlsIncluded ? "Attachment URL data is present." : "Attachment URLs are redacted."
+])}
+
+${theme.heading("Issues:")}
+${issueLines}
+
+${theme.heading("Next:")} ${report.ok ? "Review the dry-run report before applying through app-owned repository code." : "Fix errors, then rerun import dry-run."}
+`
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+
+    return {
+      exitCode: 1,
+      stdout: asJson
+        ? json({ command: "import", version, cwd, ok: false, reason: "import-failed", message })
+        : `${theme.brand("BetterFeedback Import")} ${theme.dim(`v${version}`)}
+
+${theme.warning("!")} Import dry-run failed
+${theme.dim(message)}
+`
+    };
+  }
+};
+
 export const runCli = (argv: readonly string[], cwd = process.cwd()): { exitCode: number; stdout: string; stderr?: string } => {
   const args = argv.slice(2);
   const colorMode = parseColorMode(args);
@@ -530,6 +808,14 @@ export const runCli = (argv: readonly string[], cwd = process.cwd()): { exitCode
 
   if (command === "uninstall") {
     return runUninstall(targetCwd(args, cwd), colorMode, asJson);
+  }
+
+  if (command === "export") {
+    return runExport(targetCwd(args, cwd), args, colorMode, asJson);
+  }
+
+  if (command === "import") {
+    return runImport(targetCwd(args, cwd), args, colorMode, asJson);
   }
 
   return {
