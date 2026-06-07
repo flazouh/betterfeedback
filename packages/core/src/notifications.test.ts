@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { signNotificationPreferenceToken, verifyNotificationPreferenceToken } from "./notifications";
+import { InMemoryBetterFeedbackRepository } from "./memory-repository";
+import {
+  createRepositoryNotificationPreferenceAdapter,
+  signNotificationPreferenceToken,
+  verifyNotificationPreferenceToken
+} from "./notifications";
 
 const payload = {
   action: "unsubscribe" as const,
@@ -34,4 +39,50 @@ test("rejects tampered or expired notification preference tokens", async () => {
     ok: false,
     reason: "expired"
   });
+});
+
+test("repository-backed preference adapter suppresses item and board email", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const adapter = createRepositoryNotificationPreferenceAdapter(repository);
+  const board = repository.data.boards[0]!;
+  const feedback = await repository.createFeedback({
+    boardId: board.id,
+    statusId: board.defaultStatusId,
+    title: "Preference adapter"
+  });
+  const request = {
+    channel: "email" as const,
+    event: "feedback.status_changed" as const,
+    board,
+    feedback,
+    recipient: { id: "user_1", email: "ada@example.com" },
+    ctx: {}
+  };
+
+  await expect(adapter(request)).resolves.toEqual({ allow: true });
+
+  await repository.setNotificationPreference({
+    userId: "user_1",
+    channel: "email",
+    enabled: false,
+    boardId: board.id
+  });
+
+  await expect(adapter(request)).resolves.toEqual({ allow: false, reason: "board-unsubscribed" });
+
+  await repository.setNotificationPreference({
+    userId: "user_1",
+    channel: "email",
+    enabled: true,
+    boardId: board.id
+  });
+  await repository.setNotificationPreference({
+    userId: "user_1",
+    channel: "email",
+    enabled: false,
+    boardId: board.id,
+    feedbackId: feedback.id
+  });
+
+  await expect(adapter(request)).resolves.toEqual({ allow: false, reason: "feedback-unsubscribed" });
 });

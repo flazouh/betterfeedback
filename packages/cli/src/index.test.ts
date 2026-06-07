@@ -91,6 +91,7 @@ const betterFeedbackData = () => ({
       updatedAt: "2026-06-08T00:00:00.000Z"
     }
   ],
+  notificationPreferences: [],
   activity: []
 });
 

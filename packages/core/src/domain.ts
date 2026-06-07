@@ -101,6 +101,18 @@ export type AttachmentRecord = {
   updatedAt: string;
 };
 
+export type NotificationPreferenceRecord = {
+  id: string;
+  userId: string;
+  channel: "email";
+  enabled: boolean;
+  boardId?: string | null;
+  feedbackId?: string | null;
+  scope?: ScopeRef;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type CreateFeedbackInput = {
   boardSlug: string;
   title: string;

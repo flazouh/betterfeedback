@@ -147,6 +147,29 @@ const data = (): BetterFeedbackData => ({
       updatedAt: now
     }
   ],
+  notificationPreferences: [
+    {
+      id: "preference_a",
+      userId: "user_1",
+      channel: "email",
+      enabled: false,
+      boardId: "board_a",
+      feedbackId: "feedback_a",
+      scope: { type: "workspace", id: "team_a" },
+      createdAt: now,
+      updatedAt: now
+    },
+    {
+      id: "preference_b",
+      userId: "user_2",
+      channel: "email",
+      enabled: false,
+      boardId: "board_b",
+      scope: { type: "workspace", id: "team_b" },
+      createdAt: now,
+      updatedAt: now
+    }
+  ],
   activity: [
     {
       id: "event_a",
@@ -187,6 +210,7 @@ test("exports scoped JSON with redacted snapshots and attachment URLs removed by
   });
   expect(payload.data.boards.map((board) => board.id)).toEqual(["board_a"]);
   expect(payload.data.feedback.map((item) => item.id)).toEqual(["feedback_a"]);
+  expect(payload.data.notificationPreferences.map((preference) => preference.id)).toEqual(["preference_a"]);
   expect(payload.data.activity.map((event) => event.id)).toEqual(["event_a"]);
   expect(payload.data.feedback[0]?.author).toEqual({ id: "user_1" });
   expect(payload.data.comments[0]?.author).toEqual({ id: "user_2" });
@@ -232,6 +256,7 @@ test("dry-run import reports counts scopes redaction and non-fatal conflicts", (
     comments: 1,
     votes: 1,
     attachments: 1,
+    notificationPreferences: 2,
     activity: 2
   });
   expect(report.scopes).toEqual({

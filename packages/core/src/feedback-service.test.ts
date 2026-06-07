@@ -334,6 +334,7 @@ test("scoped feedback is isolated by resolved scope", async () => {
     votes: [],
     comments: [],
     attachments: [],
+    notificationPreferences: [],
     activity: []
   });
 

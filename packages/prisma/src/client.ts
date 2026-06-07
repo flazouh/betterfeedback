@@ -13,6 +13,10 @@ import type {
   FeedbackItem,
   FeedbackListQuery,
   FeedbackVisibility,
+  NotificationPreferenceListQuery,
+  NotificationPreferenceQuery,
+  NotificationPreferenceRecord,
+  NotificationPreferenceSetRecord,
   ScopeRef,
   Status,
   UserSnapshot,
@@ -105,6 +109,18 @@ type PrismaAttachmentRow = {
   updatedAt: Date | string;
 };
 
+type PrismaNotificationPreferenceRow = {
+  id: string;
+  userId: string;
+  boardId: string | null;
+  feedbackId: string | null;
+  channel: NotificationPreferenceRecord["channel"];
+  enabled: boolean;
+  scope: JsonValue | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+};
+
 type Delegate<T> = {
   findFirst(args: unknown): Promise<T | null>;
 };
@@ -131,6 +147,12 @@ type AttachmentDelegate = Delegate<PrismaAttachmentRow> & {
   findMany(args: unknown): Promise<PrismaAttachmentRow[]>;
 };
 
+type NotificationPreferenceDelegate = Delegate<PrismaNotificationPreferenceRow> & {
+  create(args: unknown): Promise<PrismaNotificationPreferenceRow>;
+  findMany(args: unknown): Promise<PrismaNotificationPreferenceRow[]>;
+  update(args: unknown): Promise<PrismaNotificationPreferenceRow>;
+};
+
 export type BetterFeedbackPrismaClient = {
   betterFeedbackBoard: Delegate<PrismaBoardRow>;
   betterFeedbackStatus: Delegate<PrismaStatusRow>;
@@ -138,6 +160,7 @@ export type BetterFeedbackPrismaClient = {
   betterFeedbackVote: VoteDelegate;
   betterFeedbackComment: CommentDelegate;
   betterFeedbackAttachment: AttachmentDelegate;
+  betterFeedbackNotificationPreference: NotificationPreferenceDelegate;
   betterFeedbackActivity: {
     create(args: unknown): Promise<unknown>;
   };
@@ -343,6 +366,36 @@ const mapAttachment = (row: PrismaAttachmentRow): AttachmentRecord => {
 
   return attachment;
 };
+
+const mapNotificationPreference = (row: PrismaNotificationPreferenceRow): NotificationPreferenceRecord => {
+  const preference: NotificationPreferenceRecord = {
+    id: row.id,
+    userId: row.userId,
+    channel: row.channel,
+    enabled: row.enabled,
+    boardId: row.boardId,
+    feedbackId: row.feedbackId,
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt)
+  };
+
+  if (isScopeRef(row.scope)) {
+    preference.scope = row.scope;
+  }
+
+  return preference;
+};
+
+const notificationPreferenceWhere = (
+  input: NotificationPreferenceQuery | NotificationPreferenceSetRecord | NotificationPreferenceListQuery,
+  mode: PrismaBetterFeedbackRepositoryOptions["scopeJsonEquals"]
+): Record<string, unknown> => ({
+  ...(input.userId !== undefined ? { userId: input.userId } : {}),
+  ...(input.boardId !== undefined ? { boardId: input.boardId } : {}),
+  ...(input.feedbackId !== undefined ? { feedbackId: input.feedbackId } : {}),
+  ...("channel" in input ? { channel: input.channel } : {}),
+  ...(input.scope ? { scope: scopeWhere(input.scope, mode) } : { scope: null })
+});
 
 export const createPrismaBetterFeedbackRepository = (
   prisma: BetterFeedbackPrismaClient,
@@ -640,6 +693,47 @@ export const createPrismaBetterFeedbackRepository = (
     });
 
     return row ? mapAttachment(row) : null;
+  },
+
+  async setNotificationPreference(input: NotificationPreferenceSetRecord) {
+    const existing = await prisma.betterFeedbackNotificationPreference.findFirst({
+      where: notificationPreferenceWhere(input, options.scopeJsonEquals)
+    });
+
+    const data = {
+      userId: input.userId,
+      channel: input.channel,
+      enabled: input.enabled,
+      ...(input.boardId !== undefined ? { boardId: input.boardId } : {}),
+      ...(input.feedbackId !== undefined ? { feedbackId: input.feedbackId } : {}),
+      ...(input.scope ? { scope: input.scope } : {})
+    };
+
+    const row = existing
+      ? await prisma.betterFeedbackNotificationPreference.update({
+          where: { id: existing.id },
+          data
+        })
+      : await prisma.betterFeedbackNotificationPreference.create({ data });
+
+    return mapNotificationPreference(row);
+  },
+
+  async getNotificationPreference(query: NotificationPreferenceQuery) {
+    const row = await prisma.betterFeedbackNotificationPreference.findFirst({
+      where: notificationPreferenceWhere(query, options.scopeJsonEquals)
+    });
+
+    return row ? mapNotificationPreference(row) : null;
+  },
+
+  async listNotificationPreferences(query: NotificationPreferenceListQuery = {}) {
+    const rows = await prisma.betterFeedbackNotificationPreference.findMany({
+      where: notificationPreferenceWhere(query, options.scopeJsonEquals),
+      orderBy: [{ createdAt: "asc" }]
+    });
+
+    return rows.map(mapNotificationPreference);
   },
 
   async recordActivity(event: ActivityEvent) {

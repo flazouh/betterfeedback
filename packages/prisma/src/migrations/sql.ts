@@ -106,6 +106,7 @@ CREATE TABLE "${prefix}notification_preferences" (
   "id" text PRIMARY KEY,
   "userId" text NOT NULL,
   "boardId" text,
+  "feedbackId" text,
   "channel" text NOT NULL,
   "enabled" boolean NOT NULL DEFAULT true,
   "scope" jsonb,
@@ -132,7 +133,7 @@ CREATE INDEX "${prefix}feedback_board_status_idx" ON "${prefix}feedback" ("board
 CREATE UNIQUE INDEX "${prefix}votes_feedback_voter_idx" ON "${prefix}votes" ("feedbackId", "voterId");
 CREATE INDEX "${prefix}comments_feedback_created_idx" ON "${prefix}comments" ("feedbackId", "createdAt");
 CREATE INDEX "${prefix}attachments_feedback_idx" ON "${prefix}attachments" ("feedbackId");
-CREATE UNIQUE INDEX "${prefix}notification_user_board_channel_idx" ON "${prefix}notification_preferences" ("userId", "boardId", "channel");
+CREATE INDEX "${prefix}notification_user_target_channel_idx" ON "${prefix}notification_preferences" ("userId", "boardId", "feedbackId", "channel");
 CREATE INDEX "${prefix}activity_name_created_idx" ON "${prefix}activity" ("name", "createdAt");
 `;
 };

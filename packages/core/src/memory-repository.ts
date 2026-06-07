@@ -1,5 +1,13 @@
 import type { ActivityEvent } from "./events";
-import type { AttachmentRecord, Board, CommentRecord, FeedbackItem, Status, VoteRecord } from "./domain";
+import type {
+  AttachmentRecord,
+  Board,
+  CommentRecord,
+  FeedbackItem,
+  NotificationPreferenceRecord,
+  Status,
+  VoteRecord
+} from "./domain";
 import type {
   AttachmentCreateRecord,
   AttachmentListQuery,
@@ -10,6 +18,9 @@ import type {
   FeedbackCreateRecord,
   FeedbackListQuery,
   FeedbackUpdateRecord,
+  NotificationPreferenceListQuery,
+  NotificationPreferenceQuery,
+  NotificationPreferenceSetRecord,
   VoteListQuery,
   VoteSetRecord
 } from "./repository";
@@ -58,6 +69,7 @@ export const createDefaultBetterFeedbackData = (createdAt = now()): BetterFeedba
     votes: [],
     comments: [],
     attachments: [],
+    notificationPreferences: [],
     activity: []
   };
 };
@@ -68,12 +80,15 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
   #feedbackSequence = 0;
   #commentSequence = 0;
   #attachmentSequence = 0;
+  #notificationPreferenceSequence = 0;
 
   constructor(data: BetterFeedbackData = createDefaultBetterFeedbackData()) {
     this.data = data;
+    this.data.notificationPreferences ??= [];
     this.#feedbackSequence = data.feedback.length;
     this.#commentSequence = data.comments.length;
     this.#attachmentSequence = data.attachments.length;
+    this.#notificationPreferenceSequence = data.notificationPreferences.length;
   }
 
   async getBoardBySlug(slug: string, scope?: ScopeRef | null): Promise<Board | null> {
@@ -355,8 +370,84 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
     );
   }
 
+  async setNotificationPreference(
+    input: NotificationPreferenceSetRecord
+  ): Promise<NotificationPreferenceRecord> {
+    const timestamp = now();
+    const existing = this.data.notificationPreferences.find((preference) =>
+      this.#sameNotificationPreferenceTarget(preference, input)
+    );
+
+    if (existing) {
+      existing.enabled = input.enabled;
+      existing.updatedAt = timestamp;
+      return existing;
+    }
+
+    this.#notificationPreferenceSequence += 1;
+
+    const preference: NotificationPreferenceRecord = {
+      id: `notification_preference_${this.#notificationPreferenceSequence}`,
+      userId: input.userId,
+      channel: input.channel,
+      enabled: input.enabled,
+      createdAt: timestamp,
+      updatedAt: timestamp
+    };
+
+    if (input.boardId !== undefined) {
+      preference.boardId = input.boardId;
+    }
+
+    if (input.feedbackId !== undefined) {
+      preference.feedbackId = input.feedbackId;
+    }
+
+    if (input.scope) {
+      preference.scope = input.scope;
+    }
+
+    this.data.notificationPreferences.push(preference);
+    return preference;
+  }
+
+  async getNotificationPreference(
+    query: NotificationPreferenceQuery
+  ): Promise<NotificationPreferenceRecord | null> {
+    return (
+      this.data.notificationPreferences.find((preference) =>
+        this.#sameNotificationPreferenceTarget(preference, query)
+      ) ?? null
+    );
+  }
+
+  async listNotificationPreferences(
+    query: NotificationPreferenceListQuery = {}
+  ): Promise<NotificationPreferenceRecord[]> {
+    return this.data.notificationPreferences.filter(
+      (preference) =>
+        (query.userId === undefined || preference.userId === query.userId) &&
+        (query.boardId === undefined || preference.boardId === query.boardId) &&
+        (query.feedbackId === undefined || preference.feedbackId === query.feedbackId) &&
+        sameScope(preference.scope, query.scope)
+    );
+  }
+
   async recordActivity(event: ActivityEvent): Promise<void> {
     this.data.activity.push(event);
+  }
+
+  #sameNotificationPreferenceTarget(
+    preference: NotificationPreferenceRecord,
+    target: NotificationPreferenceQuery | NotificationPreferenceSetRecord
+  ): boolean {
+    return (
+      preference.userId === target.userId &&
+      preference.channel === target.channel &&
+      (preference.boardId ?? null) === (target.boardId ?? null) &&
+      (preference.feedbackId ?? null) === (target.feedbackId ?? null) &&
+      sameScope(preference.scope, target.scope)
+    );
   }
 
   #visibleCommentCount(feedbackId: string, scope?: ScopeRef): number {

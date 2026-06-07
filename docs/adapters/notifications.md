@@ -74,19 +74,16 @@ preferences. The adapter runs before provider delivery and can suppress a recipi
 the feedback write:
 
 ```ts
-export const notificationPreferences: NotificationPreferenceAdapter = async (input) => {
-  const preference = await db.notificationPreference.findUnique({
-    where: {
-      userId_boardId_channel: {
-        userId: input.recipient.id,
-        boardId: input.board.id,
-        channel: input.channel
-      }
-    }
-  });
+import { createRepositoryNotificationPreferenceAdapter } from "@betterfeedback/core";
 
-  return preference?.enabled === false ? { allow: false, reason: "unsubscribed" } : { allow: true };
-};
+export const notificationPreferences = createRepositoryNotificationPreferenceAdapter(repository);
+```
+
+If the host app already owns preference storage, implement the same adapter directly:
+
+```ts
+export const notificationPreferences: NotificationPreferenceAdapter = async (input) =>
+  (await canEmailRecipient(input)) ? { allow: true } : { allow: false, reason: "unsubscribed" };
 ```
 
 Use `signNotificationPreferenceToken` and `verifyNotificationPreferenceToken` for host-owned

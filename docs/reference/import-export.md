@@ -15,8 +15,8 @@ type BetterFeedbackExportPayload = {
 };
 ```
 
-Exports cover boards, statuses, feedback, votes, comments, attachment metadata, and activity.
-Notification preferences should be added to this shape when the runtime preference store lands.
+Exports cover boards, statuses, feedback, votes, comments, attachment metadata, notification
+preferences, and activity.
 
 ## Defaults
 
@@ -36,14 +36,14 @@ exportBetterFeedbackData(data, {
 ## Scope Filtering
 
 Pass `scope` to export only one tenant/workspace/project scope. The export includes matching
-boards, statuses for those boards, feedback in that scope, related votes/comments/attachments, and
-matching activity.
+boards, statuses for those boards, feedback in that scope, related votes/comments/attachments,
+matching notification preferences, and matching activity.
 
 ## Dry Run
 
 `dryRunImportBetterFeedbackData(payload, existingData)` validates without mutating data. It reports:
 
-- counts for boards, statuses, feedback, comments, votes, attachments, and activity
+- counts for boards, statuses, feedback, comments, votes, attachments, notification preferences, and activity
 - scoped versus unscoped payload shape
 - redaction behavior from the payload
 - duplicate or conflicting board slugs

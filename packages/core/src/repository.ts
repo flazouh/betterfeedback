@@ -1,5 +1,14 @@
 import type { ActivityEvent } from "./events";
-import type { AttachmentRecord, Board, CommentRecord, FeedbackItem, Status, VoteRecord, VoteValue } from "./domain";
+import type {
+  AttachmentRecord,
+  Board,
+  CommentRecord,
+  FeedbackItem,
+  NotificationPreferenceRecord,
+  Status,
+  VoteRecord,
+  VoteValue
+} from "./domain";
 import type { ScopeRef } from "./scope";
 
 export type FeedbackCreateRecord = {
@@ -59,6 +68,30 @@ export type AttachmentListQuery = {
   scope?: ScopeRef;
 };
 
+export type NotificationPreferenceSetRecord = {
+  userId: string;
+  channel: NotificationPreferenceRecord["channel"];
+  enabled: boolean;
+  boardId?: string | null;
+  feedbackId?: string | null;
+  scope?: ScopeRef;
+};
+
+export type NotificationPreferenceQuery = {
+  userId: string;
+  channel: NotificationPreferenceRecord["channel"];
+  boardId?: string | null;
+  feedbackId?: string | null;
+  scope?: ScopeRef;
+};
+
+export type NotificationPreferenceListQuery = {
+  userId?: string;
+  boardId?: string | null;
+  feedbackId?: string | null;
+  scope?: ScopeRef;
+};
+
 export type FeedbackUpdateRecord = {
   feedbackId: string;
   scope?: ScopeRef;
@@ -85,6 +118,9 @@ export type BetterFeedbackRepository = {
   createAttachment(input: AttachmentCreateRecord): Promise<AttachmentRecord>;
   listAttachments(query: AttachmentListQuery): Promise<AttachmentRecord[]>;
   getAttachmentById(id: string, scope?: ScopeRef | null): Promise<AttachmentRecord | null>;
+  setNotificationPreference(input: NotificationPreferenceSetRecord): Promise<NotificationPreferenceRecord>;
+  getNotificationPreference(query: NotificationPreferenceQuery): Promise<NotificationPreferenceRecord | null>;
+  listNotificationPreferences(query?: NotificationPreferenceListQuery): Promise<NotificationPreferenceRecord[]>;
   recordActivity(event: ActivityEvent): Promise<void>;
 };
 
@@ -95,5 +131,6 @@ export type BetterFeedbackData = {
   votes: VoteRecord[];
   comments: CommentRecord[];
   attachments: AttachmentRecord[];
+  notificationPreferences: NotificationPreferenceRecord[];
   activity: ActivityEvent[];
 };

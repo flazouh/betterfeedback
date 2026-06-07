@@ -42,6 +42,7 @@ export type {
   MergeFeedbackInput,
   ModerateFeedbackAction,
   ModerateFeedbackInput,
+  NotificationPreferenceRecord,
   SemanticStatusKey,
   Status,
   SubmissionMode,
@@ -147,7 +148,11 @@ export type {
   NotificationPreferenceTokenPayload,
   VerifyNotificationPreferenceTokenResult
 } from "./notifications";
-export { signNotificationPreferenceToken, verifyNotificationPreferenceToken } from "./notifications";
+export {
+  createRepositoryNotificationPreferenceAdapter,
+  signNotificationPreferenceToken,
+  verifyNotificationPreferenceToken
+} from "./notifications";
 export type {
   PermissionAction,
   PermissionAdapter,
@@ -166,6 +171,9 @@ export type {
   CommentListQuery,
   FeedbackCreateRecord,
   FeedbackListQuery,
+  NotificationPreferenceListQuery,
+  NotificationPreferenceQuery,
+  NotificationPreferenceSetRecord,
   VoteListQuery,
   VoteSetRecord
 } from "./repository";

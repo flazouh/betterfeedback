@@ -1,4 +1,5 @@
-import type { NotificationChannel } from "./adapters";
+import type { NotificationChannel, NotificationPreferenceAdapter } from "./adapters";
+import type { BetterFeedbackRepository } from "./repository";
 
 export type NotificationPreferenceTokenPayload = {
   action: "unsubscribe" | "manage";
@@ -119,4 +120,34 @@ export const verifyNotificationPreferenceToken = async (
   } catch {
     return { ok: false, reason: "invalid" };
   }
+};
+
+export const createRepositoryNotificationPreferenceAdapter = (
+  repository: Pick<BetterFeedbackRepository, "getNotificationPreference">
+): NotificationPreferenceAdapter => async (input) => {
+  if (!input.recipient.id) {
+    return { allow: true };
+  }
+
+  const scope = input.feedback.scope ?? input.board.scope;
+  const itemPreference = await repository.getNotificationPreference({
+    userId: input.recipient.id,
+    channel: input.channel,
+    boardId: input.board.id,
+    feedbackId: input.feedback.id,
+    ...(scope ? { scope } : {})
+  });
+
+  if (itemPreference?.enabled === false) {
+    return { allow: false, reason: "feedback-unsubscribed" };
+  }
+
+  const boardPreference = await repository.getNotificationPreference({
+    userId: input.recipient.id,
+    channel: input.channel,
+    boardId: input.board.id,
+    ...(scope ? { scope } : {})
+  });
+
+  return boardPreference?.enabled === false ? { allow: false, reason: "board-unsubscribed" } : { allow: true };
 };

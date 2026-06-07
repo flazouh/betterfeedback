@@ -4,6 +4,7 @@ import {
   createAttachment,
   createComment,
   createFeedback,
+  createRepositoryNotificationPreferenceAdapter,
   createStaticPermissionAdapter,
   createStaticScopeResolver,
   createStaticUserAdapter,
@@ -32,6 +33,9 @@ type StatusRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackSt
 type FeedbackRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackFeedback"]["create"]>>;
 type CommentRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackComment"]["create"]>>;
 type AttachmentRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackAttachment"]["create"]>>;
+type NotificationPreferenceRow = Awaited<
+  ReturnType<BetterFeedbackPrismaClient["betterFeedbackNotificationPreference"]["create"]>
+>;
 
 const createdAt = new Date("2026-06-07T00:00:00.000Z");
 
@@ -43,6 +47,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
   attachments: AttachmentRow[];
   comments: CommentRow[];
   feedback: NonNullable<FeedbackRow>[];
+  notificationPreferences: NotificationPreferenceRow[];
   votes: { feedbackId: string; voterId: string; value: 1 | -1 }[];
 } => {
   const scope: ScopeRef = { type: "team", id: "team_a" };
@@ -76,6 +81,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
   const feedback: NonNullable<FeedbackRow>[] = [];
   const comments: CommentRow[] = [];
   const attachments: AttachmentRow[] = [];
+  const notificationPreferences: NotificationPreferenceRow[] = [];
   const votes: {
     id: string;
     feedbackId: string;
@@ -104,6 +110,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
     attachments,
     comments,
     feedback,
+    notificationPreferences,
     votes,
     betterFeedbackBoard: {
       async findFirst(args) {
@@ -327,6 +334,78 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         );
       }
     },
+    betterFeedbackNotificationPreference: {
+      async findFirst(args) {
+        const where = (args as {
+          where: {
+            id?: string;
+            userId?: string;
+            boardId?: string | null;
+            feedbackId?: string | null;
+            channel?: string;
+            scope?: unknown;
+          };
+        }).where;
+
+        return (
+          notificationPreferences.find(
+            (preference) =>
+              (!where.id || preference.id === where.id) &&
+              (!where.userId || preference.userId === where.userId) &&
+              (where.boardId === undefined || preference.boardId === where.boardId) &&
+              (where.feedbackId === undefined || preference.feedbackId === where.feedbackId) &&
+              (!where.channel || preference.channel === where.channel) &&
+              equalJson(preference.scope, where.scope)
+          ) ?? null
+        );
+      },
+      async create(args) {
+        const data = (args as { data: Record<string, unknown> }).data;
+        const row: NotificationPreferenceRow = {
+          id: `preference_${notificationPreferences.length + 1}`,
+          userId: data.userId as string,
+          boardId: (data.boardId as string | null | undefined) ?? null,
+          feedbackId: (data.feedbackId as string | null | undefined) ?? null,
+          channel: data.channel as NotificationPreferenceRow["channel"],
+          enabled: data.enabled as boolean,
+          scope: data.scope ?? null,
+          createdAt,
+          updatedAt: createdAt
+        };
+        notificationPreferences.push(row);
+        return row;
+      },
+      async findMany(args) {
+        const where = (args as {
+          where: {
+            userId?: string;
+            boardId?: string | null;
+            feedbackId?: string | null;
+            scope?: unknown;
+          };
+        }).where;
+
+        return notificationPreferences.filter(
+          (preference) =>
+            (!where.userId || preference.userId === where.userId) &&
+            (where.boardId === undefined || preference.boardId === where.boardId) &&
+            (where.feedbackId === undefined || preference.feedbackId === where.feedbackId) &&
+            equalJson(preference.scope, where.scope)
+        );
+      },
+      async update(args) {
+        const input = args as { where: { id: string }; data: { enabled?: boolean } };
+        const row = notificationPreferences.find((preference) => preference.id === input.where.id);
+
+        if (!row) {
+          throw new Error("Notification preference not found");
+        }
+
+        if (input.data.enabled !== undefined) row.enabled = input.data.enabled;
+        row.updatedAt = new Date();
+        return row;
+      }
+    },
     betterFeedbackActivity: {
       async create(args) {
         activity.push(args);
@@ -351,6 +430,8 @@ test("generates app-owned Prisma schema with default and custom prefixes", () =>
   expect(schema).toContain("model BetterFeedbackFeedback");
   expect(schema).toContain("model BetterFeedbackVote");
   expect(schema).toContain("model BetterFeedbackAttachment");
+  expect(schema).toContain("model BetterFeedbackNotificationPreference");
+  expect(schema).toContain("feedbackId  String?");
   expect(schema).toContain("uploadUrl      String?");
   expect(schema).toContain("visibility     String   @default(\"visible\")");
   expect(schema).toContain("authorSnapshot Json?");
@@ -362,7 +443,9 @@ test("generates Postgres migration SQL for the MVP persistence surface", () => {
 
   expect(sql).toContain("CREATE TABLE \"acme_feedback_boards\"");
   expect(sql).toContain("CREATE TABLE \"acme_feedback_feedback\"");
+  expect(sql).toContain("CREATE TABLE \"acme_feedback_notification_preferences\"");
   expect(sql).toContain("CREATE TABLE \"acme_feedback_activity\"");
+  expect(sql).toContain("\"feedbackId\" text");
   expect(sql).toContain("\"authorSnapshot\" jsonb");
   expect(sql).toContain("\"uploadUrl\" text");
   expect(sql).toContain("\"visibility\" text NOT NULL DEFAULT 'visible'");
@@ -565,6 +648,83 @@ test("persists attachments through the Prisma repository contract", async () => 
     attachment: { accessUrl: "https://storage.test/download/feedback/feedback_1/bug.png" }
   });
   expect(prisma.attachments).toHaveLength(1);
+});
+
+test("persists notification preferences through the Prisma repository contract", async () => {
+  const prisma = createFakePrisma();
+  const repository = createPrismaBetterFeedbackRepository(prisma);
+  const config = {
+    mode: "scoped" as const,
+    repository,
+    scope: createStaticScopeResolver({ type: "team", id: "team_a" }),
+    currentUser: createStaticUserAdapter({
+      id: "user_1",
+      displayName: "Ada",
+      email: "ada@example.com"
+    }),
+    permissions: createStaticPermissionAdapter({ allow: true })
+  };
+  const created = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Preference from Prisma"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const boardPreference = await repository.setNotificationPreference({
+    userId: "user_1",
+    channel: "email",
+    enabled: false,
+    boardId: "board_1",
+    scope: { type: "team", id: "team_a" }
+  });
+  const updatedBoardPreference = await repository.setNotificationPreference({
+    userId: "user_1",
+    channel: "email",
+    enabled: true,
+    boardId: "board_1",
+    scope: { type: "team", id: "team_a" }
+  });
+  const itemPreference = await repository.setNotificationPreference({
+    userId: "user_1",
+    channel: "email",
+    enabled: false,
+    boardId: "board_1",
+    feedbackId: created.feedback.id,
+    scope: { type: "team", id: "team_a" }
+  });
+  const listed = await repository.listNotificationPreferences({
+    userId: "user_1",
+    scope: { type: "team", id: "team_a" }
+  });
+  const decision = await createRepositoryNotificationPreferenceAdapter(repository)({
+    channel: "email",
+    event: "feedback.status_changed",
+    board: {
+      id: "board_1",
+      slug: "feedback",
+      name: "Feedback",
+      description: "Product feedback",
+      visibility: "authenticated",
+      submissionMode: "public_post",
+      votingMode: "upvote_downvote",
+      defaultStatusId: "status_1",
+      scope: { type: "team", id: "team_a" },
+      createdAt: createdAt.toISOString(),
+      updatedAt: createdAt.toISOString()
+    },
+    feedback: created.feedback,
+    recipient: { id: "user_1", email: "ada@example.com" },
+    ctx: {}
+  });
+
+  expect(boardPreference).toMatchObject({ id: "preference_1", enabled: false, boardId: "board_1" });
+  expect(updatedBoardPreference).toMatchObject({ id: "preference_1", enabled: true });
+  expect(itemPreference).toMatchObject({ id: "preference_2", enabled: false, feedbackId: created.feedback.id });
+  expect(listed.map((preference) => preference.id)).toEqual(["preference_1", "preference_2"]);
+  expect(decision).toEqual({ allow: false, reason: "feedback-unsubscribed" });
+  expect(prisma.notificationPreferences).toHaveLength(2);
 });
 
 test("persists moderation state through the Prisma repository contract", async () => {

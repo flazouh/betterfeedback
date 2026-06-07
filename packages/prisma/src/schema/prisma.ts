@@ -138,13 +138,14 @@ model BetterFeedbackNotificationPreference {
   id          String   @id @default(cuid())
   userId      String
   boardId     String?
+  feedbackId  String?
   channel     String
   enabled     Boolean  @default(true)
   scope       Json?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  @@unique([userId, boardId, channel])
+  @@index([userId, boardId, feedbackId, channel])
   @@map("${prefix}notification_preferences")
 }
 

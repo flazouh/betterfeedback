@@ -56,6 +56,7 @@ export type ImportDryRunReport = {
     comments: number;
     votes: number;
     attachments: number;
+    notificationPreferences: number;
     activity: number;
   };
   scopes: {
@@ -262,6 +263,12 @@ export const exportBetterFeedbackData = (
   const scopedAttachments = data.attachments.filter(
     (attachment) => feedbackIds.has(attachment.feedbackId) && (!options.scope || sameScope(attachment.scope, options.scope))
   );
+  const scopedNotificationPreferences = (data.notificationPreferences ?? []).filter(
+    (preference) =>
+      (!preference.boardId || boardIds.has(preference.boardId)) &&
+      (!preference.feedbackId || feedbackIds.has(preference.feedbackId)) &&
+      (!options.scope || sameScope(preference.scope, options.scope))
+  );
   const payloadData: BetterFeedbackData = {
     boards: clone<Board[]>(scopedBoards),
     statuses: clone<Status[]>(scopedStatuses),
@@ -271,6 +278,7 @@ export const exportBetterFeedbackData = (
     attachments: scopedAttachments.map((attachment) =>
       redactAttachment(attachment, snapshotFields, includeAttachmentUrls)
     ),
+    notificationPreferences: clone(scopedNotificationPreferences),
     activity: []
   };
 
@@ -299,6 +307,7 @@ export const dryRunImportBetterFeedbackData = (
   existing?: BetterFeedbackData
 ): ImportDryRunReport => {
   const issues: ImportDryRunIssue[] = [];
+  const notificationPreferences = payload.data.notificationPreferences ?? [];
 
   if (payload.format !== "betterfeedback.export") {
     issues.push(issue({ level: "error", code: "unsupported_format", message: "Export format is not supported." }));
@@ -458,6 +467,7 @@ export const dryRunImportBetterFeedbackData = (
     ...payload.data.comments,
     ...payload.data.votes,
     ...payload.data.attachments,
+    ...notificationPreferences,
     ...payload.data.activity
   ]);
 
@@ -470,6 +480,7 @@ export const dryRunImportBetterFeedbackData = (
       comments: payload.data.comments.length,
       votes: payload.data.votes.length,
       attachments: payload.data.attachments.length,
+      notificationPreferences: notificationPreferences.length,
       activity: payload.data.activity.length
     },
     scopes: {
