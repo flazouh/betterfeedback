@@ -98,6 +98,10 @@ const promptFiles = [
     purpose: "Wire scope resolution for scoped installs."
   },
   {
+    path: ".betterfeedback/prompts/rate-limit-adapter.md",
+    purpose: "Wire host-owned rate limits for BetterFeedback write actions."
+  },
+  {
     path: ".betterfeedback/prompts/route-handler.md",
     purpose: "Wire Next.js App Router handlers to the host app Prisma client."
   },
@@ -117,6 +121,7 @@ const adapterFiles = [
     kind: "config",
     body: `import { currentUser } from "./current-user";
 import { can } from "./permissions";
+import { rateLimit } from "./rate-limit";
 import { repository } from "./repository";
 import { resolveScope } from "./scope";
 
@@ -125,6 +130,7 @@ export const betterFeedbackConfig = {
   repository,
   currentUser,
   permissions: can,
+  rateLimit,
   scope: resolveScope
 } as const;
 `
@@ -148,6 +154,17 @@ export const currentUser: CurrentUserAdapter = async () => {
 export const can: PermissionAdapter = async () => {
   // Replace this with your app's capability checks.
   return { allow: false, reason: "BetterFeedback permissions are not wired yet" };
+};
+`
+  },
+  {
+    path: "betterfeedback/rate-limit.ts",
+    kind: "rate-limit-adapter",
+    body: `import type { RateLimitAdapter } from "@betterfeedback/core";
+
+export const rateLimit: RateLimitAdapter = async () => {
+  // Replace this with your app's abuse controls for write-heavy actions.
+  return { allow: true, reason: "BetterFeedback rate limits are not wired yet" };
 };
 `
   },
@@ -331,6 +348,26 @@ Constraints:
 - Do not vendor a second design system into the app. Reuse the local one when present.
 `;
 
+const rateLimitPromptBody = (): string => `# BetterFeedback Rate Limit Setup Prompt
+
+Wire BetterFeedback write actions into this app's existing abuse controls.
+
+Agent task:
+
+1. Replace \`betterfeedback/rate-limit.ts\` with the host app's rate-limit logic.
+2. Use \`input.action\` to distinguish \`feedback.create\`, \`feedback.vote\`, \`feedback.comment\`, and \`attachment.upload\`.
+3. Use \`input.user\`, \`input.resource\`, headers, request metadata, and scope to build stable buckets.
+4. Return \`{ allow: false, retryAfterSeconds, reason }\` when a bucket is exceeded.
+5. Add a small request-level test proving a denied create/comment/vote/upload returns \`rate_limited\`.
+6. Rerun \`betterfeedback doctor\`.
+
+Constraints:
+
+- Keep enforcement host-owned; BetterFeedback should not own your production limiter.
+- Fail closed in public or heavily abused surfaces if your limiter backend cannot be reached.
+- Do not put secrets or provider credentials in generated BetterFeedback files unless that is already the app convention.
+`;
+
 const promptBody = (purpose: string): string => {
   if (purpose.includes("Next.js App Router")) {
     return routePromptBody();
@@ -338,6 +375,10 @@ const promptBody = (purpose: string): string => {
 
   if (purpose.includes("UI component")) {
     return uiPromptBody();
+  }
+
+  if (purpose.includes("rate limits")) {
+    return rateLimitPromptBody();
   }
 
   return `# BetterFeedback Setup Prompt

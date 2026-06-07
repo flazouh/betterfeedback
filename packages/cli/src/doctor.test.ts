@@ -95,6 +95,13 @@ test("warns when generated setup glue is still stubbed", () => {
   });
   expect(checks).toContainEqual({
     status: "warn",
+    label: "Rate limits",
+    message: "rate-limit adapter is still permissive",
+    detail: "betterfeedback/rate-limit.ts",
+    fix: "Wire host-owned rate limits for feedback.create, feedback.vote, feedback.comment, and attachment.upload."
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
     label: "Repository",
     message: "repository adapter is still the generated stub",
     detail: "betterfeedback/repository.ts",
@@ -306,6 +313,12 @@ export const can: PermissionAdapter = async () => ({ allow: true });
 `
   );
   writeFileSync(
+    join(cwd, "betterfeedback/rate-limit.ts"),
+    `import type { RateLimitAdapter } from "@betterfeedback/core";
+export const rateLimit: RateLimitAdapter = async () => ({ allow: true });
+`
+  );
+  writeFileSync(
     join(cwd, "betterfeedback/repository.ts"),
     `import { createPrismaBetterFeedbackRepository } from "@betterfeedback/prisma";
 export const repository = createPrismaBetterFeedbackRepository({} as never);
@@ -323,6 +336,11 @@ export const repository = createPrismaBetterFeedbackRepository({} as never);
     status: "pass",
     label: "Permissions",
     message: "permission adapter appears customized"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Rate limits",
+    message: "rate-limit adapter appears customized"
   });
   expect(checks).toContainEqual({
     status: "pass",

@@ -91,6 +91,8 @@ const statusFor = (body: BetterFeedbackApiResponse<unknown>): number => {
       return 401;
     case "permission_denied":
       return 403;
+    case "rate_limited":
+      return 429;
     case "board_not_found":
     case "feedback_not_found":
     case "attachment_not_found":

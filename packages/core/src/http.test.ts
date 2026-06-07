@@ -70,6 +70,19 @@ test("maps service failures to UI-facing API states", () => {
     state: "permission_denied",
     reason: "permission_denied"
   });
+
+  expect(
+    mapFeedbackFailure({
+      ok: false,
+      reason: "rate_limited",
+      detail: { allow: false, retryAfterSeconds: 60, reason: "too-fast" }
+    })
+  ).toMatchObject({
+    ok: false,
+    state: "rate_limited",
+    reason: "too-fast",
+    detail: { retryAfterSeconds: 60 }
+  });
 });
 
 test("maps successful create feedback results", () => {

@@ -1,4 +1,13 @@
-export type { CurrentUserAdapter, BetterFeedbackAdapters, EventSink, NotificationAdapter, RateLimitAdapter, StorageAdapter } from "./adapters";
+export type {
+  CurrentUserAdapter,
+  BetterFeedbackAdapters,
+  EventSink,
+  NotificationAdapter,
+  RateLimitAdapter,
+  RateLimitDecision,
+  RateLimitRequest,
+  StorageAdapter
+} from "./adapters";
 export type { StorageAccessRequest, StorageAccessResult, StorageUploadRequest, StorageUploadResult } from "./adapters";
 export type { BetterFeedbackConfig, PrivacyConfig } from "./config";
 export { ScopeModeSchema, validateScopeMode } from "./config";

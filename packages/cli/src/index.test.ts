@@ -51,6 +51,7 @@ test("initializes BetterFeedback files", () => {
   expect(result.stdout).toContain("Wire the host app current user");
   expect(existsSync(join(cwd, ".betterfeedback/manifest.json"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/config.ts"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/rate-limit.ts"))).toBe(true);
   expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
     "export const PUT = handlers.PUT"
   );

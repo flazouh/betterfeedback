@@ -1,4 +1,5 @@
 import type { BetterFeedbackConfig } from "./config";
+import type { RateLimitDecision } from "./adapters";
 import type {
   AttachmentRecord,
   Board,
@@ -17,7 +18,7 @@ import type {
   ModerateFeedbackInput,
   VoteFeedbackInput
 } from "./domain";
-import type { PermissionEvaluation, PermissionResource } from "./permissions";
+import type { PermissionAction, PermissionEvaluation, PermissionResource } from "./permissions";
 import { evaluatePermission } from "./permissions";
 import type { BetterFeedbackRepository } from "./repository";
 import type { RequestContext } from "./context";
@@ -40,6 +41,7 @@ export type FeedbackServiceFailure =
   | { ok: false; reason: "feedback_locked" }
   | { ok: false; reason: "storage_adapter_missing" }
   | { ok: false; reason: "attachment_not_found" }
+  | { ok: false; reason: "rate_limited"; detail: Extract<RateLimitDecision, { allow: false }> }
   | { ok: false; reason: "status_not_found" }
   | { ok: false; reason: "merge_target_not_found" }
   | { ok: false; reason: "scope_resolution_failed"; detail: ScopeResolution }
@@ -57,6 +59,7 @@ export type VoteFeedbackResult =
       FeedbackServiceFailure,
       {
         reason:
+          | "rate_limited"
           | "feedback_not_found"
           | "board_not_found"
           | "current_user_required"
@@ -72,6 +75,7 @@ export type CreateCommentResult =
       FeedbackServiceFailure,
       {
         reason:
+          | "rate_limited"
           | "feedback_not_found"
           | "board_not_found"
           | "current_user_required"
@@ -94,6 +98,7 @@ export type CreateAttachmentResult =
       FeedbackServiceFailure,
       {
         reason:
+          | "rate_limited"
           | "feedback_not_found"
           | "board_not_found"
           | "current_user_required"
@@ -206,6 +211,26 @@ const resourceForAttachment = (
   return resource;
 };
 
+const checkRateLimit = async (
+  config: FeedbackServiceConfig,
+  user: CurrentUser | null,
+  action: PermissionAction,
+  resource: PermissionResource,
+  ctx: RequestContext
+): Promise<{ ok: true } | Extract<FeedbackServiceFailure, { reason: "rate_limited" }>> => {
+  if (!config.rateLimit) {
+    return { ok: true };
+  }
+
+  const decision = await config.rateLimit({ action, resource, user, ctx });
+
+  if (decision.allow) {
+    return { ok: true };
+  }
+
+  return { ok: false, reason: "rate_limited", detail: decision };
+};
+
 export const createFeedback = async (
   config: FeedbackServiceConfig,
   input: CreateFeedbackInput,
@@ -224,16 +249,23 @@ export const createFeedback = async (
   }
 
   const user = await config.currentUser(ctx);
+  const resource = resourceForBoard(board, scope.scope);
   const permission = await evaluatePermission(
     config.permissions,
     user,
     "feedback.create",
-    resourceForBoard(board, scope.scope),
+    resource,
     { ...ctx, scope: scope.scope }
   );
 
   if (!permission.allow) {
     return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  const rateLimit = await checkRateLimit(config, user, "feedback.create", resource, ctx);
+
+  if (!rateLimit.ok) {
+    return rateLimit;
   }
 
   const status = await config.repository.getDefaultStatus(board.id);
@@ -357,6 +389,18 @@ export const voteFeedback = async (
     return { ok: false, reason: "permission_denied", detail: permission };
   }
 
+  const rateLimit = await checkRateLimit(
+    config,
+    user,
+    "feedback.vote",
+    resourceForFeedback(feedback, board, scope.scope),
+    ctx
+  );
+
+  if (!rateLimit.ok) {
+    return rateLimit;
+  }
+
   const nextFeedback = await config.repository.setVote({
     feedbackId: feedback.id,
     voterId: user.id,
@@ -444,6 +488,18 @@ export const createComment = async (
 
   if (!permission.allow) {
     return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  const rateLimit = await checkRateLimit(
+    config,
+    user,
+    "feedback.comment",
+    resourceForFeedback(resolved.feedback, resolved.board, resolved.scope.scope),
+    ctx
+  );
+
+  if (!rateLimit.ok) {
+    return rateLimit;
   }
 
   const comment = await config.repository.createComment({
@@ -774,6 +830,18 @@ export const createAttachment = async (
 
   if (!permission.allow) {
     return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  const rateLimit = await checkRateLimit(
+    config,
+    user,
+    "attachment.upload",
+    resourceForFeedback(resolved.feedback, resolved.board, resolved.scope.scope),
+    ctx
+  );
+
+  if (!rateLimit.ok) {
+    return rateLimit;
   }
 
   const upload = await config.storage.createUpload({

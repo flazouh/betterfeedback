@@ -17,6 +17,7 @@ Run this before exposing BetterFeedback write surfaces to real users.
 
 - Add request-level tests for signed-in create/list/comment/vote flows.
 - Add a denied-permission test for feedback creation, voting, and commenting.
+- Add a rate-limited test for feedback creation, voting, commenting, or attachment upload when the write surface is public or broadly authenticated.
 - Add a cross-scope isolation test for scoped installs.
 - Keep generated prompts and app-owned glue in version control.
 - Review `betterfeedback upgrade` output before running `betterfeedback upgrade --apply`.
@@ -25,7 +26,6 @@ Run this before exposing BetterFeedback write surfaces to real users.
 
 ## Not Yet Automated By Doctor
 
-- Host rate-limit enforcement.
 - Storage safety for future attachments.
 - Email notification eligibility and unsubscribe behavior.
 - UI fit against the host design system.

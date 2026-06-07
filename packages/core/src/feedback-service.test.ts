@@ -99,6 +99,22 @@ test("fails closed when feedback creation is denied", async () => {
   expect(repository.data.feedback).toHaveLength(0);
 });
 
+test("rate limits write actions before mutating data", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const config = createConfig({
+    repository,
+    rateLimit: async () => ({ allow: false, retryAfterSeconds: 60, reason: "too-fast" })
+  });
+  const result = await createFeedback(config, { boardSlug: "feedback", title: "Slow down" });
+
+  expect(result).toEqual({
+    ok: false,
+    reason: "rate_limited",
+    detail: { allow: false, retryAfterSeconds: 60, reason: "too-fast" }
+  });
+  expect(repository.data.feedback).toHaveLength(0);
+});
+
 test("scoped mode requires a valid scope before creating feedback", async () => {
   const result = await createFeedback(
     createConfig({

@@ -387,6 +387,31 @@ test("permission denial returns a typed UI state", async () => {
   });
 });
 
+test("rate-limit denial returns a typed UI state", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const handlers = createBetterFeedbackRouteHandlers(
+    createConfig({
+      repository,
+      rateLimit: async () => ({ allow: false, retryAfterSeconds: 60, reason: "too-fast" })
+    })
+  );
+
+  const response = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "Too many reports" })
+    })
+  );
+
+  expect(response.status).toBe(429);
+  expect(await json(response)).toMatchObject({
+    ok: false,
+    state: "rate_limited",
+    reason: "too-fast"
+  });
+  expect(repository.data.feedback).toHaveLength(0);
+});
+
 test("scoped mode without scope fails closed", async () => {
   const handlers = createBetterFeedbackRouteHandlers(
     createConfig({

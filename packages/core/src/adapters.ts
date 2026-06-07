@@ -1,6 +1,6 @@
 import type { RequestContext } from "./context";
 import type { AttachmentRecord } from "./domain";
-import type { PermissionAdapter } from "./permissions";
+import type { PermissionAction, PermissionAdapter, PermissionResource } from "./permissions";
 import type { ScopeResolver } from "./scope";
 import type { CurrentUser } from "./users";
 
@@ -42,9 +42,18 @@ export type NotificationAdapter = {
   send(input: unknown): Promise<{ id?: string; skipped?: boolean }>;
 };
 
-export type RateLimitAdapter = (
-  input: unknown
-) => Promise<{ allow: true } | { allow: false; retryAfterSeconds?: number; reason?: string }>;
+export type RateLimitRequest = {
+  action: PermissionAction;
+  resource: PermissionResource;
+  user: CurrentUser | null;
+  ctx: RequestContext;
+};
+
+export type RateLimitDecision =
+  | { allow: true; reason?: string }
+  | { allow: false; retryAfterSeconds?: number; reason?: string };
+
+export type RateLimitAdapter = (input: RateLimitRequest) => Promise<RateLimitDecision>;
 
 export type EventSink = {
   record(input: unknown): Promise<void>;

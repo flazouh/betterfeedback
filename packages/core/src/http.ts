@@ -92,7 +92,8 @@ export type BetterFeedbackApiErrorState =
   | "scope_required"
   | "voting_disabled"
   | "feedback_locked"
-  | "storage_required";
+  | "storage_required"
+  | "rate_limited";
 
 export type BetterFeedbackApiError = {
   ok: false;
@@ -180,6 +181,8 @@ const messageForFailure = (failure: FeedbackServiceFailure): string => {
       return "This feedback item is locked.";
     case "storage_adapter_missing":
       return "BetterFeedback storage is not configured for attachments.";
+    case "rate_limited":
+      return "Too many BetterFeedback requests. Try again later.";
   }
 };
 
@@ -227,6 +230,16 @@ export const mapFeedbackFailure = (failure: FeedbackServiceFailure): BetterFeedb
       ok: false,
       state: "storage_required",
       message: messageForFailure(failure)
+    };
+  }
+
+  if (failure.reason === "rate_limited") {
+    return {
+      ok: false,
+      state: "rate_limited",
+      message: messageForFailure(failure),
+      ...(failure.detail.reason ? { reason: failure.detail.reason } : {}),
+      detail: failure.detail
     };
   }
 

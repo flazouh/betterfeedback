@@ -417,6 +417,15 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       ),
       checkStub(
         cwd,
+        "betterfeedback/rate-limit.ts",
+        "Rate limits",
+        "BetterFeedback rate limits are not wired yet",
+        "rate-limit adapter appears customized",
+        "rate-limit adapter is still permissive",
+        "Wire host-owned rate limits for feedback.create, feedback.vote, feedback.comment, and attachment.upload."
+      ),
+      checkStub(
+        cwd,
         "betterfeedback/repository.ts",
         "Repository",
         "BetterFeedback repository is not wired yet",
