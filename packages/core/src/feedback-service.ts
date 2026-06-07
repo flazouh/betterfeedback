@@ -80,11 +80,17 @@ export type ListBoardsResult =
 
 export type GetBoardResult =
   | { ok: true; board: Board }
-  | Extract<FeedbackServiceFailure, { reason: "board_not_found" | "scope_resolution_failed" | "permission_denied" }>;
+  | Extract<
+      FeedbackServiceFailure,
+      { reason: "board_not_found" | "current_user_required" | "scope_resolution_failed" | "permission_denied" }
+    >;
 
 export type ListFeedbackResult =
   | { ok: true; feedback: FeedbackItem[] }
-  | Extract<FeedbackServiceFailure, { reason: "board_not_found" | "scope_resolution_failed" | "permission_denied" }>;
+  | Extract<
+      FeedbackServiceFailure,
+      { reason: "board_not_found" | "current_user_required" | "scope_resolution_failed" | "permission_denied" }
+    >;
 
 export type VoteFeedbackResult =
   | { ok: true; feedback: FeedbackItem }
@@ -298,6 +304,8 @@ const contentTypeAllowed = (allowed: readonly string[], contentType: string): bo
 const initialFeedbackVisibility = (board: Pick<Board, "submissionMode">): FeedbackItem["visibility"] =>
   board.submissionMode === "moderated_post" ? "hidden" : "visible";
 
+const boardRequiresUser = (board: Pick<Board, "visibility">): boolean => board.visibility !== "public";
+
 const shouldListFeedbackForUser = (
   board: Pick<Board, "submissionMode">,
   item: FeedbackItem,
@@ -453,6 +461,11 @@ export const createFeedback = async (
   }
 
   const user = await config.currentUser(ctx);
+
+  if (boardRequiresUser(board) && !user) {
+    return { ok: false, reason: "current_user_required" };
+  }
+
   const resource = resourceForBoard(board, scope.scope);
   const permission = await evaluatePermission(
     config.permissions,
@@ -538,6 +551,10 @@ export const listBoards = async (
   const boards = await config.repository.listBoards(scope.scope ? { scope: scope.scope } : {});
   const allowedBoards = await Promise.all(
     boards.map(async (board) => {
+      if (boardRequiresUser(board) && !user) {
+        return null;
+      }
+
       const permission = await evaluatePermission(
         config.permissions,
         user,
@@ -571,6 +588,11 @@ export const getBoard = async (
   }
 
   const user = await config.currentUser(ctx);
+
+  if (boardRequiresUser(board) && !user) {
+    return { ok: false, reason: "current_user_required" };
+  }
+
   const permission = await evaluatePermission(
     config.permissions,
     user,
@@ -604,6 +626,11 @@ export const listFeedback = async (
   }
 
   const user = await config.currentUser(ctx);
+
+  if (boardRequiresUser(board) && !user) {
+    return { ok: false, reason: "current_user_required" };
+  }
+
   const permission = await evaluatePermission(
     config.permissions,
     user,

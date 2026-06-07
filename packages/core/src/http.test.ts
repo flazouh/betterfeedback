@@ -80,6 +80,17 @@ test("maps service failures to UI-facing API states", () => {
   expect(
     mapFeedbackFailure({
       ok: false,
+      reason: "current_user_required"
+    })
+  ).toMatchObject({
+    ok: false,
+    state: "auth_required",
+    message: "Sign in before using BetterFeedback."
+  });
+
+  expect(
+    mapFeedbackFailure({
+      ok: false,
       reason: "rate_limited",
       detail: { allow: false, retryAfterSeconds: 60, reason: "too-fast" }
     })

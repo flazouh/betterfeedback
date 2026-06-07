@@ -205,7 +205,7 @@ const messageForFailure = (failure: FeedbackServiceFailure): string => {
     case "invalid_merge_policy":
       return "This BetterFeedback merge policy is not supported by the current repository adapter.";
     case "current_user_required":
-      return "Sign in before voting on feedback.";
+      return "Sign in before using BetterFeedback.";
     case "permission_denied":
       return "You do not have permission to perform this BetterFeedback action.";
     case "scope_resolution_failed":

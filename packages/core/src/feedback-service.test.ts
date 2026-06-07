@@ -235,6 +235,66 @@ test("fails closed when feedback creation is denied", async () => {
   expect(repository.data.feedback).toHaveLength(0);
 });
 
+test("authenticated boards require a current user even when permissions are permissive", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const permissionCalls: string[] = [];
+  const config = createConfig({
+    repository,
+    currentUser: createStaticUserAdapter(null),
+    permissions: async (_user, action) => {
+      permissionCalls.push(action);
+      return { allow: true };
+    }
+  });
+
+  const createResult = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Anonymous should not create on authenticated boards"
+  });
+  const boardResult = await getBoard(config, { boardSlug: "feedback" });
+  const listResult = await listFeedback(config, { boardSlug: "feedback" });
+  const boardsResult = await listBoards(config);
+
+  expect(createResult).toEqual({ ok: false, reason: "current_user_required" });
+  expect(boardResult).toEqual({ ok: false, reason: "current_user_required" });
+  expect(listResult).toEqual({ ok: false, reason: "current_user_required" });
+  expect(boardsResult).toEqual({ ok: true, boards: [] });
+  expect(permissionCalls).toEqual([]);
+  expect(repository.data.feedback).toHaveLength(0);
+});
+
+test("public boards can be used anonymously when the host permission adapter allows it", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.boards[0] = {
+    ...repository.data.boards[0]!,
+    visibility: "public"
+  };
+  const config = createConfig({
+    repository,
+    currentUser: createStaticUserAdapter(null),
+    permissions: createStaticPermissionAdapter({ allow: true })
+  });
+
+  const created = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Anonymous public idea"
+  });
+  const board = await getBoard(config, { boardSlug: "feedback" });
+  const listed = await listFeedback(config, { boardSlug: "feedback" });
+  const boards = await listBoards(config);
+
+  expect(created).toMatchObject({
+    ok: true,
+    feedback: {
+      title: "Anonymous public idea"
+    }
+  });
+  expect(created.ok && created.feedback.author).toBeUndefined();
+  expect(board).toMatchObject({ ok: true, board: { visibility: "public" } });
+  expect(listed.ok && listed.feedback.map((item) => item.title)).toEqual(["Anonymous public idea"]);
+  expect(boards.ok && boards.boards.map((item) => item.slug)).toEqual(["feedback"]);
+});
+
 test("rate limits write actions before mutating data", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   const config = createConfig({
