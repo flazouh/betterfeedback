@@ -10,6 +10,7 @@ The CLI can add missing BetterFeedback artifacts and update the install manifest
 betterfeedback upgrade
 betterfeedback upgrade --apply
 betterfeedback upgrade --json
+betterfeedback uninstall
 ```
 
 `upgrade` is a dry run. It reports missing additive files, edited generated files, and whether the manifest already tracks the current required files.
@@ -17,6 +18,8 @@ betterfeedback upgrade --json
 `upgrade --apply` creates only missing files. Existing files are preserved, including edited prompts, route glue, UI wrappers, adapters, Prisma schema artifacts, and migration artifacts.
 
 Use `--json` when an agent or CI job needs the same result as structured data.
+
+`uninstall` is a dry-run inventory command for removing BetterFeedback from an app through a reviewed diff. It does not delete files, dependencies, routes, database tables, or data.
 
 ## What Upgrade Does Today
 
@@ -36,6 +39,7 @@ Use `--json` when an agent or CI job needs the same result as structured data.
 - It does not merge Prisma schema changes into the host schema.
 - It does not generate conflict patches for customized UI.
 - It does not perform data migrations.
+- `uninstall` does not remove files or data; it only reports tracked cleanup targets.
 
 Those behaviors should remain explicit and reviewable when added.
 

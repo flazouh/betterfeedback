@@ -21,6 +21,7 @@ Run this before exposing BetterFeedback write surfaces to real users.
 - Keep generated prompts and app-owned glue in version control.
 - Review `betterfeedback upgrade` output before running `betterfeedback upgrade --apply`.
 - Run `betterfeedback doctor` after every BetterFeedback upgrade.
+- Treat `betterfeedback uninstall` as an inventory for a reviewed removal diff, not as permission to drop feedback data.
 
 ## Not Yet Automated By Doctor
 
@@ -31,4 +32,3 @@ Run this before exposing BetterFeedback write surfaces to real users.
 - GitHub issue linking or background agent permissions.
 
 Those should become doctor checks as the corresponding features graduate from adapter boundary to runtime feature.
-

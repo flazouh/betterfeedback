@@ -8,7 +8,7 @@ import { cliCommands, runCli, terminalUiPrinciples } from "./index";
 const parseJson = (stdout: string) => JSON.parse(stdout) as Record<string, unknown>;
 
 test("declares the initial CLI commands", () => {
-  expect(cliCommands).toEqual(["init", "doctor", "status", "upgrade"]);
+  expect(cliCommands).toEqual(["init", "doctor", "status", "upgrade", "uninstall"]);
 });
 
 test("keeps the CLI terminal UI direction explicit", () => {
@@ -21,6 +21,7 @@ test("renders no-color help", () => {
   expect(result.stdout).toContain("BetterFeedback v0.0.0");
   expect(result.stdout).toContain("Commands:");
   expect(result.stdout).toContain("betterfeedback [command] [directory] [options]");
+  expect(result.stdout).toContain("uninstall");
   expect(result.stdout).toContain("--json");
   expect(result.stdout).not.toContain("\u001b[");
 });
@@ -153,6 +154,10 @@ test("init/status/doctor accept a target directory", () => {
 
   const doctor = runCli(["bun", "betterfeedback", "doctor", target, "--no-color"], caller);
   expect(doctor.stdout).toContain(".betterfeedback/manifest.json is valid");
+
+  const uninstall = runCli(["bun", "betterfeedback", "uninstall", target, "--no-color"], caller);
+  expect(uninstall.stdout).toContain("BetterFeedback Uninstall");
+  expect(uninstall.stdout).toContain(".betterfeedback/manifest.json");
 });
 
 test("upgrade dry-run reports missing additive files without writing", () => {
@@ -238,4 +243,54 @@ test("upgrade apply renders JSON", () => {
   });
   expect((body.created as string[])).toContain("betterfeedback/route-handlers.ts");
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(true);
+});
+
+test("uninstall previews tracked cleanup without deleting files", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+
+  const result = runCli(["bun", "betterfeedback", "uninstall", "--no-color"], cwd);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toContain("BetterFeedback Uninstall v0.0.0");
+  expect(result.stdout).toContain("Dry run only");
+  expect(result.stdout).toContain("No files, database tables, package dependencies, or routes were removed.");
+  expect(result.stdout).toContain(".betterfeedback/manifest.json");
+  expect(result.stdout).toContain("betterfeedback/config.ts");
+  expect(result.stdout).toContain("Manual cleanup:");
+  expect(existsSync(join(cwd, "betterfeedback/config.ts"))).toBe(true);
+});
+
+test("uninstall renders JSON inventory for agents", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+
+  const result = runCli(["bun", "betterfeedback", "uninstall", "--json"], cwd);
+  const body = parseJson(result.stdout);
+
+  expect(result.exitCode).toBe(0);
+  expect(body).toMatchObject({
+    command: "uninstall",
+    version: "0.0.0",
+    cwd,
+    ok: true,
+    dryRun: true
+  });
+  expect((body.present as string[])).toContain("betterfeedback/config.ts");
+  expect(Array.isArray(body.files)).toBe(true);
+  expect(Array.isArray(body.manualSteps)).toBe(true);
+});
+
+test("uninstall reports a missing manifest", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+
+  const result = runCli(["bun", "betterfeedback", "uninstall", "--json"], cwd);
+  const body = parseJson(result.stdout);
+
+  expect(result.exitCode).toBe(1);
+  expect(body).toMatchObject({
+    command: "uninstall",
+    ok: false,
+    reason: "missing-manifest"
+  });
 });

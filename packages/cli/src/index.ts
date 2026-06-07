@@ -3,11 +3,11 @@
 import { renderBox, renderChecks, renderPill, summarizeChecks } from "./render";
 import { createTheme, type ColorMode } from "./theme";
 import { runDoctorChecks } from "./doctor";
-import { readManifest, upgradeManifest, writeInitialManifest } from "./manifest";
+import { planUninstall, readManifest, upgradeManifest, writeInitialManifest } from "./manifest";
 
-export type BetterFeedbackCliCommand = "init" | "doctor" | "status" | "upgrade";
+export type BetterFeedbackCliCommand = "init" | "doctor" | "status" | "upgrade" | "uninstall";
 
-export const cliCommands: BetterFeedbackCliCommand[] = ["init", "doctor", "status", "upgrade"];
+export const cliCommands: BetterFeedbackCliCommand[] = ["init", "doctor", "status", "upgrade", "uninstall"];
 
 export const terminalUiPrinciples = {
   style: "react-doctor-inspired",
@@ -53,6 +53,7 @@ ${theme.heading("Commands:")}
   doctor     Check install health and production readiness
   status     Show manifest and generated-file status
   upgrade    Preview additive upgrades without overwriting app-owned files
+  uninstall  Preview uninstall cleanup without deleting app-owned files
   version    Print the CLI version
 
 ${theme.heading("Options:")}
@@ -398,6 +399,105 @@ ${renderBox("Agent handoff", [
   };
 };
 
+const runUninstall = (
+  cwd: string,
+  colorMode: ColorMode,
+  asJson: boolean
+): { exitCode: number; stdout: string } => {
+  const theme = createTheme(colorMode);
+  const result = planUninstall(cwd);
+
+  if (!result.ok) {
+    if (asJson) {
+      const body: Record<string, unknown> = {
+        command: "uninstall",
+        version,
+        cwd,
+        ok: false,
+        reason: result.reason,
+        path: result.path
+      };
+
+      if (result.detail) {
+        body.detail = result.detail;
+      }
+
+      return { exitCode: 1, stdout: json(body) };
+    }
+
+    const message =
+      result.reason === "missing-manifest"
+        ? "BetterFeedback manifest not found"
+        : "BetterFeedback manifest is invalid";
+    const detail = result.reason === "invalid-manifest" && result.detail ? `\n${theme.dim(result.detail)}` : "";
+
+    return {
+      exitCode: 1,
+      stdout: `${theme.brand("BetterFeedback Uninstall")} ${theme.dim(`v${version}`)}
+
+${theme.warning("!")} ${message}
+${theme.dim(result.path)}${detail}
+
+${theme.heading("Next:")} Run ${theme.info("betterfeedback status")} in an initialized project.
+`
+    };
+  }
+
+  if (asJson) {
+    return {
+      exitCode: 0,
+      stdout: json({
+        command: "uninstall",
+        version,
+        cwd,
+        ok: true,
+        dryRun: true,
+        files: result.files,
+        present: result.present,
+        missing: result.missing,
+        manualSteps: result.manualSteps,
+        manifest: result.manifest
+      })
+    };
+  }
+
+  const fileLines = result.files.length
+    ? result.files
+        .map((file) => {
+          const marker = file.exists ? theme.warning("!") : theme.dim("-");
+          const state = file.exists ? "present" : "missing";
+          return `  ${marker} ${file.path} ${theme.dim(`(${state}, ${file.owner}, ${file.kind})`)}`;
+        })
+        .join("\n")
+    : `  ${theme.dim("No tracked files found.")}`;
+  const manualLines = result.manualSteps.map((step, index) => `  ${index + 1}. ${step}`).join("\n");
+
+  return {
+    exitCode: 0,
+    stdout: `${theme.brand("BetterFeedback Uninstall")} ${theme.dim(`v${version}`)}
+
+${theme.dim(cwd)}
+
+${renderBox("Dry run only", [
+  `${renderPill(theme, "present", result.present.length)}   ${renderPill(theme, "missing", result.missing.length)}`,
+  "No files, database tables, package dependencies, or routes were removed.",
+  "Review this inventory before deleting app-owned code."
+])}
+
+${theme.heading("Tracked files:")}
+${fileLines}
+
+${theme.heading("Manual cleanup:")}
+${manualLines}
+
+${renderBox("Agent handoff", [
+  "Use this uninstall plan to prepare a reviewed diff. Do not delete database tables without export or backup approval.",
+  agentCommand(cwd)
+])}
+`
+  };
+};
+
 export const runCli = (argv: readonly string[], cwd = process.cwd()): { exitCode: number; stdout: string; stderr?: string } => {
   const args = argv.slice(2);
   const colorMode = parseColorMode(args);
@@ -426,6 +526,10 @@ export const runCli = (argv: readonly string[], cwd = process.cwd()): { exitCode
 
   if (command === "upgrade") {
     return runUpgrade(targetCwd(args, cwd), colorMode, shouldApply(args), asJson);
+  }
+
+  if (command === "uninstall") {
+    return runUninstall(targetCwd(args, cwd), colorMode, asJson);
   }
 
   return {

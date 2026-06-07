@@ -14,7 +14,7 @@ BetterFeedback does not send your users to a separate portal. It installs review
 - Prisma/Postgres schema and migration generators with app-owned SQL artifacts.
 - Prisma repository adapter for boards, statuses, feedback, votes, comments, and activity.
 - React client, hook, and starter widget for feedback, voting, clear vote, comments, comment counts, and headless moderation calls.
-- CLI commands: `init`, `doctor`, `status`, and additive `upgrade` / `upgrade --apply`, with terminal handoff prompts for coding agents.
+- CLI commands: `init`, `doctor`, `status`, additive `upgrade` / `upgrade --apply`, and dry-run `uninstall`, with terminal handoff prompts for coding agents.
 - Generated setup prompts for the app-specific glue a coding agent should finish.
 - Runnable React headless demo with seeded feedback, downvotes, and comments.
 - Runnable Next.js proof app with user feedback and moderator triage surfaces.
@@ -65,14 +65,18 @@ betterfeedback doctor [directory]
 betterfeedback status [directory]
 betterfeedback upgrade [directory]
 betterfeedback upgrade [directory] --apply
+betterfeedback uninstall [directory]
 betterfeedback doctor [directory] --json
 ```
 
 `upgrade` defaults to a dry run. `upgrade --apply` creates only missing BetterFeedback files and preserves existing app-owned edits.
 
-Use `--json` with `init`, `doctor`, `status`, or `upgrade` when a coding agent or CI job needs structured output.
+`uninstall` is also a dry run. It inventories tracked files and manual cleanup steps without deleting app-owned code, database tables, dependencies, or routes.
+
+Use `--json` with `init`, `doctor`, `status`, `upgrade`, or `uninstall` when a coding agent or CI job needs structured output.
 
 See [docs/upgrades.md](docs/upgrades.md).
+See [docs/uninstall.md](docs/uninstall.md).
 
 ## Demo
 

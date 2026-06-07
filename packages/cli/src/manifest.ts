@@ -59,6 +59,24 @@ export type UpgradeResult =
     }
   | { ok: false; reason: "missing-manifest" | "invalid-manifest"; path: string; detail?: string };
 
+export type UninstallFilePlan = {
+  path: string;
+  owner: "betterfeedback" | "app";
+  kind: string;
+  exists: boolean;
+};
+
+export type UninstallResult =
+  | {
+      ok: true;
+      manifest: BetterFeedbackManifest;
+      files: UninstallFilePlan[];
+      present: string[];
+      missing: string[];
+      manualSteps: string[];
+    }
+  | { ok: false; reason: "missing-manifest" | "invalid-manifest"; path: string; detail?: string };
+
 export type ManifestReadResult =
   | { ok: true; manifest: BetterFeedbackManifest; path: string }
   | { ok: false; reason: "missing"; path: string }
@@ -518,5 +536,54 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
     preserved,
     edited,
     manifestUpdated
+  };
+};
+
+export const planUninstall = (cwd: string): UninstallResult => {
+  const read = readManifest(cwd);
+
+  if (!read.ok) {
+    if (read.reason === "missing") {
+      return { ok: false, reason: "missing-manifest", path: read.path };
+    }
+
+    return { ok: false, reason: "invalid-manifest", path: read.path, detail: read.detail };
+  }
+
+  const byPath = new Map<string, { path: string; owner: "betterfeedback" | "app"; kind: string }>();
+
+  for (const file of read.manifest.generatedFiles) {
+    byPath.set(file.path, {
+      path: file.path,
+      owner: file.owner,
+      kind: file.kind
+    });
+  }
+
+  for (const prompt of read.manifest.prompts) {
+    byPath.set(prompt.path, {
+      path: prompt.path,
+      owner: "app",
+      kind: "setup-prompt"
+    });
+  }
+
+  const files = [...byPath.values()].map((file) => ({
+    ...file,
+    exists: existsSync(join(cwd, file.path))
+  }));
+
+  return {
+    ok: true,
+    manifest: read.manifest,
+    files,
+    present: files.filter((file) => file.exists).map((file) => file.path),
+    missing: files.filter((file) => !file.exists).map((file) => file.path),
+    manualSteps: [
+      "Remove BetterFeedback imports, route re-exports, and rendered widgets from the host app.",
+      `Review database tables and migrations that use the ${read.manifest.schemaPrefix} prefix before dropping anything.`,
+      "Remove BetterFeedback package dependencies only after app code no longer imports them.",
+      "Archive or export feedback data before deleting database rows or tables."
+    ]
   };
 };
