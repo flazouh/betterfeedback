@@ -54,6 +54,9 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(uiPrompt).toContain("components.json");
   expect(uiPrompt).toContain("Button, Card, Badge");
   expect(uiPrompt).toContain("Godmode fallback starter");
+  expect(uiPrompt).toContain("packages/ui/src/components/{button,card,badge}.tsx");
+  expect(uiPrompt).toContain("packages/ui/src/styles/tokens.css");
+  expect(uiPrompt).toContain("packages/extension/src/styles/app.css");
 
   const manifest = readManifest(cwd);
   expect(manifest.ok).toBe(true);

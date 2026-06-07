@@ -21,7 +21,7 @@ const styles = {
     background: "var(--card, #fbf9ff)",
     color: "var(--card-foreground, #0d0d0d)",
     fontFamily:
-      'var(--font-sans, "Matter", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif)',
+      'var(--font-sans, "OpenAI Sans", "Sohne", "Matter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif)',
     boxShadow: "0 8px 40px rgba(13, 13, 13, 0.08)"
   },
   header: {

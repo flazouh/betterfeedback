@@ -4,9 +4,10 @@ Runnable app-style demo for the BetterFeedback React surface.
 
 The demo uses the Godmode visual system from `/Users/ace/personal/godmode`, the repo root and
 canonical design source of truth: shadcn `new-york` geometry from `packages/extension/components.json`,
-shared token colors, borderless surfaces, tight controls, Matter display type on marketing copy,
-and iris accents. This is the intended starter/fallback style when a host app does not already
-provide a shadcn component set.
+primitive geometry from `packages/ui/src/components/{button,card,badge}.tsx`, shared tokens from
+`packages/ui/src/styles/tokens.css`, the font stack from `packages/extension/src/styles/app.css`,
+borderless surfaces, tight controls, and iris accents. This is the intended starter/fallback style
+when a host app does not already provide a shadcn component set.
 
 It shows the current working product loop:
 
