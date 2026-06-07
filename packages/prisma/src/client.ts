@@ -1,0 +1,383 @@
+import type {
+  ActivityEvent,
+  BetterFeedbackRepository,
+  Board,
+  CommentCreateRecord,
+  CommentListQuery,
+  CommentRecord,
+  CommentVisibility,
+  FeedbackCreateRecord,
+  FeedbackItem,
+  FeedbackListQuery,
+  FeedbackVisibility,
+  ScopeRef,
+  Status,
+  UserSnapshot,
+  VoteSetRecord
+} from "@betterfeedback/core";
+
+type JsonValue = unknown;
+
+type PrismaBoardRow = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  visibility: Board["visibility"];
+  submissionMode: Board["submissionMode"];
+  votingMode: Board["votingMode"];
+  defaultStatusId: string | null;
+  scope: JsonValue | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+};
+
+type PrismaStatusRow = {
+  id: string;
+  boardId: string;
+  name: string;
+  key: Status["key"];
+  position: number;
+  isDefault: boolean;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+};
+
+type PrismaFeedbackRow = {
+  id: string;
+  boardId: string;
+  statusId: string;
+  title: string;
+  description: string | null;
+  authorSnapshot: JsonValue | null;
+  scope: JsonValue | null;
+  visibility: FeedbackVisibility;
+  upvotes: number;
+  downvotes: number;
+  score: number;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+};
+
+type PrismaCommentRow = {
+  id: string;
+  feedbackId: string;
+  body: string;
+  authorSnapshot: JsonValue | null;
+  scope: JsonValue | null;
+  visibility: CommentVisibility;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+};
+
+type Delegate<T> = {
+  findFirst(args: unknown): Promise<T | null>;
+};
+
+type FeedbackDelegate = Delegate<PrismaFeedbackRow> & {
+  create(args: unknown): Promise<PrismaFeedbackRow>;
+  findMany(args: unknown): Promise<PrismaFeedbackRow[]>;
+  update(args: unknown): Promise<PrismaFeedbackRow>;
+};
+
+type VoteDelegate = {
+  upsert(args: unknown): Promise<unknown>;
+  findMany(args: unknown): Promise<{ value: 1 | -1 }[]>;
+};
+
+type CommentDelegate = {
+  create(args: unknown): Promise<PrismaCommentRow>;
+  findMany(args: unknown): Promise<PrismaCommentRow[]>;
+};
+
+export type BetterFeedbackPrismaClient = {
+  betterFeedbackBoard: Delegate<PrismaBoardRow>;
+  betterFeedbackStatus: Delegate<PrismaStatusRow>;
+  betterFeedbackFeedback: FeedbackDelegate;
+  betterFeedbackVote: VoteDelegate;
+  betterFeedbackComment: CommentDelegate;
+  betterFeedbackActivity: {
+    create(args: unknown): Promise<unknown>;
+  };
+  $transaction?<T>(callback: (tx: BetterFeedbackPrismaClient) => Promise<T>): Promise<T>;
+};
+
+export type PrismaBetterFeedbackRepositoryOptions = {
+  scopeJsonEquals?: "json" | "stringified";
+};
+
+const toIso = (value: Date | string): string =>
+  value instanceof Date ? value.toISOString() : value;
+
+const isScopeRef = (value: unknown): value is ScopeRef => {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as { type?: unknown; id?: unknown };
+  return typeof candidate.type === "string" && typeof candidate.id === "string";
+};
+
+const isUserSnapshot = (value: unknown): value is UserSnapshot => {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as { id?: unknown };
+  return typeof candidate.id === "string";
+};
+
+const scopeWhere = (
+  scope: ScopeRef | undefined,
+  mode: PrismaBetterFeedbackRepositoryOptions["scopeJsonEquals"]
+): unknown => {
+  if (!scope) return null;
+  return mode === "stringified" ? JSON.stringify(scope) : scope;
+};
+
+const mapBoard = (row: PrismaBoardRow): Board => {
+  const board: Board = {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    description: row.description,
+    visibility: row.visibility,
+    submissionMode: row.submissionMode,
+    votingMode: row.votingMode,
+    defaultStatusId: row.defaultStatusId ?? "",
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt)
+  };
+
+  if (isScopeRef(row.scope)) {
+    board.scope = row.scope;
+  }
+
+  return board;
+};
+
+const mapStatus = (row: PrismaStatusRow): Status => ({
+  id: row.id,
+  boardId: row.boardId,
+  name: row.name,
+  key: row.key,
+  position: row.position,
+  isDefault: row.isDefault,
+  createdAt: toIso(row.createdAt),
+  updatedAt: toIso(row.updatedAt)
+});
+
+const mapFeedback = (row: PrismaFeedbackRow): FeedbackItem => {
+  const item: FeedbackItem = {
+    id: row.id,
+    boardId: row.boardId,
+    statusId: row.statusId,
+    title: row.title,
+    description: row.description,
+    visibility: row.visibility,
+    upvotes: row.upvotes,
+    downvotes: row.downvotes,
+    score: row.score,
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt)
+  };
+
+  if (isUserSnapshot(row.authorSnapshot)) {
+    item.author = row.authorSnapshot;
+  }
+
+  if (isScopeRef(row.scope)) {
+    item.scope = row.scope;
+  }
+
+  return item;
+};
+
+const mapComment = (row: PrismaCommentRow): CommentRecord => {
+  const comment: CommentRecord = {
+    id: row.id,
+    feedbackId: row.feedbackId,
+    body: row.body,
+    visibility: row.visibility,
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt)
+  };
+
+  if (isUserSnapshot(row.authorSnapshot)) {
+    comment.author = row.authorSnapshot;
+  }
+
+  if (isScopeRef(row.scope)) {
+    comment.scope = row.scope;
+  }
+
+  return comment;
+};
+
+export const createPrismaBetterFeedbackRepository = (
+  prisma: BetterFeedbackPrismaClient,
+  options: PrismaBetterFeedbackRepositoryOptions = {}
+): BetterFeedbackRepository => ({
+  async getBoardBySlug(slug, scope) {
+    const row = await prisma.betterFeedbackBoard.findFirst({
+      where: {
+        slug,
+        scope: scopeWhere(scope ?? undefined, options.scopeJsonEquals)
+      }
+    });
+
+    return row ? mapBoard(row) : null;
+  },
+
+  async getBoardById(id, scope) {
+    const row = await prisma.betterFeedbackBoard.findFirst({
+      where: {
+        id,
+        scope: scopeWhere(scope ?? undefined, options.scopeJsonEquals)
+      }
+    });
+
+    return row ? mapBoard(row) : null;
+  },
+
+  async getDefaultStatus(boardId) {
+    const row = await prisma.betterFeedbackStatus.findFirst({
+      where: {
+        boardId,
+        isDefault: true
+      }
+    });
+
+    return row ? mapStatus(row) : null;
+  },
+
+  async createFeedback(input: FeedbackCreateRecord) {
+    const row = await prisma.betterFeedbackFeedback.create({
+      data: {
+        boardId: input.boardId,
+        statusId: input.statusId,
+        title: input.title,
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.author
+          ? {
+              authorId: input.author.id,
+              authorSnapshot: input.author
+            }
+          : {}),
+        ...(input.scope ? { scope: input.scope } : {})
+      }
+    });
+
+    return mapFeedback(row);
+  },
+
+  async getFeedbackById(id, scope) {
+    const row = await prisma.betterFeedbackFeedback.findFirst({
+      where: {
+        id,
+        visibility: "visible",
+        scope: scopeWhere(scope ?? undefined, options.scopeJsonEquals)
+      }
+    });
+
+    return row ? mapFeedback(row) : null;
+  },
+
+  async listFeedback(query: FeedbackListQuery) {
+    const rows = await prisma.betterFeedbackFeedback.findMany({
+      where: {
+        boardId: query.boardId,
+        visibility: "visible",
+        ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
+      },
+      orderBy: [{ score: "desc" }, { createdAt: "desc" }]
+    });
+
+    return rows.map(mapFeedback);
+  },
+
+  async setVote(input: VoteSetRecord) {
+    const run = async (tx: BetterFeedbackPrismaClient): Promise<FeedbackItem> => {
+      await tx.betterFeedbackVote.upsert({
+        where: {
+          feedbackId_voterId: {
+            feedbackId: input.feedbackId,
+            voterId: input.voterId
+          }
+        },
+        create: {
+          feedbackId: input.feedbackId,
+          voterId: input.voterId,
+          value: input.value,
+          ...(input.voter ? { voterSnapshot: input.voter } : {}),
+          ...(input.scope ? { scope: input.scope } : {})
+        },
+        update: {
+          value: input.value,
+          ...(input.voter ? { voterSnapshot: input.voter } : {}),
+          ...(input.scope ? { scope: input.scope } : {})
+        }
+      });
+
+      const votes = await tx.betterFeedbackVote.findMany({
+        where: { feedbackId: input.feedbackId }
+      });
+      const upvotes = votes.filter((vote) => vote.value === 1).length;
+      const downvotes = votes.filter((vote) => vote.value === -1).length;
+
+      const row = await tx.betterFeedbackFeedback.update({
+        where: { id: input.feedbackId },
+        data: {
+          upvotes,
+          downvotes,
+          score: upvotes - downvotes
+        }
+      });
+
+      return mapFeedback(row);
+    };
+
+    return prisma.$transaction ? prisma.$transaction(run) : run(prisma);
+  },
+
+  async createComment(input: CommentCreateRecord) {
+    const row = await prisma.betterFeedbackComment.create({
+      data: {
+        feedbackId: input.feedbackId,
+        body: input.body,
+        ...(input.author
+          ? {
+              authorId: input.author.id,
+              authorSnapshot: input.author
+            }
+          : {}),
+        ...(input.scope ? { scope: input.scope } : {})
+      }
+    });
+
+    return mapComment(row);
+  },
+
+  async listComments(query: CommentListQuery) {
+    const rows = await prisma.betterFeedbackComment.findMany({
+      where: {
+        feedbackId: query.feedbackId,
+        visibility: "visible",
+        ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
+      },
+      orderBy: [{ createdAt: "asc" }]
+    });
+
+    return rows.map(mapComment);
+  },
+
+  async recordActivity(event: ActivityEvent) {
+    await prisma.betterFeedbackActivity.create({
+      data: {
+        id: event.id,
+        name: event.name,
+        ...(event.actor ? { actor: event.actor } : {}),
+        resource: event.resource,
+        ...(event.scope ? { scope: event.scope } : {}),
+        ...(event.before !== undefined ? { before: event.before } : {}),
+        ...(event.after !== undefined ? { after: event.after } : {}),
+        ...(event.metadata ? { metadata: event.metadata } : {}),
+        createdAt: event.createdAt
+      }
+    });
+  }
+});

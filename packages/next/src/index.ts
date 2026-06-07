@@ -1,0 +1,218 @@
+import {
+  createAuthRequired,
+  createComment,
+  createFeedback,
+  createInvalidRequest,
+  createListCommentsInput,
+  createListFeedbackInput,
+  decodeCreateCommentInput,
+  decodeCreateFeedbackInput,
+  decodeVoteFeedbackInput,
+  listComments,
+  listFeedback,
+  mapCreateCommentResult,
+  mapCreateFeedbackResult,
+  mapListCommentsResult,
+  mapListFeedbackResult,
+  mapVoteFeedbackResult,
+  voteFeedback,
+  type BetterFeedbackApiResponse,
+  type BetterFeedbackApiError,
+  type FeedbackCommentPayload,
+  type FeedbackCommentsPayload,
+  type FeedbackCreatePayload,
+  type FeedbackListPayload,
+  type FeedbackVotePayload,
+  type FeedbackServiceConfig,
+  type RequestContext
+} from "@betterfeedback/core";
+
+export type BetterFeedbackNextAdapter = {
+  runtime: "next-app-router";
+  routeRuntime: "nodejs";
+};
+
+export const betterFeedbackNext: BetterFeedbackNextAdapter = {
+  runtime: "next-app-router",
+  routeRuntime: "nodejs"
+};
+
+export const runtime = "nodejs";
+
+export type BetterFeedbackRouteOptions = {
+  boardSlug?: string;
+  requireUser?: boolean;
+  context?: (request: Request) => RequestContext | Promise<RequestContext>;
+};
+
+export type BetterFeedbackRouteHandlers = {
+  GET(request: Request): Promise<Response>;
+  POST(request: Request): Promise<Response>;
+  PUT(request: Request): Promise<Response>;
+  PATCH(request: Request): Promise<Response>;
+};
+
+const json = <T>(body: BetterFeedbackApiResponse<T>, status = 200): Response =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8"
+    }
+  });
+
+const statusFor = (body: BetterFeedbackApiResponse<unknown>): number => {
+  if (body.ok) return 200;
+
+  switch (body.state) {
+    case "invalid_request":
+      return 400;
+    case "auth_required":
+      return 401;
+    case "permission_denied":
+      return 403;
+    case "board_not_found":
+    case "feedback_not_found":
+      return 404;
+    case "default_status_missing":
+    case "scope_required":
+    case "voting_disabled":
+      return 409;
+  }
+};
+
+const headersToContext = (headers: Headers): NonNullable<RequestContext["headers"]> => {
+  const result: Record<string, string> = {};
+
+  headers.forEach((value, key) => {
+    result[key] = value;
+  });
+
+  return result;
+};
+
+const createContext = async (
+  request: Request,
+  options: BetterFeedbackRouteOptions
+): Promise<RequestContext> => {
+  const extra = options.context ? await options.context(request) : {};
+  const ctx: RequestContext = { ...extra };
+
+  if (!ctx.headers) {
+    ctx.headers = headersToContext(request.headers);
+  }
+
+  return ctx;
+};
+
+const jsonResponse = <T>(body: BetterFeedbackApiResponse<T>): Response => json(body, statusFor(body));
+
+const isApiError = (value: unknown): value is BetterFeedbackApiError =>
+  Boolean(value && typeof value === "object" && "ok" in value && (value as { ok: unknown }).ok === false);
+
+export const createBetterFeedbackRouteHandlers = (
+  config: FeedbackServiceConfig,
+  options: BetterFeedbackRouteOptions = {}
+): BetterFeedbackRouteHandlers => {
+  const boardSlug = options.boardSlug ?? "feedback";
+  const requireUser = options.requireUser ?? true;
+
+  return {
+    async GET(request) {
+      const ctx = await createContext(request, options);
+      const user = requireUser ? await config.currentUser(ctx) : undefined;
+
+      if (requireUser && !user) {
+        return jsonResponse<FeedbackListPayload>(createAuthRequired());
+      }
+
+      const url = new URL(request.url);
+      const feedbackId = url.searchParams.get("feedbackId");
+
+      if (feedbackId) {
+        const result = await listComments(config, createListCommentsInput(feedbackId), ctx);
+        return jsonResponse<FeedbackCommentsPayload>(mapListCommentsResult(result));
+      }
+
+      const result = await listFeedback(config, createListFeedbackInput(boardSlug), ctx);
+      return jsonResponse(mapListFeedbackResult(result));
+    },
+
+    async POST(request) {
+      const ctx = await createContext(request, options);
+      const user = requireUser ? await config.currentUser(ctx) : undefined;
+
+      if (requireUser && !user) {
+        return jsonResponse<FeedbackCreatePayload>(createAuthRequired());
+      }
+
+      let body: unknown;
+
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse<FeedbackCreatePayload>(createInvalidRequest("Request body must be JSON."));
+      }
+
+      const input = decodeCreateFeedbackInput(body, boardSlug);
+
+      if (isApiError(input)) {
+        return jsonResponse<FeedbackCreatePayload>(input);
+      }
+
+      const result = await createFeedback(config, input, ctx);
+      return jsonResponse(mapCreateFeedbackResult(result));
+    },
+
+    async PUT(request) {
+      const ctx = await createContext(request, options);
+      const user = requireUser ? await config.currentUser(ctx) : undefined;
+
+      if (requireUser && !user) {
+        return jsonResponse<FeedbackCommentPayload>(createAuthRequired());
+      }
+
+      let body: unknown;
+
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse<FeedbackCommentPayload>(createInvalidRequest("Request body must be JSON."));
+      }
+
+      const input = decodeCreateCommentInput(body);
+
+      if (isApiError(input)) {
+        return jsonResponse<FeedbackCommentPayload>(input);
+      }
+
+      const result = await createComment(config, input, ctx);
+      return jsonResponse(mapCreateCommentResult(result));
+    },
+
+    async PATCH(request) {
+      const ctx = await createContext(request, options);
+      const user = requireUser ? await config.currentUser(ctx) : undefined;
+
+      if (requireUser && !user) {
+        return jsonResponse<FeedbackVotePayload>(createAuthRequired());
+      }
+
+      let body: unknown;
+
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse<FeedbackVotePayload>(createInvalidRequest("Request body must be JSON."));
+      }
+
+      const input = decodeVoteFeedbackInput(body);
+
+      if (isApiError(input)) {
+        return jsonResponse<FeedbackVotePayload>(input);
+      }
+
+      const result = await voteFeedback(config, input, ctx);
+      return jsonResponse(mapVoteFeedbackResult(result));
+    }
+  };
+};

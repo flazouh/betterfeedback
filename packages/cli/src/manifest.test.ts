@@ -1,0 +1,139 @@
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test } from "bun:test";
+import { manifestPath, readManifest, upgradeManifest, writeInitialManifest } from "./manifest";
+
+const createProject = async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "betterfeedback-init-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  return cwd;
+};
+
+test("writes an initial manifest and setup prompts", async () => {
+  const cwd = await createProject();
+  const result = writeInitialManifest({ cwd });
+
+  expect(result.created).toContain(".betterfeedback/manifest.json");
+  expect(existsSync(manifestPath(cwd))).toBe(true);
+  expect(existsSync(join(cwd, ".betterfeedback/prompts/current-user-adapter.md"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/current-user.ts"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/permissions.ts"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/repository.ts"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/scope.ts"))).toBe(true);
+  expect(existsSync(join(cwd, ".betterfeedback/prisma/schema.prisma"))).toBe(true);
+  expect(existsSync(join(cwd, ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql"))).toBe(true);
+  expect(readFileSync(join(cwd, ".betterfeedback/prompts/route-handler.md"), "utf8")).toContain(
+    "app/api/betterfeedback/feedback/route.ts"
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
+    "export const PATCH = handlers.PATCH"
+  );
+  expect(readFileSync(join(cwd, ".betterfeedback/prompts/ui-component.md"), "utf8")).toContain(
+    "BetterFeedbackWidget"
+  );
+
+  const manifest = readManifest(cwd);
+  expect(manifest.ok).toBe(true);
+  if (manifest.ok) {
+    expect(manifest.manifest.mode).toBe("single-scope");
+    expect(manifest.manifest.schemaPrefix).toBe("betterfeedback_");
+    expect(manifest.manifest.features).toContain("prisma");
+    expect(manifest.manifest.prompts.length).toBeGreaterThan(0);
+    expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/permissions.ts" && file.owner === "app")).toBe(true);
+    expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/route-handlers.ts" && file.kind === "next-route-handlers")).toBe(true);
+    expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/feedback-widget.tsx" && file.kind === "react-feedback-widget")).toBe(true);
+    expect(manifest.manifest.generatedFiles.some((file) => file.path === ".betterfeedback/prisma/schema.prisma" && file.kind === "prisma-schema")).toBe(true);
+  }
+});
+
+test("writes Prisma artifacts with a custom schema prefix", async () => {
+  const cwd = await createProject();
+  writeInitialManifest({ cwd, schemaPrefix: "acme_feedback_" });
+
+  expect(readFileSync(join(cwd, ".betterfeedback/prisma/schema.prisma"), "utf8")).toContain(
+    '@@map("acme_feedback_boards")'
+  );
+  expect(readFileSync(join(cwd, ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql"), "utf8")).toContain(
+    'CREATE TABLE "acme_feedback_feedback"'
+  );
+});
+
+test("init is idempotent and preserves prompt edits", async () => {
+  const cwd = await createProject();
+  writeInitialManifest({ cwd });
+
+  const promptPath = join(cwd, ".betterfeedback/prompts/current-user-adapter.md");
+  writeFileSync(promptPath, "custom prompt edit");
+
+  const second = writeInitialManifest({ cwd });
+
+  expect(second.preserved).toContain(".betterfeedback/manifest.json");
+  expect(second.preserved).toContain(".betterfeedback/prompts/current-user-adapter.md");
+  expect(readFileSync(promptPath, "utf8")).toBe("custom prompt edit");
+});
+
+test("init preserves edited Prisma artifacts", async () => {
+  const cwd = await createProject();
+  writeInitialManifest({ cwd });
+
+  const schemaPath = join(cwd, ".betterfeedback/prisma/schema.prisma");
+  writeFileSync(schemaPath, "custom schema edit");
+
+  const second = writeInitialManifest({ cwd });
+
+  expect(second.preserved).toContain(".betterfeedback/prisma/schema.prisma");
+  expect(readFileSync(schemaPath, "utf8")).toBe("custom schema edit");
+});
+
+test("reports invalid manifests", async () => {
+  const cwd = await createProject();
+  mkdirSync(join(cwd, ".betterfeedback"), { recursive: true });
+  writeFileSync(manifestPath(cwd), "{ nope");
+
+  const result = readManifest(cwd);
+  expect(result.ok).toBe(false);
+  if (!result.ok) {
+    expect(result.reason).toBe("invalid");
+  }
+});
+
+test("plans additive upgrades without writing files", async () => {
+  const cwd = await createProject();
+  writeInitialManifest({ cwd });
+  rmSync(join(cwd, "betterfeedback/route-handlers.ts"));
+
+  const result = upgradeManifest({ cwd });
+
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+
+  expect(result.applied).toBe(false);
+  expect(result.wouldCreate).toContain("betterfeedback/route-handlers.ts");
+  expect(result.created).toEqual([]);
+  expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(false);
+});
+
+test("applies additive upgrades without overwriting app-owned files", async () => {
+  const cwd = await createProject();
+  writeInitialManifest({ cwd });
+  const permissionsPath = join(cwd, "betterfeedback/permissions.ts");
+  writeFileSync(permissionsPath, "custom permissions");
+  rmSync(join(cwd, "betterfeedback/route-handlers.ts"));
+
+  const result = upgradeManifest({ cwd, apply: true });
+
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+
+  expect(result.applied).toBe(true);
+  expect(result.created).toContain("betterfeedback/route-handlers.ts");
+  expect(result.preserved).toContain("betterfeedback/permissions.ts");
+  expect(readFileSync(permissionsPath, "utf8")).toBe("custom permissions");
+  expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
+    "export const PUT = handlers.PUT"
+  );
+});

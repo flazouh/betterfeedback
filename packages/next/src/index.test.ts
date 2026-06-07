@@ -1,0 +1,243 @@
+import { expect, test } from "bun:test";
+import {
+  InMemoryBetterFeedbackRepository,
+  createStaticPermissionAdapter,
+  createStaticScopeResolver,
+  createStaticUserAdapter,
+  type FeedbackServiceConfig,
+  type PermissionAdapter
+} from "@betterfeedback/core";
+import { betterFeedbackNext, createBetterFeedbackRouteHandlers, runtime } from "./index";
+
+const createConfig = (overrides: Partial<FeedbackServiceConfig> = {}): FeedbackServiceConfig => ({
+  mode: "single-scope",
+  repository: new InMemoryBetterFeedbackRepository(),
+  currentUser: createStaticUserAdapter({
+    id: "user_1",
+    displayName: "Ada",
+    email: "ada@example.com"
+  }),
+  permissions: createStaticPermissionAdapter({ allow: true }),
+  ...overrides
+});
+
+const json = async (response: Response) => response.json() as Promise<Record<string, unknown>>;
+
+test("declares the Next.js App Router runtime", () => {
+  expect(betterFeedbackNext).toEqual({
+    runtime: "next-app-router",
+    routeRuntime: "nodejs"
+  });
+  expect(runtime).toBe("nodejs");
+});
+
+test("POST creates feedback through the core service", async () => {
+  const handlers = createBetterFeedbackRouteHandlers(createConfig());
+  const response = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-request-id": "req_1" },
+      body: JSON.stringify({ title: "Let users downvote" })
+    })
+  );
+  const body = await json(response);
+
+  expect(response.status).toBe(200);
+  expect(body).toMatchObject({
+    ok: true,
+    data: {
+      feedback: {
+        id: "feedback_1",
+        title: "Let users downvote",
+        author: { id: "user_1", displayName: "Ada" }
+      }
+    }
+  });
+});
+
+test("GET lists feedback through the core service", async () => {
+  const config = createConfig();
+  const handlers = createBetterFeedbackRouteHandlers(config);
+
+  await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "Public roadmap" })
+    })
+  );
+
+  const response = await handlers.GET(new Request("https://app.test/api/betterfeedback/feedback"));
+  const body = await json(response);
+
+  expect(response.status).toBe(200);
+  expect(body).toMatchObject({
+    ok: true,
+    data: {
+      feedback: [{ title: "Public roadmap" }]
+    }
+  });
+});
+
+test("PATCH votes on feedback through the core service", async () => {
+  const config = createConfig();
+  const handlers = createBetterFeedbackRouteHandlers(config);
+
+  const createdResponse = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "Vote from route" })
+    })
+  );
+  const created = await json(createdResponse);
+  const feedbackId = ((created.data as { feedback: { id: string } }).feedback.id);
+
+  const response = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({ feedbackId, value: -1 })
+    })
+  );
+
+  expect(response.status).toBe(200);
+  expect(await json(response)).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, downvotes: 1, score: -1 } }
+  });
+});
+
+test("PUT creates comments and GET lists comments for feedback", async () => {
+  const config = createConfig();
+  const handlers = createBetterFeedbackRouteHandlers(config);
+
+  const createdResponse = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "Comments from route" })
+    })
+  );
+  const created = await json(createdResponse);
+  const feedbackId = (created.data as { feedback: { id: string } }).feedback.id;
+
+  const commentResponse = await handlers.PUT(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PUT",
+      body: JSON.stringify({ feedbackId, body: "Please link this to an issue." })
+    })
+  );
+  const commentsResponse = await handlers.GET(
+    new Request(`https://app.test/api/betterfeedback/feedback?feedbackId=${feedbackId}`)
+  );
+
+  expect(commentResponse.status).toBe(200);
+  expect(await json(commentResponse)).toMatchObject({
+    ok: true,
+    data: {
+      comment: {
+        feedbackId,
+        body: "Please link this to an issue.",
+        author: { id: "user_1", displayName: "Ada" }
+      }
+    }
+  });
+  expect(await json(commentsResponse)).toMatchObject({
+    ok: true,
+    data: { comments: [{ feedbackId, body: "Please link this to an issue." }] }
+  });
+});
+
+test("POST returns auth-required before creating feedback when user is missing", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const handlers = createBetterFeedbackRouteHandlers(
+    createConfig({
+      repository,
+      currentUser: createStaticUserAdapter(null)
+    })
+  );
+
+  const response = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "No anonymous writes" })
+    })
+  );
+
+  expect(response.status).toBe(401);
+  expect(await json(response)).toMatchObject({
+    ok: false,
+    state: "auth_required"
+  });
+  expect(repository.data.feedback).toHaveLength(0);
+});
+
+test("POST returns invalid-request for malformed bodies", async () => {
+  const handlers = createBetterFeedbackRouteHandlers(createConfig());
+  const response = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ description: "title is required" })
+    })
+  );
+
+  expect(response.status).toBe(400);
+  expect(await json(response)).toMatchObject({
+    ok: false,
+    state: "invalid_request"
+  });
+});
+
+test("PATCH returns invalid-request for malformed votes", async () => {
+  const handlers = createBetterFeedbackRouteHandlers(createConfig());
+  const response = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({ feedbackId: "feedback_1", value: 0 })
+    })
+  );
+
+  expect(response.status).toBe(400);
+  expect(await json(response)).toMatchObject({
+    ok: false,
+    state: "invalid_request"
+  });
+});
+
+test("permission denial returns a typed UI state", async () => {
+  const permissions: PermissionAdapter = async () => ({ allow: false, reason: "customers-only" });
+  const handlers = createBetterFeedbackRouteHandlers(createConfig({ permissions }));
+
+  const response = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "Private beta feedback" })
+    })
+  );
+
+  expect(response.status).toBe(403);
+  expect(await json(response)).toMatchObject({
+    ok: false,
+    state: "permission_denied"
+  });
+});
+
+test("scoped mode without scope fails closed", async () => {
+  const handlers = createBetterFeedbackRouteHandlers(
+    createConfig({
+      mode: "scoped",
+      scope: createStaticScopeResolver(null)
+    })
+  );
+
+  const response = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "Scoped board" })
+    })
+  );
+
+  expect(response.status).toBe(409);
+  expect(await json(response)).toMatchObject({
+    ok: false,
+    state: "scope_required",
+    reason: "scope_missing"
+  });
+});

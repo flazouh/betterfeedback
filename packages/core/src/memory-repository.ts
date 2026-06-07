@@ -1,0 +1,230 @@
+import type { ActivityEvent } from "./events";
+import type { Board, CommentRecord, FeedbackItem, Status, VoteRecord } from "./domain";
+import type {
+  BetterFeedbackData,
+  BetterFeedbackRepository,
+  CommentCreateRecord,
+  CommentListQuery,
+  FeedbackCreateRecord,
+  FeedbackListQuery,
+  VoteSetRecord
+} from "./repository";
+import type { ScopeRef } from "./scope";
+
+const now = () => new Date().toISOString();
+
+const sameScope = (left: ScopeRef | undefined, right: ScopeRef | undefined): boolean => {
+  if (!left && !right) return true;
+  if (!left || !right) return false;
+  return left.type === right.type && left.id === right.id;
+};
+
+export const createDefaultBetterFeedbackData = (createdAt = now()): BetterFeedbackData => {
+  const boardId = "board_default";
+  const statusId = "status_new";
+
+  return {
+    boards: [
+      {
+        id: boardId,
+        slug: "feedback",
+        name: "Feedback",
+        description: "Product feedback and bug reports",
+        visibility: "authenticated",
+        submissionMode: "public_post",
+        votingMode: "upvote_downvote",
+        defaultStatusId: statusId,
+        createdAt,
+        updatedAt: createdAt
+      }
+    ],
+    statuses: [
+      {
+        id: statusId,
+        boardId,
+        name: "New",
+        key: "new",
+        position: 0,
+        isDefault: true,
+        createdAt,
+        updatedAt: createdAt
+      }
+    ],
+    feedback: [],
+    votes: [],
+    comments: [],
+    activity: []
+  };
+};
+
+export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepository {
+  readonly data: BetterFeedbackData;
+
+  #feedbackSequence = 0;
+  #commentSequence = 0;
+
+  constructor(data: BetterFeedbackData = createDefaultBetterFeedbackData()) {
+    this.data = data;
+    this.#feedbackSequence = data.feedback.length;
+    this.#commentSequence = data.comments.length;
+  }
+
+  async getBoardBySlug(slug: string, scope?: ScopeRef | null): Promise<Board | null> {
+    const normalizedScope = scope ?? undefined;
+
+    return (
+      this.data.boards.find((board) => board.slug === slug && sameScope(board.scope, normalizedScope)) ??
+      null
+    );
+  }
+
+  async getBoardById(id: string, scope?: ScopeRef | null): Promise<Board | null> {
+    const normalizedScope = scope ?? undefined;
+
+    return (
+      this.data.boards.find((board) => board.id === id && sameScope(board.scope, normalizedScope)) ??
+      null
+    );
+  }
+
+  async getDefaultStatus(boardId: string): Promise<Status | null> {
+    return this.data.statuses.find((status) => status.boardId === boardId && status.isDefault) ?? null;
+  }
+
+  async getFeedbackById(id: string, scope?: ScopeRef | null): Promise<FeedbackItem | null> {
+    const normalizedScope = scope ?? undefined;
+    return this.data.feedback.find((item) => item.id === id && sameScope(item.scope, normalizedScope)) ?? null;
+  }
+
+  async createFeedback(input: FeedbackCreateRecord): Promise<FeedbackItem> {
+    const timestamp = now();
+    this.#feedbackSequence += 1;
+
+    const item: FeedbackItem = {
+      id: `feedback_${this.#feedbackSequence}`,
+      boardId: input.boardId,
+      statusId: input.statusId,
+      title: input.title,
+      visibility: "visible",
+      upvotes: 0,
+      downvotes: 0,
+      score: 0,
+      createdAt: timestamp,
+      updatedAt: timestamp
+    };
+
+    if (input.description !== undefined) {
+      item.description = input.description;
+    }
+
+    if (input.author) {
+      item.author = input.author;
+    }
+
+    if (input.scope) {
+      item.scope = input.scope;
+    }
+
+    this.data.feedback.push(item);
+    return item;
+  }
+
+  async listFeedback(query: FeedbackListQuery): Promise<FeedbackItem[]> {
+    return this.data.feedback.filter(
+      (item) => item.boardId === query.boardId && sameScope(item.scope, query.scope)
+    );
+  }
+
+  async setVote(input: VoteSetRecord): Promise<FeedbackItem> {
+    const item = await this.getFeedbackById(input.feedbackId, input.scope);
+
+    if (!item) {
+      throw new Error("Feedback item not found");
+    }
+
+    const existing = this.data.votes.find(
+      (vote) => vote.feedbackId === input.feedbackId && vote.voterId === input.voterId
+    );
+    const timestamp = now();
+
+    if (existing) {
+      existing.value = input.value;
+      existing.updatedAt = timestamp;
+      if (input.voter) {
+        existing.voter = input.voter;
+      }
+    } else {
+      const vote: VoteRecord = {
+        id: `vote_${this.data.votes.length + 1}`,
+        feedbackId: input.feedbackId,
+        voterId: input.voterId,
+        value: input.value,
+        createdAt: timestamp,
+        updatedAt: timestamp
+      };
+
+      if (input.voter) {
+        vote.voter = input.voter;
+      }
+
+      if (input.scope) {
+        vote.scope = input.scope;
+      }
+
+      this.data.votes.push(vote);
+    }
+
+    const itemVotes = this.data.votes.filter((vote) => vote.feedbackId === input.feedbackId);
+    item.upvotes = itemVotes.filter((vote) => vote.value === 1).length;
+    item.downvotes = itemVotes.filter((vote) => vote.value === -1).length;
+    item.score = item.upvotes - item.downvotes;
+    item.updatedAt = timestamp;
+
+    return item;
+  }
+
+  async createComment(input: CommentCreateRecord): Promise<CommentRecord> {
+    const feedback = await this.getFeedbackById(input.feedbackId, input.scope);
+
+    if (!feedback) {
+      throw new Error("Feedback item not found");
+    }
+
+    const timestamp = now();
+    this.#commentSequence += 1;
+
+    const comment: CommentRecord = {
+      id: `comment_${this.#commentSequence}`,
+      feedbackId: input.feedbackId,
+      body: input.body,
+      visibility: "visible",
+      createdAt: timestamp,
+      updatedAt: timestamp
+    };
+
+    if (input.author) {
+      comment.author = input.author;
+    }
+
+    if (input.scope) {
+      comment.scope = input.scope;
+    }
+
+    this.data.comments.push(comment);
+    feedback.updatedAt = timestamp;
+    return comment;
+  }
+
+  async listComments(query: CommentListQuery): Promise<CommentRecord[]> {
+    return this.data.comments.filter(
+      (comment) =>
+        comment.feedbackId === query.feedbackId &&
+        comment.visibility === "visible" &&
+        sameScope(comment.scope, query.scope)
+    );
+  }
+
+  async recordActivity(event: ActivityEvent): Promise<void> {
+    this.data.activity.push(event);
+  }
+}

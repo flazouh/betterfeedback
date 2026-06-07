@@ -1,0 +1,397 @@
+import type { BetterFeedbackConfig } from "./config";
+import type {
+  Board,
+  CommentRecord,
+  CreateCommentInput,
+  CreateFeedbackInput,
+  FeedbackItem,
+  ListCommentsInput,
+  ListFeedbackInput,
+  VoteFeedbackInput
+} from "./domain";
+import type { PermissionEvaluation, PermissionResource } from "./permissions";
+import { evaluatePermission } from "./permissions";
+import type { BetterFeedbackRepository } from "./repository";
+import type { RequestContext } from "./context";
+import type { ScopeResolution } from "./scope";
+import { resolveScope } from "./scope";
+import { snapshotUser } from "./users";
+
+export type FeedbackServiceConfig = BetterFeedbackConfig & {
+  repository: BetterFeedbackRepository;
+};
+
+export type FeedbackServiceFailure =
+  | { ok: false; reason: "board_not_found" }
+  | { ok: false; reason: "feedback_not_found" }
+  | { ok: false; reason: "default_status_missing" }
+  | { ok: false; reason: "current_user_required" }
+  | { ok: false; reason: "voting_disabled" }
+  | { ok: false; reason: "scope_resolution_failed"; detail: ScopeResolution }
+  | { ok: false; reason: "permission_denied"; detail: PermissionEvaluation };
+
+export type CreateFeedbackResult = { ok: true; feedback: FeedbackItem } | FeedbackServiceFailure;
+
+export type ListFeedbackResult =
+  | { ok: true; feedback: FeedbackItem[] }
+  | Extract<FeedbackServiceFailure, { reason: "board_not_found" | "scope_resolution_failed" | "permission_denied" }>;
+
+export type VoteFeedbackResult =
+  | { ok: true; feedback: FeedbackItem }
+  | Extract<
+      FeedbackServiceFailure,
+      {
+        reason:
+          | "feedback_not_found"
+          | "board_not_found"
+          | "current_user_required"
+          | "voting_disabled"
+          | "scope_resolution_failed"
+          | "permission_denied";
+      }
+    >;
+
+export type CreateCommentResult =
+  | { ok: true; comment: CommentRecord }
+  | Extract<
+      FeedbackServiceFailure,
+      {
+        reason:
+          | "feedback_not_found"
+          | "board_not_found"
+          | "current_user_required"
+          | "scope_resolution_failed"
+          | "permission_denied";
+      }
+    >;
+
+export type ListCommentsResult =
+  | { ok: true; comments: CommentRecord[] }
+  | Extract<
+      FeedbackServiceFailure,
+      { reason: "feedback_not_found" | "board_not_found" | "scope_resolution_failed" | "permission_denied" }
+    >;
+
+const eventId = () => `event_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+const resourceForBoard = (
+  board: Pick<Board, "id" | "visibility" | "submissionMode">,
+  scope: PermissionResource["scope"]
+): PermissionResource => {
+  const resource: PermissionResource = {
+    type: "board",
+    id: board.id,
+    boardId: board.id,
+    visibility: board.visibility,
+    submissionMode: board.submissionMode
+  };
+
+  if (scope) {
+    resource.scope = scope;
+  }
+
+  return resource;
+};
+
+const resourceForFeedback = (
+  feedback: Pick<FeedbackItem, "id" | "boardId" | "scope">,
+  board: Pick<Board, "visibility" | "submissionMode">,
+  scope: PermissionResource["scope"]
+): PermissionResource => {
+  const resource: PermissionResource = {
+    type: "feedback",
+    id: feedback.id,
+    boardId: feedback.boardId,
+    feedbackId: feedback.id,
+    visibility: board.visibility,
+    submissionMode: board.submissionMode
+  };
+
+  if (scope) {
+    resource.scope = scope;
+  }
+
+  return resource;
+};
+
+export const createFeedback = async (
+  config: FeedbackServiceConfig,
+  input: CreateFeedbackInput,
+  ctx: RequestContext = {}
+): Promise<CreateFeedbackResult> => {
+  const scope = await resolveScope(config.mode, config.scope, ctx);
+
+  if (!scope.ok) {
+    return { ok: false, reason: "scope_resolution_failed", detail: scope };
+  }
+
+  const board = await config.repository.getBoardBySlug(input.boardSlug, scope.scope);
+
+  if (!board) {
+    return { ok: false, reason: "board_not_found" };
+  }
+
+  const user = await config.currentUser(ctx);
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "feedback.create",
+    resourceForBoard(board, scope.scope),
+    { ...ctx, scope: scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  const status = await config.repository.getDefaultStatus(board.id);
+
+  if (!status) {
+    return { ok: false, reason: "default_status_missing" };
+  }
+
+  const feedback = await config.repository.createFeedback({
+    boardId: board.id,
+    statusId: status.id,
+    title: input.title,
+    ...(input.description !== undefined ? { description: input.description } : {}),
+    ...(user ? { author: snapshotUser(user) } : {}),
+    ...(scope.scope ? { scope: scope.scope } : {})
+  });
+
+  await config.repository.recordActivity({
+    id: eventId(),
+    name: "feedback.created",
+    ...(user ? { actor: snapshotUser(user) } : {}),
+    resource: { type: "feedback", id: feedback.id },
+    ...(scope.scope ? { scope: scope.scope } : {}),
+    after: feedback,
+    createdAt: feedback.createdAt
+  });
+
+  await config.events?.record({
+    name: "feedback.created",
+    feedbackId: feedback.id,
+    boardId: board.id,
+    scope: scope.scope
+  });
+
+  return { ok: true, feedback };
+};
+
+export const listFeedback = async (
+  config: FeedbackServiceConfig,
+  input: ListFeedbackInput,
+  ctx: RequestContext = {}
+): Promise<ListFeedbackResult> => {
+  const scope = await resolveScope(config.mode, config.scope, ctx);
+
+  if (!scope.ok) {
+    return { ok: false, reason: "scope_resolution_failed", detail: scope };
+  }
+
+  const board = await config.repository.getBoardBySlug(input.boardSlug, scope.scope);
+
+  if (!board) {
+    return { ok: false, reason: "board_not_found" };
+  }
+
+  const user = await config.currentUser(ctx);
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "board.view",
+    resourceForBoard(board, scope.scope),
+    { ...ctx, scope: scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  return {
+    ok: true,
+    feedback: await config.repository.listFeedback({
+      boardId: board.id,
+      ...(scope.scope ? { scope: scope.scope } : {})
+    })
+  };
+};
+
+export const voteFeedback = async (
+  config: FeedbackServiceConfig,
+  input: VoteFeedbackInput,
+  ctx: RequestContext = {}
+): Promise<VoteFeedbackResult> => {
+  const scope = await resolveScope(config.mode, config.scope, ctx);
+
+  if (!scope.ok) {
+    return { ok: false, reason: "scope_resolution_failed", detail: scope };
+  }
+
+  const feedback = await config.repository.getFeedbackById(input.feedbackId, scope.scope);
+
+  if (!feedback) {
+    return { ok: false, reason: "feedback_not_found" };
+  }
+
+  const board = await config.repository.getBoardById(feedback.boardId, scope.scope);
+
+  if (!board) {
+    return { ok: false, reason: "board_not_found" };
+  }
+
+  if (board.votingMode === "disabled" || (board.votingMode === "upvote_only" && input.value === -1)) {
+    return { ok: false, reason: "voting_disabled" };
+  }
+
+  const user = await config.currentUser(ctx);
+
+  if (!user) {
+    return { ok: false, reason: "current_user_required" };
+  }
+
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "feedback.vote",
+    resourceForFeedback(feedback, board, scope.scope),
+    { ...ctx, scope: scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  const nextFeedback = await config.repository.setVote({
+    feedbackId: feedback.id,
+    voterId: user.id,
+    value: input.value,
+    voter: snapshotUser(user),
+    ...(scope.scope ? { scope: scope.scope } : {})
+  });
+
+  await config.repository.recordActivity({
+    id: eventId(),
+    name: "vote.updated",
+    actor: snapshotUser(user),
+    resource: { type: "vote", id: `${feedback.id}:${user.id}` },
+    ...(scope.scope ? { scope: scope.scope } : {}),
+    before: feedback,
+    after: nextFeedback,
+    createdAt: nextFeedback.updatedAt
+  });
+
+  return { ok: true, feedback: nextFeedback };
+};
+
+const resolveFeedbackResource = async (
+  config: FeedbackServiceConfig,
+  feedbackId: string,
+  ctx: RequestContext
+): Promise<
+  | { ok: true; scope: ScopeResolution & { ok: true }; feedback: FeedbackItem; board: Board }
+  | Extract<FeedbackServiceFailure, { reason: "scope_resolution_failed" | "feedback_not_found" | "board_not_found" }>
+> => {
+  const scope = await resolveScope(config.mode, config.scope, ctx);
+
+  if (!scope.ok) {
+    return { ok: false, reason: "scope_resolution_failed", detail: scope };
+  }
+
+  const feedback = await config.repository.getFeedbackById(feedbackId, scope.scope);
+
+  if (!feedback) {
+    return { ok: false, reason: "feedback_not_found" };
+  }
+
+  const board = await config.repository.getBoardById(feedback.boardId, scope.scope);
+
+  if (!board) {
+    return { ok: false, reason: "board_not_found" };
+  }
+
+  return { ok: true, scope, feedback, board };
+};
+
+export const createComment = async (
+  config: FeedbackServiceConfig,
+  input: CreateCommentInput,
+  ctx: RequestContext = {}
+): Promise<CreateCommentResult> => {
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+
+  if (!resolved.ok) {
+    return resolved;
+  }
+
+  const user = await config.currentUser(ctx);
+
+  if (!user) {
+    return { ok: false, reason: "current_user_required" };
+  }
+
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "feedback.comment",
+    resourceForFeedback(resolved.feedback, resolved.board, resolved.scope.scope),
+    { ...ctx, scope: resolved.scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  const comment = await config.repository.createComment({
+    feedbackId: resolved.feedback.id,
+    body: input.body,
+    author: snapshotUser(user),
+    ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
+  });
+
+  await config.repository.recordActivity({
+    id: eventId(),
+    name: "comment.created",
+    actor: snapshotUser(user),
+    resource: { type: "comment", id: comment.id },
+    ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {}),
+    after: comment,
+    createdAt: comment.createdAt
+  });
+
+  return { ok: true, comment };
+};
+
+export const listComments = async (
+  config: FeedbackServiceConfig,
+  input: ListCommentsInput,
+  ctx: RequestContext = {}
+): Promise<ListCommentsResult> => {
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+
+  if (!resolved.ok) {
+    return resolved;
+  }
+
+  const user = await config.currentUser(ctx);
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "feedback.view",
+    resourceForFeedback(resolved.feedback, resolved.board, resolved.scope.scope),
+    { ...ctx, scope: resolved.scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  return {
+    ok: true,
+    comments: await config.repository.listComments({
+      feedbackId: resolved.feedback.id,
+      ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
+    })
+  };
+};

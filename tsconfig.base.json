@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "moduleDetection": "force",
+    "strict": true,
+    "skipLibCheck": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "baseUrl": ".",
+    "paths": {
+      "@betterfeedback/core": ["packages/core/src/index.ts"],
+      "@betterfeedback/prisma": ["packages/prisma/src/index.ts"],
+      "@betterfeedback/next": ["packages/next/src/index.ts"],
+      "@betterfeedback/react": ["packages/react/src/index.ts"],
+      "@betterfeedback/cli": ["packages/cli/src/index.ts"],
+      "@betterfeedback/resend": ["packages/resend/src/index.ts"],
+      "@betterfeedback/drizzle": ["packages/drizzle/src/index.ts"],
+      "@betterfeedback/trpc": ["packages/trpc/src/index.ts"]
+    },
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true
+  }
+}

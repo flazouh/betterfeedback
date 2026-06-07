@@ -1,0 +1,93 @@
+# BetterFeedback
+
+App-native feedback infrastructure for the AI-built app era.
+
+AI makes it cheaper to ship apps. That makes user feedback and bug reports more valuable, not less: the scarce advantage is knowing what users need, what broke, and what work matters next. BetterFeedback is the five-minute, app-owned feedback loop for that world.
+
+BetterFeedback does not send your users to a separate portal. It installs reviewable code, schema artifacts, route glue, adapters, prompts, and UI into the host app so the app owns the feedback system and can evolve it like the rest of the product.
+
+## What Works Now
+
+- Bun monorepo with package builds, tests, and publint gates.
+- Core service for feedback creation, scoped listing, upvotes, downvotes, comments, activity, permission checks, and fail-closed scope resolution.
+- Next.js App Router route factory with `GET`, `POST`, `PUT`, and `PATCH` handlers.
+- Prisma/Postgres schema and migration generators with app-owned SQL artifacts.
+- Prisma repository adapter for boards, statuses, feedback, votes, comments, and activity.
+- React client, hook, and starter widget for feedback, voting, and comments.
+- CLI commands: `init`, `doctor`, `status`, and additive `upgrade` / `upgrade --apply`.
+- Generated setup prompts for the app-specific glue a coding agent should finish.
+- Runnable React headless demo with seeded feedback, downvotes, and comments.
+
+## First Install Path
+
+```bash
+bunx betterfeedback@latest init
+bunx betterfeedback@latest doctor
+```
+
+`init` writes app-owned files:
+
+- `.betterfeedback/manifest.json`
+- `.betterfeedback/prompts/*.md`
+- `.betterfeedback/prisma/schema.prisma`
+- `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql`
+- `betterfeedback/config.ts`
+- `betterfeedback/current-user.ts`
+- `betterfeedback/permissions.ts`
+- `betterfeedback/repository.ts`
+- `betterfeedback/route-handlers.ts`
+- `betterfeedback/components/feedback-widget.tsx`
+- `betterfeedback/scope.ts`
+
+Then give the prompt files to your coding agent, wire the host app's current user, permissions, scope, Prisma client, and UI placement, and rerun `doctor`.
+
+See [docs/install/next-prisma-shadcn.md](docs/install/next-prisma-shadcn.md).
+
+## App-Owned Is The Moat
+
+The package provides contracts, generators, helpers, and upgrade assistance. The installed surface belongs to the app:
+
+- Code lives in the app repo.
+- Database schema and migrations are reviewable app artifacts.
+- UI is editable and should match the host design system.
+- Auth, permissions, scope, rate limits, and storage stay host-owned.
+- Upgrades are additive and preserve edited app-owned files.
+- Data stays in the app database.
+
+The strategic next layer is feedback-to-work automation: GitHub issue linking, status sync, and background agents that triage or act on feedback under the host app's permissions and audit trail.
+
+## CLI
+
+```bash
+betterfeedback init [directory]
+betterfeedback doctor [directory]
+betterfeedback status [directory]
+betterfeedback upgrade [directory]
+betterfeedback upgrade [directory] --apply
+betterfeedback doctor [directory] --json
+```
+
+`upgrade` defaults to a dry run. `upgrade --apply` creates only missing BetterFeedback files and preserves existing app-owned edits.
+
+Use `--json` with `init`, `doctor`, `status`, or `upgrade` when a coding agent or CI job needs structured output.
+
+See [docs/upgrades.md](docs/upgrades.md).
+
+## Demo
+
+```bash
+bun run --filter @betterfeedback/example-react-headless dev
+```
+
+The demo uses the React package, Next route factory, core in-memory repository, scoped permissions, seeded feedback, downvotes, and comments.
+
+See [examples/react-headless](examples/react-headless).
+
+## Development
+
+```bash
+bun install
+bun run check
+```
+
+`bun run check` runs typecheck, tests, package builds, publint, and example builds.

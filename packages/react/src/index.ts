@@ -1,0 +1,23 @@
+export type {
+  BetterFeedbackClient,
+  BetterFeedbackClientOptions,
+  BetterFeedbackCommentRequest,
+  BetterFeedbackCreateRequest,
+  BetterFeedbackFetch,
+  BetterFeedbackVoteRequest
+} from "./client";
+export { createBetterFeedbackClient, sortFeedbackForDisplay } from "./client";
+export type { FeedbackWidgetProps } from "./components";
+export { FeedbackWidget } from "./components";
+export type { UseBetterFeedbackOptions, UseBetterFeedbackState } from "./hooks";
+export { useBetterFeedback } from "./hooks";
+
+export type BetterFeedbackReactClient = {
+  surface: "headless-react";
+  includes: readonly ["client", "hook", "starter-widget"];
+};
+
+export const betterFeedbackReact: BetterFeedbackReactClient = {
+  surface: "headless-react",
+  includes: ["client", "hook", "starter-widget"]
+};

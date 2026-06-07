@@ -1,0 +1,121 @@
+# Next.js + Prisma + shadcn Install
+
+This is the first BetterFeedback proof path: Next.js App Router, Prisma, Postgres, React, and an app-owned shadcn-style component surface.
+
+The intended experience is five-minute setup plus a short agent handoff for app-specific glue.
+
+## 1. Generate App-Owned Files
+
+From the host app root:
+
+```bash
+bunx betterfeedback@latest init
+```
+
+This creates:
+
+- `.betterfeedback/manifest.json`
+- `.betterfeedback/prompts/current-user-adapter.md`
+- `.betterfeedback/prompts/permission-adapter.md`
+- `.betterfeedback/prompts/scope-resolver.md`
+- `.betterfeedback/prompts/route-handler.md`
+- `.betterfeedback/prompts/ui-component.md`
+- `.betterfeedback/prompts/doctor-fixes.md`
+- `.betterfeedback/prisma/schema.prisma`
+- `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql`
+- `betterfeedback/config.ts`
+- `betterfeedback/current-user.ts`
+- `betterfeedback/permissions.ts`
+- `betterfeedback/repository.ts`
+- `betterfeedback/route-handlers.ts`
+- `betterfeedback/components/feedback-widget.tsx`
+- `betterfeedback/scope.ts`
+
+These files are intentionally app-owned after generation. Review and edit them like application code.
+
+## 2. Hand The Prompts To Your Agent
+
+Open `.betterfeedback/prompts/` and give the relevant prompt files to the coding agent working in the host app.
+
+The smooth handoff is:
+
+```text
+Use the BetterFeedback prompt files in .betterfeedback/prompts/.
+Wire the generated app-owned BetterFeedback files into this app's existing auth, permissions, scope, Prisma client, route, and UI conventions.
+Do not overwrite app-owned edits.
+Run betterfeedback doctor when finished and fix any failed checks.
+```
+
+For CI or agent parsing, use:
+
+```bash
+betterfeedback doctor --json
+```
+
+The generated prompts cover:
+
+- current-user lookup
+- capability-based permissions
+- tenant/workspace/project scope
+- Next.js route handler glue
+- app-owned UI placement
+- doctor-driven fixes
+
+## 3. Wire The Prisma Repository
+
+Replace the generated repository stub in `betterfeedback/repository.ts` with the Prisma adapter:
+
+```ts
+import { createPrismaBetterFeedbackRepository } from "@betterfeedback/prisma";
+import { prisma } from "@/lib/prisma";
+
+export const repository = createPrismaBetterFeedbackRepository(prisma);
+```
+
+The generated Prisma artifacts include tables for boards, statuses, feedback, votes, comments, attachments, and activity. Paste or merge `.betterfeedback/prisma/schema.prisma` into the app schema and review `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql` before applying it.
+
+## 4. Wire The Route
+
+Create `app/api/betterfeedback/feedback/route.ts`:
+
+```ts
+export {
+  GET,
+  POST,
+  PUT,
+  PATCH,
+  runtime
+} from "@/betterfeedback/route-handlers";
+```
+
+Handlers:
+
+- `GET /api/betterfeedback/feedback` lists feedback.
+- `GET /api/betterfeedback/feedback?feedbackId=...` lists comments.
+- `POST /api/betterfeedback/feedback` creates feedback.
+- `PUT /api/betterfeedback/feedback` creates a comment.
+- `PATCH /api/betterfeedback/feedback` upvotes or downvotes.
+
+## 5. Render The Widget
+
+Render the generated wrapper where users already report problems or request improvements:
+
+```tsx
+import { BetterFeedbackWidget } from "@/betterfeedback/components/feedback-widget";
+
+export default function SupportPanel() {
+  return <BetterFeedbackWidget />;
+}
+```
+
+The wrapper is app-owned. Replace the starter component with local shadcn primitives when you want full visual fit.
+
+## 6. Run Doctor
+
+```bash
+bunx betterfeedback@latest doctor
+```
+
+Doctor should pass file/schema checks and warn while app-specific glue is still stubbed. Warnings are expected until current user, permissions, scope, and repository glue are wired.
+
+Production-facing installs should not ignore failed checks.

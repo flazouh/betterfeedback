@@ -1,0 +1,481 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { createPostgresMigrationSql, createPrismaSchema } from "@betterfeedback/prisma";
+import { Schema } from "effect";
+
+const GeneratedFileSchema = Schema.Struct({
+  path: Schema.String,
+  owner: Schema.Literal("betterfeedback", "app"),
+  kind: Schema.String,
+  hash: Schema.optional(Schema.String)
+});
+
+const PromptFileSchema = Schema.Struct({
+  path: Schema.String,
+  purpose: Schema.String
+});
+
+export const ManifestSchema = Schema.Struct({
+  version: Schema.String,
+  installedAt: Schema.String,
+  updatedAt: Schema.String,
+  schemaPrefix: Schema.String,
+  mode: Schema.Literal("single-scope", "scoped"),
+  features: Schema.Array(Schema.String),
+  generatedFiles: Schema.Array(GeneratedFileSchema),
+  prompts: Schema.Array(PromptFileSchema)
+});
+
+export type BetterFeedbackManifest = Schema.Schema.Type<typeof ManifestSchema>;
+
+export type InitOptions = {
+  cwd: string;
+  mode?: "single-scope" | "scoped";
+  schemaPrefix?: string;
+};
+
+export type InitResult = {
+  manifest: BetterFeedbackManifest;
+  created: string[];
+  preserved: string[];
+};
+
+export type UpgradeOptions = {
+  cwd: string;
+  apply?: boolean;
+};
+
+export type UpgradeResult =
+  | {
+      ok: true;
+      applied: boolean;
+      manifest: BetterFeedbackManifest;
+      wouldCreate: string[];
+      created: string[];
+      preserved: string[];
+      manifestUpdated: boolean;
+    }
+  | { ok: false; reason: "missing-manifest" | "invalid-manifest"; path: string; detail?: string };
+
+export type ManifestReadResult =
+  | { ok: true; manifest: BetterFeedbackManifest; path: string }
+  | { ok: false; reason: "missing"; path: string }
+  | { ok: false; reason: "invalid"; path: string; detail: string };
+
+export const manifestPath = (cwd: string): string => join(cwd, ".betterfeedback", "manifest.json");
+
+const promptFiles = [
+  {
+    path: ".betterfeedback/prompts/current-user-adapter.md",
+    purpose: "Wire the host app current-user adapter."
+  },
+  {
+    path: ".betterfeedback/prompts/permission-adapter.md",
+    purpose: "Wire the host app capability-based permission adapter."
+  },
+  {
+    path: ".betterfeedback/prompts/scope-resolver.md",
+    purpose: "Wire scope resolution for scoped installs."
+  },
+  {
+    path: ".betterfeedback/prompts/route-handler.md",
+    purpose: "Wire Next.js App Router handlers to the host app Prisma client."
+  },
+  {
+    path: ".betterfeedback/prompts/ui-component.md",
+    purpose: "Place the app-owned BetterFeedback UI component in the host app."
+  },
+  {
+    path: ".betterfeedback/prompts/doctor-fixes.md",
+    purpose: "Resolve doctor warnings and failures."
+  }
+] as const;
+
+const adapterFiles = [
+  {
+    path: "betterfeedback/config.ts",
+    kind: "config",
+    body: `import { currentUser } from "./current-user";
+import { can } from "./permissions";
+import { repository } from "./repository";
+import { resolveScope } from "./scope";
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository,
+  currentUser,
+  permissions: can,
+  scope: resolveScope
+} as const;
+`
+  },
+  {
+    path: "betterfeedback/current-user.ts",
+    kind: "current-user-adapter",
+    body: `import type { CurrentUserAdapter } from "@betterfeedback/core";
+
+export const currentUser: CurrentUserAdapter = async () => {
+  // Replace this with your app's auth/session lookup.
+  return null;
+};
+`
+  },
+  {
+    path: "betterfeedback/permissions.ts",
+    kind: "permission-adapter",
+    body: `import type { PermissionAdapter } from "@betterfeedback/core";
+
+export const can: PermissionAdapter = async () => {
+  // Replace this with your app's capability checks.
+  return { allow: false, reason: "BetterFeedback permissions are not wired yet" };
+};
+`
+  },
+  {
+    path: "betterfeedback/repository.ts",
+    kind: "repository-adapter",
+    body: `import type { BetterFeedbackRepository } from "@betterfeedback/core";
+
+export const repository: BetterFeedbackRepository = {
+  // Replace this stub with createPrismaBetterFeedbackRepository(prisma).
+  async getBoardBySlug() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async getBoardById() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async getDefaultStatus() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async getFeedbackById() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async createFeedback() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async listFeedback() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async setVote() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async createComment() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async listComments() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async recordActivity() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  }
+};
+`
+  },
+  {
+    path: "betterfeedback/route-handlers.ts",
+    kind: "next-route-handlers",
+    body: `import { createBetterFeedbackRouteHandlers, runtime } from "@betterfeedback/next";
+import { betterFeedbackConfig } from "./config";
+
+const handlers = createBetterFeedbackRouteHandlers(betterFeedbackConfig);
+
+export { runtime };
+export const GET = handlers.GET;
+export const POST = handlers.POST;
+export const PUT = handlers.PUT;
+export const PATCH = handlers.PATCH;
+`
+  },
+  {
+    path: "betterfeedback/components/feedback-widget.tsx",
+    kind: "react-feedback-widget",
+    body: `"use client";
+
+import { FeedbackWidget } from "@betterfeedback/react";
+
+export const BetterFeedbackWidget = () => (
+  <FeedbackWidget
+    title="Feedback"
+    description="Share bugs, ideas, and product requests."
+  />
+);
+`
+  },
+  {
+    path: "betterfeedback/scope.ts",
+    kind: "scope-resolver",
+    body: `import type { ScopeResolver } from "@betterfeedback/core";
+
+export const resolveScope: ScopeResolver = async () => {
+  // Single-scope apps may keep returning null.
+  // Scoped apps should return the active organization/workspace/project.
+  return null;
+};
+`
+  }
+] as const;
+
+const schemaFiles = (schemaPrefix: string) =>
+  [
+    {
+      path: ".betterfeedback/prisma/schema.prisma",
+      kind: "prisma-schema",
+      body: createPrismaSchema({ tablePrefix: schemaPrefix })
+    },
+    {
+      path: ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql",
+      kind: "postgres-migration",
+      body: createPostgresMigrationSql({ tablePrefix: schemaPrefix })
+    }
+  ] as const;
+
+const generatedFilesFor = (schemaPrefix: string) => [...adapterFiles, ...schemaFiles(schemaPrefix)] as const;
+
+const mergeUnique = <T>(left: readonly T[], right: readonly T[]): T[] => [...new Set([...left, ...right])];
+
+const mergeGeneratedFiles = (
+  existing: BetterFeedbackManifest["generatedFiles"],
+  required: BetterFeedbackManifest["generatedFiles"]
+): BetterFeedbackManifest["generatedFiles"] => {
+  const byPath = new Map(existing.map((file) => [file.path, file]));
+
+  for (const file of required) {
+    byPath.set(file.path, byPath.get(file.path) ?? file);
+  }
+
+  return [...byPath.values()];
+};
+
+const routePromptBody = (): string => `# BetterFeedback Route Handler Setup Prompt
+
+Wire BetterFeedback into this app's Next.js App Router and Prisma client.
+
+Agent task:
+
+1. Replace \`betterfeedback/repository.ts\` with \`createPrismaBetterFeedbackRepository(prisma)\` using the app's existing Prisma client.
+2. Create \`app/api/betterfeedback/feedback/route.ts\` or the nearest equivalent route file.
+3. Re-export \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, and \`runtime\` from \`betterfeedback/route-handlers.ts\`.
+4. Paste or merge \`.betterfeedback/prisma/schema.prisma\` into the app's Prisma schema.
+5. Review \`.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql\` before running Prisma Migrate.
+6. Run \`betterfeedback doctor\` and add a small request-level test for signed-in create/list/comment/vote feedback.
+
+Constraints:
+
+- Keep the generated schema and route glue app-owned and reviewable.
+- Do not add foreign keys to the app's user table; use user snapshots and host user ids.
+- Keep route handlers on the Node.js runtime for database-backed flows.
+- Fail closed when current user, permissions, or scope cannot be resolved.
+`;
+
+const uiPromptBody = (): string => `# BetterFeedback UI Setup Prompt
+
+Place the app-owned BetterFeedback component where users naturally report bugs or suggest improvements.
+
+Agent task:
+
+1. Import \`BetterFeedbackWidget\` from \`betterfeedback/components/feedback-widget\`.
+2. Render it inside an authenticated product page, settings page, command menu panel, or support drawer.
+3. Match this app's existing design system: spacing, typography, colors, focus states, and component primitives.
+4. Keep the component app-owned. It may use \`@betterfeedback/react\` headless hooks or the starter \`FeedbackWidget\`, but local edits belong to this app.
+5. Verify the UI can list feedback and submit a new item against \`/api/betterfeedback/feedback\`.
+
+Constraints:
+
+- Do not create a marketing landing page.
+- Do not hide auth, permission, or scope failures; render clear product states.
+- Keep text compact and action-oriented.
+`;
+
+const promptBody = (purpose: string): string => {
+  if (purpose.includes("Next.js App Router")) {
+    return routePromptBody();
+  }
+
+  if (purpose.includes("UI component")) {
+    return uiPromptBody();
+  }
+
+  return `# BetterFeedback Setup Prompt
+
+${purpose}
+
+Use the host app's existing auth, permissions, scope, storage, and route conventions.
+
+Constraints:
+
+- Keep generated files app-owned after creation.
+- Preserve plain async adapter APIs for host glue.
+- Fail closed for missing, errored, malformed, or incomplete permission/scope decisions.
+- Run \`betterfeedback doctor\` after making changes.
+`;
+};
+
+const readExistingManifest = (cwd: string): BetterFeedbackManifest | null => {
+  const path = manifestPath(cwd);
+  if (!existsSync(path)) return null;
+  return Schema.decodeUnknownSync(ManifestSchema)(JSON.parse(readFileSync(path, "utf8")));
+};
+
+const requiredGeneratedFilesFor = (schemaPrefix: string): BetterFeedbackManifest["generatedFiles"] => [
+  {
+    path: ".betterfeedback/manifest.json",
+    owner: "betterfeedback",
+    kind: "manifest"
+  },
+  ...generatedFilesFor(schemaPrefix).map((file) => ({
+    path: file.path,
+    owner: "app" as const,
+    kind: file.kind
+  }))
+];
+
+const nextRequiredManifest = (
+  manifest: BetterFeedbackManifest,
+  now: string
+): BetterFeedbackManifest => ({
+  ...manifest,
+  updatedAt: now,
+  features: mergeUnique(manifest.features, ["cli", "doctor", "prompts", "prisma"]),
+  generatedFiles: mergeGeneratedFiles(manifest.generatedFiles, requiredGeneratedFilesFor(manifest.schemaPrefix)),
+  prompts: promptFiles.map((prompt) => ({ ...prompt }))
+});
+
+export const readManifest = (cwd: string): ManifestReadResult => {
+  const path = manifestPath(cwd);
+  if (!existsSync(path)) {
+    return { ok: false, reason: "missing", path };
+  }
+
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8"));
+    return { ok: true, manifest: Schema.decodeUnknownSync(ManifestSchema)(parsed), path };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: "invalid",
+      path,
+      detail: error instanceof Error ? error.message : String(error)
+    };
+  }
+};
+
+export const writeInitialManifest = (options: InitOptions): InitResult => {
+  const cwd = options.cwd;
+  const now = new Date().toISOString();
+  const existing = readExistingManifest(cwd);
+  const created: string[] = [];
+  const preserved: string[] = [];
+  const schemaPrefix = existing?.schemaPrefix ?? options.schemaPrefix ?? "betterfeedback_";
+  const requiredGeneratedFiles = requiredGeneratedFilesFor(schemaPrefix);
+
+  const manifest: BetterFeedbackManifest = existing ?? {
+    version: "0.0.0",
+    installedAt: now,
+    updatedAt: now,
+    schemaPrefix,
+    mode: options.mode ?? "single-scope",
+    features: ["cli", "doctor", "prompts", "prisma"],
+    generatedFiles: requiredGeneratedFiles,
+    prompts: promptFiles.map((prompt) => ({ ...prompt }))
+  };
+
+  const nextManifest = nextRequiredManifest(manifest, now);
+
+  const path = manifestPath(cwd);
+  mkdirSync(dirname(path), { recursive: true });
+  if (existing) {
+    preserved.push(relative(cwd, path));
+  } else {
+    created.push(relative(cwd, path));
+  }
+  writeFileSync(path, `${JSON.stringify(nextManifest, null, 2)}\n`);
+
+  for (const prompt of promptFiles) {
+    const absolutePath = join(cwd, prompt.path);
+    mkdirSync(dirname(absolutePath), { recursive: true });
+    if (existsSync(absolutePath)) {
+      preserved.push(prompt.path);
+      continue;
+    }
+
+    writeFileSync(absolutePath, promptBody(prompt.purpose));
+    created.push(prompt.path);
+  }
+
+  for (const file of generatedFilesFor(nextManifest.schemaPrefix)) {
+    const absolutePath = join(cwd, file.path);
+    mkdirSync(dirname(absolutePath), { recursive: true });
+    if (existsSync(absolutePath)) {
+      preserved.push(file.path);
+      continue;
+    }
+
+    writeFileSync(absolutePath, file.body);
+    created.push(file.path);
+  }
+
+  return { manifest: nextManifest, created, preserved };
+};
+
+export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
+  const read = readManifest(options.cwd);
+
+  if (!read.ok) {
+    if (read.reason === "missing") {
+      return { ok: false, reason: "missing-manifest", path: read.path };
+    }
+
+    return { ok: false, reason: "invalid-manifest", path: read.path, detail: read.detail };
+  }
+
+  const now = new Date().toISOString();
+  const nextManifest = nextRequiredManifest(read.manifest, now);
+  const preserved: string[] = [];
+  const wouldCreate: string[] = [];
+  const created: string[] = [];
+  const requiredFiles = [
+    ...promptFiles.map((prompt) => ({
+      path: prompt.path,
+      body: promptBody(prompt.purpose)
+    })),
+    ...generatedFilesFor(nextManifest.schemaPrefix).map((file) => ({
+      path: file.path,
+      body: file.body
+    }))
+  ];
+
+  for (const file of requiredFiles) {
+    const absolutePath = join(options.cwd, file.path);
+
+    if (existsSync(absolutePath)) {
+      preserved.push(file.path);
+      continue;
+    }
+
+    wouldCreate.push(file.path);
+
+    if (options.apply) {
+      mkdirSync(dirname(absolutePath), { recursive: true });
+      writeFileSync(absolutePath, file.body);
+      created.push(file.path);
+    }
+  }
+
+  const manifestUpdated =
+    JSON.stringify({ ...read.manifest, updatedAt: "" }) !==
+    JSON.stringify({ ...nextManifest, updatedAt: "" });
+
+  if (options.apply) {
+    writeFileSync(read.path, `${JSON.stringify(nextManifest, null, 2)}\n`);
+  }
+
+  return {
+    ok: true,
+    applied: Boolean(options.apply),
+    manifest: options.apply ? nextManifest : read.manifest,
+    wouldCreate,
+    created,
+    preserved,
+    manifestUpdated
+  };
+};

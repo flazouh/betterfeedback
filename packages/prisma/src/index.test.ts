@@ -1,0 +1,373 @@
+import { expect, test } from "bun:test";
+import {
+  createComment,
+  createFeedback,
+  createStaticPermissionAdapter,
+  createStaticScopeResolver,
+  createStaticUserAdapter,
+  listComments,
+  listFeedback,
+  voteFeedback,
+  type ScopeRef
+} from "@betterfeedback/core";
+import {
+  betterFeedbackPrisma,
+  createPostgresMigrationSql,
+  createPrismaBetterFeedbackRepository,
+  createPrismaSchema,
+  type BetterFeedbackPrismaClient
+} from "./index";
+
+type BoardRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackBoard"]["findFirst"]>>;
+type StatusRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackStatus"]["findFirst"]>>;
+type FeedbackRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackFeedback"]["create"]>>;
+type CommentRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackComment"]["create"]>>;
+
+const createdAt = new Date("2026-06-07T00:00:00.000Z");
+
+const equalJson = (left: unknown, right: unknown): boolean =>
+  JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+
+const createFakePrisma = (): BetterFeedbackPrismaClient & {
+  activity: unknown[];
+  comments: CommentRow[];
+  feedback: NonNullable<FeedbackRow>[];
+  votes: { feedbackId: string; voterId: string; value: 1 | -1 }[];
+} => {
+  const scope: ScopeRef = { type: "team", id: "team_a" };
+  const boards: NonNullable<BoardRow>[] = [
+    {
+      id: "board_1",
+      slug: "feedback",
+      name: "Feedback",
+      description: "Product feedback",
+      visibility: "authenticated",
+      submissionMode: "public_post",
+      votingMode: "upvote_downvote",
+      defaultStatusId: "status_1",
+      scope,
+      createdAt,
+      updatedAt: createdAt
+    }
+  ];
+  const statuses: NonNullable<StatusRow>[] = [
+    {
+      id: "status_1",
+      boardId: "board_1",
+      name: "New",
+      key: "new",
+      position: 0,
+      isDefault: true,
+      createdAt,
+      updatedAt: createdAt
+    }
+  ];
+  const feedback: NonNullable<FeedbackRow>[] = [];
+  const comments: CommentRow[] = [];
+  const votes: { feedbackId: string; voterId: string; value: 1 | -1 }[] = [];
+  const activity: unknown[] = [];
+
+  return {
+    activity,
+    comments,
+    feedback,
+    votes,
+    betterFeedbackBoard: {
+      async findFirst(args) {
+        const where = (args as { where: { id?: string; slug?: string; scope: unknown } }).where;
+        return (
+          boards.find(
+            (board) =>
+              (!where.id || board.id === where.id) &&
+              (!where.slug || board.slug === where.slug) &&
+              equalJson(board.scope, where.scope)
+          ) ?? null
+        );
+      }
+    },
+    betterFeedbackStatus: {
+      async findFirst(args) {
+        const where = (args as { where: { boardId: string; isDefault: boolean } }).where;
+        return (
+          statuses.find((status) => status.boardId === where.boardId && status.isDefault === where.isDefault) ??
+          null
+        );
+      }
+    },
+    betterFeedbackFeedback: {
+      async findFirst(args) {
+        const where = (args as { where?: { id?: string; visibility?: string; scope?: unknown } }).where;
+
+        if (!where?.id) return null;
+
+        return (
+          feedback.find(
+            (item) =>
+              item.id === where.id &&
+              (!where.visibility || item.visibility === where.visibility) &&
+              equalJson(item.scope, where.scope)
+          ) ?? null
+        );
+      },
+      async create(args) {
+        const data = (args as { data: Record<string, unknown> }).data;
+        const row: NonNullable<FeedbackRow> = {
+          id: `feedback_${feedback.length + 1}`,
+          boardId: data.boardId as string,
+          statusId: data.statusId as string,
+          title: data.title as string,
+          description: (data.description as string | null | undefined) ?? null,
+          authorSnapshot: data.authorSnapshot ?? null,
+          scope: data.scope ?? null,
+          visibility: "visible",
+          upvotes: 0,
+          downvotes: 0,
+          score: 0,
+          createdAt,
+          updatedAt: createdAt
+        };
+        feedback.push(row);
+        return row;
+      },
+      async findMany(args) {
+        const where = (args as { where: { boardId: string; visibility: string; scope: unknown } }).where;
+        return feedback.filter(
+          (item) =>
+            item.boardId === where.boardId &&
+            item.visibility === where.visibility &&
+            equalJson(item.scope, where.scope)
+        );
+      },
+      async update(args) {
+        const input = args as {
+          where: { id: string };
+          data: { upvotes: number; downvotes: number; score: number };
+        };
+        const row = feedback.find((item) => item.id === input.where.id);
+
+        if (!row) {
+          throw new Error("Feedback item not found");
+        }
+
+        row.upvotes = input.data.upvotes;
+        row.downvotes = input.data.downvotes;
+        row.score = input.data.score;
+        return row;
+      }
+    },
+    betterFeedbackVote: {
+      async upsert(args) {
+        const input = args as {
+          where: { feedbackId_voterId: { feedbackId: string; voterId: string } };
+          create: { feedbackId: string; voterId: string; value: 1 | -1 };
+          update: { value: 1 | -1 };
+        };
+        const existing = votes.find(
+          (vote) =>
+            vote.feedbackId === input.where.feedbackId_voterId.feedbackId &&
+            vote.voterId === input.where.feedbackId_voterId.voterId
+        );
+
+        if (existing) {
+          existing.value = input.update.value;
+        } else {
+          votes.push({
+            feedbackId: input.create.feedbackId,
+            voterId: input.create.voterId,
+            value: input.create.value
+          });
+        }
+
+        return {};
+      },
+      async findMany(args) {
+        const where = (args as { where: { feedbackId: string } }).where;
+        return votes.filter((vote) => vote.feedbackId === where.feedbackId);
+      }
+    },
+    betterFeedbackComment: {
+      async create(args) {
+        const data = (args as { data: Record<string, unknown> }).data;
+        const row: CommentRow = {
+          id: `comment_${comments.length + 1}`,
+          feedbackId: data.feedbackId as string,
+          body: data.body as string,
+          authorSnapshot: data.authorSnapshot ?? null,
+          scope: data.scope ?? null,
+          visibility: "visible",
+          createdAt,
+          updatedAt: createdAt
+        };
+        comments.push(row);
+        return row;
+      },
+      async findMany(args) {
+        const where = (args as { where: { feedbackId: string; visibility: string; scope: unknown } }).where;
+        return comments.filter(
+          (comment) =>
+            comment.feedbackId === where.feedbackId &&
+            comment.visibility === where.visibility &&
+            equalJson(comment.scope, where.scope)
+        );
+      }
+    },
+    betterFeedbackActivity: {
+      async create(args) {
+        activity.push(args);
+        return args;
+      }
+    }
+  };
+};
+
+test("declares the Prisma adapter as the first proof path", () => {
+  expect(betterFeedbackPrisma).toEqual({
+    adapter: "prisma-postgres",
+    status: "first-proof-path"
+  });
+});
+
+test("generates app-owned Prisma schema with default and custom prefixes", () => {
+  const schema = createPrismaSchema();
+  const customSchema = createPrismaSchema({ tablePrefix: "acme_feedback_" });
+
+  expect(schema).toContain("@@map(\"betterfeedback_boards\")");
+  expect(schema).toContain("model BetterFeedbackFeedback");
+  expect(schema).toContain("model BetterFeedbackVote");
+  expect(schema).toContain("model BetterFeedbackAttachment");
+  expect(schema).toContain("authorSnapshot Json?");
+  expect(customSchema).toContain("@@map(\"acme_feedback_feedback\")");
+});
+
+test("generates Postgres migration SQL for the MVP persistence surface", () => {
+  const sql = createPostgresMigrationSql({ tablePrefix: "acme_feedback_" });
+
+  expect(sql).toContain("CREATE TABLE \"acme_feedback_boards\"");
+  expect(sql).toContain("CREATE TABLE \"acme_feedback_feedback\"");
+  expect(sql).toContain("CREATE TABLE \"acme_feedback_activity\"");
+  expect(sql).toContain("\"authorSnapshot\" jsonb");
+  expect(sql).toContain("\"scope\" jsonb");
+});
+
+test("persists feedback through the Prisma repository contract", async () => {
+  const prisma = createFakePrisma();
+  const repository = createPrismaBetterFeedbackRepository(prisma);
+  const config = {
+    mode: "scoped" as const,
+    repository,
+    scope: createStaticScopeResolver({ type: "team", id: "team_a" }),
+    currentUser: createStaticUserAdapter({
+      id: "user_1",
+      displayName: "Ada",
+      email: "ada@example.com"
+    }),
+    permissions: createStaticPermissionAdapter({ allow: true })
+  };
+
+  const created = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Link GitHub issues from feedback"
+  });
+  const listed = await listFeedback(config, { boardSlug: "feedback" });
+
+  expect(created.ok).toBe(true);
+  expect(listed.ok).toBe(true);
+
+  if (!created.ok || !listed.ok) return;
+
+  expect(created.feedback).toMatchObject({
+    id: "feedback_1",
+    title: "Link GitHub issues from feedback",
+    author: {
+      id: "user_1",
+      displayName: "Ada",
+      email: "ada@example.com",
+      imageUrl: null
+    },
+    scope: { type: "team", id: "team_a" }
+  });
+  expect(listed.feedback.map((item) => item.title)).toEqual(["Link GitHub issues from feedback"]);
+  expect(prisma.activity).toHaveLength(1);
+});
+
+test("persists votes through the Prisma repository contract", async () => {
+  const prisma = createFakePrisma();
+  const repository = createPrismaBetterFeedbackRepository(prisma);
+  const config = {
+    mode: "scoped" as const,
+    repository,
+    scope: createStaticScopeResolver({ type: "team", id: "team_a" }),
+    currentUser: createStaticUserAdapter({
+      id: "user_1",
+      displayName: "Ada",
+      email: "ada@example.com"
+    }),
+    permissions: createStaticPermissionAdapter({ allow: true })
+  };
+
+  const created = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Vote from Prisma"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const upvoted = await voteFeedback(config, { feedbackId: created.feedback.id, value: 1 });
+  const downvoted = await voteFeedback(config, { feedbackId: created.feedback.id, value: -1 });
+
+  expect(upvoted).toMatchObject({
+    ok: true,
+    feedback: { upvotes: 1, downvotes: 0, score: 1 }
+  });
+  expect(downvoted).toMatchObject({
+    ok: true,
+    feedback: { upvotes: 0, downvotes: 1, score: -1 }
+  });
+  expect(prisma.votes).toEqual([{ feedbackId: "feedback_1", voterId: "user_1", value: -1 }]);
+});
+
+test("persists comments through the Prisma repository contract", async () => {
+  const prisma = createFakePrisma();
+  const repository = createPrismaBetterFeedbackRepository(prisma);
+  const config = {
+    mode: "scoped" as const,
+    repository,
+    scope: createStaticScopeResolver({ type: "team", id: "team_a" }),
+    currentUser: createStaticUserAdapter({
+      id: "user_1",
+      displayName: "Ada",
+      email: "ada@example.com"
+    }),
+    permissions: createStaticPermissionAdapter({ allow: true })
+  };
+
+  const created = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Comment from Prisma"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const commented = await createComment(config, {
+    feedbackId: created.feedback.id,
+    body: "This needs a screenshot and a reproduction."
+  });
+  const listed = await listComments(config, { feedbackId: created.feedback.id });
+
+  expect(commented).toMatchObject({
+    ok: true,
+    comment: {
+      id: "comment_1",
+      feedbackId: "feedback_1",
+      body: "This needs a screenshot and a reproduction.",
+      author: { id: "user_1", displayName: "Ada" },
+      scope: { type: "team", id: "team_a" }
+    }
+  });
+  expect(listed.ok && listed.comments.map((comment) => comment.body)).toEqual([
+    "This needs a screenshot and a reproduction."
+  ]);
+  expect(prisma.comments).toHaveLength(1);
+});

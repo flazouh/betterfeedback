@@ -1,0 +1,301 @@
+import { expect, test } from "bun:test";
+import {
+  createComment,
+  createFeedback,
+  listComments,
+  listFeedback,
+  voteFeedback,
+  type FeedbackServiceConfig
+} from "./feedback-service";
+import { InMemoryBetterFeedbackRepository } from "./memory-repository";
+import {
+  createStaticPermissionAdapter,
+  createStaticScopeResolver,
+  createStaticUserAdapter
+} from "./testing";
+
+const createConfig = (
+  overrides: Partial<FeedbackServiceConfig> = {}
+): FeedbackServiceConfig => ({
+  mode: "single-scope",
+  repository: new InMemoryBetterFeedbackRepository(),
+  currentUser: createStaticUserAdapter({
+    id: "user_1",
+    displayName: "Ada",
+    email: "ada@example.com"
+  }),
+  permissions: createStaticPermissionAdapter({ allow: true }),
+  ...overrides
+});
+
+test("creates feedback with an author snapshot and activity event", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const result = await createFeedback(
+    createConfig({ repository }),
+    {
+      boardSlug: "feedback",
+      title: "Ship dark mode",
+      description: "The settings page gets bright at night."
+    },
+    { requestId: "req_1" }
+  );
+
+  expect(result.ok).toBe(true);
+
+  if (!result.ok) return;
+
+  expect(result.feedback).toMatchObject({
+    id: "feedback_1",
+    boardId: "board_default",
+    statusId: "status_new",
+    title: "Ship dark mode",
+    description: "The settings page gets bright at night.",
+    author: {
+      id: "user_1",
+      displayName: "Ada",
+      email: "ada@example.com",
+      imageUrl: null
+    },
+    upvotes: 0,
+    downvotes: 0,
+    score: 0
+  });
+
+  expect(repository.data.activity).toHaveLength(1);
+  expect(repository.data.activity[0]).toMatchObject({
+    name: "feedback.created",
+    resource: { type: "feedback", id: "feedback_1" },
+    actor: { id: "user_1" }
+  });
+});
+
+test("fails closed when feedback creation is denied", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const result = await createFeedback(
+    createConfig({
+      repository,
+      permissions: createStaticPermissionAdapter({ allow: false, reason: "customers-only" })
+    }),
+    { boardSlug: "feedback", title: "Import Linear comments" }
+  );
+
+  expect(result).toEqual({
+    ok: false,
+    reason: "permission_denied",
+    detail: {
+      allow: false,
+      reason: "permission_denied",
+      detail: "customers-only"
+    }
+  });
+  expect(repository.data.feedback).toHaveLength(0);
+});
+
+test("scoped mode requires a valid scope before creating feedback", async () => {
+  const result = await createFeedback(
+    createConfig({
+      mode: "scoped",
+      scope: createStaticScopeResolver(null)
+    }),
+    { boardSlug: "feedback", title: "Per workspace boards" }
+  );
+
+  expect(result).toEqual({
+    ok: false,
+    reason: "scope_resolution_failed",
+    detail: { ok: false, reason: "scope_missing" }
+  });
+});
+
+test("lists feedback after checking board view permission", async () => {
+  const config = createConfig();
+
+  await createFeedback(config, { boardSlug: "feedback", title: "Add downvotes" });
+  await createFeedback(config, { boardSlug: "feedback", title: "Add screenshots" });
+
+  const result = await listFeedback(config, { boardSlug: "feedback" });
+
+  expect(result.ok).toBe(true);
+
+  if (!result.ok) return;
+
+  expect(result.feedback.map((item) => item.title)).toEqual(["Add downvotes", "Add screenshots"]);
+});
+
+test("scoped feedback is isolated by resolved scope", async () => {
+  const createdAt = "2026-06-07T00:00:00.000Z";
+  const repository = new InMemoryBetterFeedbackRepository({
+    boards: [
+      {
+        id: "board_a",
+        slug: "feedback",
+        name: "Team A Feedback",
+        visibility: "authenticated",
+        submissionMode: "public_post",
+        votingMode: "upvote_downvote",
+        defaultStatusId: "status_a",
+        scope: { type: "team", id: "team_a" },
+        createdAt,
+        updatedAt: createdAt
+      },
+      {
+        id: "board_b",
+        slug: "feedback",
+        name: "Team B Feedback",
+        visibility: "authenticated",
+        submissionMode: "public_post",
+        votingMode: "upvote_downvote",
+        defaultStatusId: "status_b",
+        scope: { type: "team", id: "team_b" },
+        createdAt,
+        updatedAt: createdAt
+      }
+    ],
+    statuses: [
+      {
+        id: "status_a",
+        boardId: "board_a",
+        name: "New",
+        key: "new",
+        position: 0,
+        isDefault: true,
+        createdAt,
+        updatedAt: createdAt
+      },
+      {
+        id: "status_b",
+        boardId: "board_b",
+        name: "New",
+        key: "new",
+        position: 0,
+        isDefault: true,
+        createdAt,
+        updatedAt: createdAt
+      }
+    ],
+    feedback: [],
+    votes: [],
+    comments: [],
+    activity: []
+  });
+
+  const teamAConfig = createConfig({
+    mode: "scoped",
+    repository,
+    scope: createStaticScopeResolver({ type: "team", id: "team_a" })
+  });
+  const teamBConfig = createConfig({
+    mode: "scoped",
+    repository,
+    scope: createStaticScopeResolver({ type: "team", id: "team_b" })
+  });
+
+  await createFeedback(teamAConfig, { boardSlug: "feedback", title: "Team A request" });
+  await createFeedback(teamBConfig, { boardSlug: "feedback", title: "Team B request" });
+
+  const teamAList = await listFeedback(teamAConfig, { boardSlug: "feedback" });
+  const teamBList = await listFeedback(teamBConfig, { boardSlug: "feedback" });
+
+  expect(teamAList.ok && teamAList.feedback.map((item) => item.title)).toEqual(["Team A request"]);
+  expect(teamBList.ok && teamBList.feedback.map((item) => item.title)).toEqual(["Team B request"]);
+});
+
+test("votes on feedback with upvote and downvote counts", async () => {
+  const config = createConfig();
+  const created = await createFeedback(config, { boardSlug: "feedback", title: "Add voting" });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const upvoted = await voteFeedback(config, { feedbackId: created.feedback.id, value: 1 });
+  expect(upvoted).toMatchObject({
+    ok: true,
+    feedback: { upvotes: 1, downvotes: 0, score: 1 }
+  });
+
+  const downvoted = await voteFeedback(config, { feedbackId: created.feedback.id, value: -1 });
+
+  expect(downvoted).toMatchObject({
+    ok: true,
+    feedback: { upvotes: 0, downvotes: 1, score: -1 }
+  });
+});
+
+test("fails closed when voting permission is denied", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const createConfigAllowed = createConfig({ repository });
+  const created = await createFeedback(createConfigAllowed, {
+    boardSlug: "feedback",
+    title: "Vote permissions"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const denied = await voteFeedback(
+    createConfig({
+      repository,
+      permissions: createStaticPermissionAdapter({ allow: false, reason: "read-only" })
+    }),
+    { feedbackId: created.feedback.id, value: 1 }
+  );
+
+  expect(denied).toEqual({
+    ok: false,
+    reason: "permission_denied",
+    detail: { allow: false, reason: "permission_denied", detail: "read-only" }
+  });
+});
+
+test("creates and lists comments on feedback", async () => {
+  const config = createConfig();
+  const created = await createFeedback(config, { boardSlug: "feedback", title: "Comment threads" });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const comment = await createComment(config, {
+    feedbackId: created.feedback.id,
+    body: "This should connect to GitHub issues next."
+  });
+  const listed = await listComments(config, { feedbackId: created.feedback.id });
+
+  expect(comment).toMatchObject({
+    ok: true,
+    comment: {
+      id: "comment_1",
+      feedbackId: "feedback_1",
+      body: "This should connect to GitHub issues next.",
+      author: { id: "user_1", displayName: "Ada" }
+    }
+  });
+  expect(listed.ok && listed.comments.map((item) => item.body)).toEqual([
+    "This should connect to GitHub issues next."
+  ]);
+});
+
+test("fails closed when commenting permission is denied", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const created = await createFeedback(createConfig({ repository }), {
+    boardSlug: "feedback",
+    title: "Comment permissions"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const denied = await createComment(
+    createConfig({
+      repository,
+      permissions: createStaticPermissionAdapter({ allow: false, reason: "read-only" })
+    }),
+    { feedbackId: created.feedback.id, body: "Denied comment" }
+  );
+
+  expect(denied).toEqual({
+    ok: false,
+    reason: "permission_denied",
+    detail: { allow: false, reason: "permission_denied", detail: "read-only" }
+  });
+  expect(repository.data.comments).toHaveLength(0);
+});

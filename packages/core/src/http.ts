@@ -1,0 +1,225 @@
+import { Schema } from "effect";
+import type {
+  CommentRecord,
+  CreateCommentInput,
+  CreateFeedbackInput,
+  FeedbackItem,
+  ListCommentsInput,
+  ListFeedbackInput,
+  VoteFeedbackInput
+} from "./domain";
+import type {
+  CreateCommentResult,
+  CreateFeedbackResult,
+  FeedbackServiceFailure,
+  ListCommentsResult,
+  ListFeedbackResult,
+  VoteFeedbackResult
+} from "./feedback-service";
+
+export const CreateFeedbackBodySchema = Schema.Struct({
+  title: Schema.NonEmptyString,
+  description: Schema.optional(Schema.NullOr(Schema.String)),
+  boardSlug: Schema.optional(Schema.NonEmptyString)
+});
+
+export const VoteFeedbackBodySchema = Schema.Struct({
+  feedbackId: Schema.NonEmptyString,
+  value: Schema.Literal(1, -1)
+});
+
+export const CreateCommentBodySchema = Schema.Struct({
+  feedbackId: Schema.NonEmptyString,
+  body: Schema.NonEmptyString
+});
+
+export type CreateFeedbackBody = Schema.Schema.Type<typeof CreateFeedbackBodySchema>;
+
+export type BetterFeedbackApiErrorState =
+  | "invalid_request"
+  | "auth_required"
+  | "board_not_found"
+  | "feedback_not_found"
+  | "default_status_missing"
+  | "permission_denied"
+  | "scope_required"
+  | "voting_disabled";
+
+export type BetterFeedbackApiError = {
+  ok: false;
+  state: BetterFeedbackApiErrorState;
+  message: string;
+  reason?: string;
+  detail?: unknown;
+};
+
+export type BetterFeedbackApiSuccess<T> = {
+  ok: true;
+  data: T;
+};
+
+export type BetterFeedbackApiResponse<T> = BetterFeedbackApiSuccess<T> | BetterFeedbackApiError;
+
+export type FeedbackListPayload = {
+  feedback: FeedbackItem[];
+};
+
+export type FeedbackCreatePayload = {
+  feedback: FeedbackItem;
+};
+
+export type FeedbackVotePayload = {
+  feedback: FeedbackItem;
+};
+
+export type FeedbackCommentPayload = {
+  comment: CommentRecord;
+};
+
+export type FeedbackCommentsPayload = {
+  comments: CommentRecord[];
+};
+
+export const createInvalidRequest = (detail?: unknown): BetterFeedbackApiError => ({
+  ok: false,
+  state: "invalid_request",
+  message: "The request body is not valid BetterFeedback input.",
+  ...(detail !== undefined ? { detail } : {})
+});
+
+export const createAuthRequired = (): BetterFeedbackApiError => ({
+  ok: false,
+  state: "auth_required",
+  message: "Sign in before using BetterFeedback."
+});
+
+const messageForFailure = (failure: FeedbackServiceFailure): string => {
+  switch (failure.reason) {
+    case "board_not_found":
+      return "The requested feedback board was not found.";
+    case "feedback_not_found":
+      return "The requested feedback item was not found.";
+    case "default_status_missing":
+      return "The requested feedback board is missing its default status.";
+    case "current_user_required":
+      return "Sign in before voting on feedback.";
+    case "permission_denied":
+      return "You do not have permission to perform this BetterFeedback action.";
+    case "scope_resolution_failed":
+      return "BetterFeedback could not resolve the active scope.";
+    case "voting_disabled":
+      return "Voting is disabled for this feedback board.";
+  }
+};
+
+export const mapFeedbackFailure = (failure: FeedbackServiceFailure): BetterFeedbackApiError => {
+  if (failure.reason === "scope_resolution_failed") {
+    const error: BetterFeedbackApiError = {
+      ok: false,
+      state: "scope_required",
+      message: messageForFailure(failure),
+      detail: failure.detail
+    };
+
+    if (!failure.detail.ok) {
+      error.reason = failure.detail.reason;
+    }
+
+    return error;
+  }
+
+  if (failure.reason === "permission_denied") {
+    const error: BetterFeedbackApiError = {
+      ok: false,
+      state: "permission_denied",
+      message: messageForFailure(failure),
+      detail: failure.detail
+    };
+
+    if (!failure.detail.allow) {
+      error.reason = failure.detail.reason;
+    }
+
+    return error;
+  }
+
+  if (failure.reason === "current_user_required") {
+    return {
+      ok: false,
+      state: "auth_required",
+      message: messageForFailure(failure)
+    };
+  }
+
+  return {
+    ok: false,
+    state: failure.reason,
+    message: messageForFailure(failure)
+  };
+};
+
+export const mapCreateFeedbackResult = (
+  result: CreateFeedbackResult
+): BetterFeedbackApiResponse<FeedbackCreatePayload> =>
+  result.ok ? { ok: true, data: { feedback: result.feedback } } : mapFeedbackFailure(result);
+
+export const mapListFeedbackResult = (
+  result: ListFeedbackResult
+): BetterFeedbackApiResponse<FeedbackListPayload> =>
+  result.ok ? { ok: true, data: { feedback: result.feedback } } : mapFeedbackFailure(result);
+
+export const mapVoteFeedbackResult = (
+  result: VoteFeedbackResult
+): BetterFeedbackApiResponse<FeedbackVotePayload> =>
+  result.ok ? { ok: true, data: { feedback: result.feedback } } : mapFeedbackFailure(result);
+
+export const mapCreateCommentResult = (
+  result: CreateCommentResult
+): BetterFeedbackApiResponse<FeedbackCommentPayload> =>
+  result.ok ? { ok: true, data: { comment: result.comment } } : mapFeedbackFailure(result);
+
+export const mapListCommentsResult = (
+  result: ListCommentsResult
+): BetterFeedbackApiResponse<FeedbackCommentsPayload> =>
+  result.ok ? { ok: true, data: { comments: result.comments } } : mapFeedbackFailure(result);
+
+export const decodeCreateFeedbackInput = (
+  value: unknown,
+  fallbackBoardSlug: string
+): CreateFeedbackInput | BetterFeedbackApiError => {
+  const decoded = Schema.decodeUnknownEither(CreateFeedbackBodySchema)(value);
+
+  if (decoded._tag === "Left") {
+    return createInvalidRequest(String(decoded.left));
+  }
+
+  return {
+    title: decoded.right.title,
+    boardSlug: decoded.right.boardSlug ?? fallbackBoardSlug,
+    ...(decoded.right.description !== undefined ? { description: decoded.right.description } : {})
+  };
+};
+
+export const createListFeedbackInput = (boardSlug: string): ListFeedbackInput => ({ boardSlug });
+
+export const decodeVoteFeedbackInput = (value: unknown): VoteFeedbackInput | BetterFeedbackApiError => {
+  const decoded = Schema.decodeUnknownEither(VoteFeedbackBodySchema)(value);
+
+  if (decoded._tag === "Left") {
+    return createInvalidRequest(String(decoded.left));
+  }
+
+  return decoded.right;
+};
+
+export const decodeCreateCommentInput = (value: unknown): CreateCommentInput | BetterFeedbackApiError => {
+  const decoded = Schema.decodeUnknownEither(CreateCommentBodySchema)(value);
+
+  if (decoded._tag === "Left") {
+    return createInvalidRequest(String(decoded.left));
+  }
+
+  return decoded.right;
+};
+
+export const createListCommentsInput = (feedbackId: string): ListCommentsInput => ({ feedbackId });

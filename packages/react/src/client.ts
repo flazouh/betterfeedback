@@ -1,0 +1,133 @@
+import type {
+  BetterFeedbackApiError,
+  BetterFeedbackApiResponse,
+  FeedbackCommentPayload,
+  FeedbackCommentsPayload,
+  FeedbackCreatePayload,
+  FeedbackItem,
+  FeedbackListPayload,
+  FeedbackVotePayload,
+  VoteValue
+} from "@betterfeedback/core";
+
+export type BetterFeedbackFetch = (
+  input: RequestInfo | URL,
+  init?: RequestInit
+) => Promise<Response>;
+
+export type BetterFeedbackClientOptions = {
+  endpoint?: string;
+  fetch?: BetterFeedbackFetch;
+};
+
+export type BetterFeedbackCreateRequest = {
+  title: string;
+  description?: string | null;
+  boardSlug?: string;
+};
+
+export type BetterFeedbackVoteRequest = {
+  feedbackId: string;
+  value: VoteValue;
+};
+
+export type BetterFeedbackCommentRequest = {
+  feedbackId: string;
+  body: string;
+};
+
+export type BetterFeedbackClient = {
+  list(): Promise<BetterFeedbackApiResponse<FeedbackListPayload>>;
+  create(input: BetterFeedbackCreateRequest): Promise<BetterFeedbackApiResponse<FeedbackCreatePayload>>;
+  vote(input: BetterFeedbackVoteRequest): Promise<BetterFeedbackApiResponse<FeedbackVotePayload>>;
+  listComments(feedbackId: string): Promise<BetterFeedbackApiResponse<FeedbackCommentsPayload>>;
+  comment(input: BetterFeedbackCommentRequest): Promise<BetterFeedbackApiResponse<FeedbackCommentPayload>>;
+};
+
+const invalidResponse = (detail: unknown): BetterFeedbackApiError => ({
+  ok: false,
+  state: "invalid_request",
+  message: "BetterFeedback received an invalid API response.",
+  detail
+});
+
+const parseJson = async <T>(response: Response): Promise<BetterFeedbackApiResponse<T>> => {
+  try {
+    return (await response.json()) as BetterFeedbackApiResponse<T>;
+  } catch (error) {
+    return invalidResponse(error instanceof Error ? error.message : String(error));
+  }
+};
+
+export const createBetterFeedbackClient = (
+  options: BetterFeedbackClientOptions = {}
+): BetterFeedbackClient => {
+  const endpoint = options.endpoint ?? "/api/betterfeedback/feedback";
+  const fetcher = options.fetch ?? globalThis.fetch.bind(globalThis);
+
+  return {
+    async list() {
+      return parseJson<FeedbackListPayload>(
+        await fetcher(endpoint, {
+          method: "GET",
+          headers: { accept: "application/json" }
+        })
+      );
+    },
+
+    async create(input) {
+      return parseJson<FeedbackCreatePayload>(
+        await fetcher(endpoint, {
+          method: "POST",
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify(input)
+        })
+      );
+    },
+
+    async vote(input) {
+      return parseJson<FeedbackVotePayload>(
+        await fetcher(endpoint, {
+          method: "PATCH",
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify(input)
+        })
+      );
+    },
+
+    async listComments(feedbackId) {
+      const url = `${endpoint}?feedbackId=${encodeURIComponent(feedbackId)}`;
+      return parseJson<FeedbackCommentsPayload>(
+        await fetcher(url, {
+          method: "GET",
+          headers: { accept: "application/json" }
+        })
+      );
+    },
+
+    async comment(input) {
+      return parseJson<FeedbackCommentPayload>(
+        await fetcher(endpoint, {
+          method: "PUT",
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify(input)
+        })
+      );
+    }
+  };
+};
+
+export const sortFeedbackForDisplay = (feedback: readonly FeedbackItem[]): FeedbackItem[] =>
+  [...feedback].sort((left, right) => {
+    if (right.score !== left.score) return right.score - left.score;
+    return right.createdAt.localeCompare(left.createdAt);
+  });
