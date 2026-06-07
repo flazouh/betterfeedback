@@ -12,7 +12,7 @@ betterfeedback upgrade --apply
 betterfeedback upgrade --json
 ```
 
-`upgrade` is a dry run. It reports missing additive files and whether the manifest already tracks the current required files.
+`upgrade` is a dry run. It reports missing additive files, edited generated files, and whether the manifest already tracks the current required files.
 
 `upgrade --apply` creates only missing files. Existing files are preserved, including edited prompts, route glue, UI wrappers, adapters, Prisma schema artifacts, and migration artifacts.
 
@@ -24,6 +24,7 @@ Use `--json` when an agent or CI job needs the same result as structured data.
 - Fails if the manifest is missing or invalid.
 - Computes the current required prompt files, app glue files, Prisma schema artifact, and migration artifact.
 - Reports files that would be created.
+- Reports app-owned generated files that differ from their manifest hash.
 - With `--apply`, creates only those missing files.
 - Preserves all existing app-owned files.
 - Updates the manifest when required file tracking changes.
@@ -56,5 +57,6 @@ Forward compatibility should be additive wherever possible:
 
 - New feature glue appears as new app-owned files or explicit manifest entries.
 - Existing files are never overwritten without an explicit future diff/regeneration flow.
+- Edited generated files are surfaced during upgrade so agents and humans can preserve local intent.
 - Schema changes are generated as reviewable artifacts before they touch the database.
 - Doctor explains incomplete setup instead of hiding risk.

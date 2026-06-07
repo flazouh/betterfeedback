@@ -49,6 +49,7 @@ test("writes an initial manifest and setup prompts", async () => {
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/route-handlers.ts" && file.kind === "next-route-handlers")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/feedback-widget.tsx" && file.kind === "react-feedback-widget")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === ".betterfeedback/prisma/schema.prisma" && file.kind === "prisma-schema")).toBe(true);
+    expect(manifest.manifest.generatedFiles.find((file) => file.path === "betterfeedback/permissions.ts")?.hash).toStartWith("sha256:");
   }
 });
 
@@ -116,7 +117,55 @@ test("plans additive upgrades without writing files", async () => {
   expect(result.applied).toBe(false);
   expect(result.wouldCreate).toContain("betterfeedback/route-handlers.ts");
   expect(result.created).toEqual([]);
+  expect(result.edited).toEqual([]);
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(false);
+});
+
+test("reports edited generated files during upgrade dry-run", async () => {
+  const cwd = await createProject();
+  writeInitialManifest({ cwd });
+  writeFileSync(join(cwd, "betterfeedback/permissions.ts"), "custom permissions");
+
+  const result = upgradeManifest({ cwd });
+
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+
+  expect(result.applied).toBe(false);
+  expect(result.edited).toContain("betterfeedback/permissions.ts");
+  expect(readFileSync(join(cwd, "betterfeedback/permissions.ts"), "utf8")).toBe("custom permissions");
+});
+
+test("backfills generated file hashes for older manifests", async () => {
+  const cwd = await createProject();
+  writeInitialManifest({ cwd });
+  const current = readManifest(cwd);
+  expect(current.ok).toBe(true);
+  if (!current.ok) return;
+
+  writeFileSync(
+    manifestPath(cwd),
+    JSON.stringify(
+      {
+        ...current.manifest,
+        generatedFiles: current.manifest.generatedFiles.map(({ hash: _hash, ...file }) => file)
+      },
+      null,
+      2
+    )
+  );
+  writeFileSync(join(cwd, "betterfeedback/permissions.ts"), "custom permissions");
+
+  const result = upgradeManifest({ cwd });
+
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+
+  expect(result.edited).toContain("betterfeedback/permissions.ts");
+  expect(result.manifest.generatedFiles.find((file) => file.path === "betterfeedback/permissions.ts")?.hash).toStartWith(
+    "sha256:"
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/permissions.ts"), "utf8")).toBe("custom permissions");
 });
 
 test("applies additive upgrades without overwriting app-owned files", async () => {
@@ -134,6 +183,7 @@ test("applies additive upgrades without overwriting app-owned files", async () =
   expect(result.applied).toBe(true);
   expect(result.created).toContain("betterfeedback/route-handlers.ts");
   expect(result.preserved).toContain("betterfeedback/permissions.ts");
+  expect(result.edited).toContain("betterfeedback/permissions.ts");
   expect(readFileSync(permissionsPath, "utf8")).toBe("custom permissions");
   expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
     "export const PUT = handlers.PUT"

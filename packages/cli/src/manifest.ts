@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { createPostgresMigrationSql, createPrismaSchema } from "@betterfeedback/prisma";
@@ -53,6 +54,7 @@ export type UpgradeResult =
       wouldCreate: string[];
       created: string[];
       preserved: string[];
+      edited: string[];
       manifestUpdated: boolean;
     }
   | { ok: false; reason: "missing-manifest" | "invalid-manifest"; path: string; detail?: string };
@@ -239,6 +241,11 @@ const generatedFilesFor = (schemaPrefix: string) => [...adapterFiles, ...schemaF
 
 const mergeUnique = <T>(left: readonly T[], right: readonly T[]): T[] => [...new Set([...left, ...right])];
 
+const hashContent = (body: string): string => `sha256:${createHash("sha256").update(body).digest("hex")}`;
+
+const bodyByPathFor = (schemaPrefix: string): Map<string, string> =>
+  new Map(generatedFilesFor(schemaPrefix).map((file) => [file.path, file.body]));
+
 const mergeGeneratedFiles = (
   existing: BetterFeedbackManifest["generatedFiles"],
   required: BetterFeedbackManifest["generatedFiles"]
@@ -246,7 +253,9 @@ const mergeGeneratedFiles = (
   const byPath = new Map(existing.map((file) => [file.path, file]));
 
   for (const file of required) {
-    byPath.set(file.path, byPath.get(file.path) ?? file);
+    const current = byPath.get(file.path);
+
+    byPath.set(file.path, current ? { ...current, hash: current.hash ?? file.hash } : file);
   }
 
   return [...byPath.values()];
@@ -283,7 +292,7 @@ Agent task:
 2. Render it inside an authenticated product page, settings page, command menu panel, or support drawer.
 3. If \`components.json\` exists, read its shadcn aliases, Tailwind CSS path, style, and CSS-variable mode.
 4. Prefer this app's local shadcn primitives, especially Button, Card, Badge, and the local \`cn\` utility. Match local spacing, typography, colors, radius, focus states, and dark-mode strategy.
-5. If no shadcn setup exists, keep the Godmode fallback starter from \`@betterfeedback/react\` until the app has its own component system.
+5. If no shadcn setup exists, keep the Godmode fallback starter from \`@betterfeedback/react\`, derived from \`/Users/ace/personal/godmode\`, until the app has its own component system.
 6. Keep the component app-owned. It may use \`@betterfeedback/react\` headless hooks or the starter \`FeedbackWidget\`, but local edits belong to this app.
 7. Verify the UI can list feedback and submit a new item against \`/api/betterfeedback/feedback\`.
 
@@ -334,7 +343,8 @@ const requiredGeneratedFilesFor = (schemaPrefix: string): BetterFeedbackManifest
   ...generatedFilesFor(schemaPrefix).map((file) => ({
     path: file.path,
     owner: "app" as const,
-    kind: file.kind
+    kind: file.kind,
+    hash: hashContent(file.body)
   }))
 ];
 
@@ -442,6 +452,8 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
   const preserved: string[] = [];
   const wouldCreate: string[] = [];
   const created: string[] = [];
+  const edited: string[] = [];
+  const bodyByPath = bodyByPathFor(nextManifest.schemaPrefix);
   const requiredFiles = [
     ...promptFiles.map((prompt) => ({
       path: prompt.path,
@@ -470,6 +482,25 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
     }
   }
 
+  for (const file of nextManifest.generatedFiles) {
+    if (file.owner !== "app" || !file.hash) {
+      continue;
+    }
+
+    const expectedBody = bodyByPath.get(file.path);
+    const absolutePath = join(options.cwd, file.path);
+
+    if (!expectedBody || !existsSync(absolutePath)) {
+      continue;
+    }
+
+    const currentHash = hashContent(readFileSync(absolutePath, "utf8"));
+
+    if (currentHash !== file.hash) {
+      edited.push(file.path);
+    }
+  }
+
   const manifestUpdated =
     JSON.stringify({ ...read.manifest, updatedAt: "" }) !==
     JSON.stringify({ ...nextManifest, updatedAt: "" });
@@ -481,10 +512,11 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
   return {
     ok: true,
     applied: Boolean(options.apply),
-    manifest: options.apply ? nextManifest : read.manifest,
+    manifest: nextManifest,
     wouldCreate,
     created,
     preserved,
+    edited,
     manifestUpdated
   };
 };

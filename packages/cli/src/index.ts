@@ -334,6 +334,12 @@ ${theme.heading("Next:")} Run ${theme.info("betterfeedback init")} before additi
     ? additions.map((path) => `  ${result.applied ? theme.success("+") : theme.info("+")} ${path}`).join("\n")
     : `  ${theme.dim("No missing additive files.")}`;
   const preservedLine = `${result.preserved.length} existing app-owned file${result.preserved.length === 1 ? "" : "s"} preserved`;
+  const editedLine = result.edited.length
+    ? `${result.edited.length} edited generated file${result.edited.length === 1 ? "" : "s"} detected`
+    : "no edited generated files detected";
+  const editedLines = result.edited.length
+    ? result.edited.map((path) => `  ${theme.warning("!")} ${path}`).join("\n")
+    : `  ${theme.dim("No edited generated files detected.")}`;
   const manifestLine = result.manifestUpdated
     ? result.applied
       ? "manifest updated with current required files"
@@ -352,6 +358,7 @@ ${theme.heading("Next:")} Run ${theme.info("betterfeedback init")} before additi
         wouldCreate: result.wouldCreate,
         created: result.created,
         preserved: result.preserved,
+        edited: result.edited,
         manifestUpdated: result.manifestUpdated,
         manifest: result.manifest
       })
@@ -367,17 +374,23 @@ ${theme.dim(cwd)}
 ${renderBox("Additive upgrade", [
   `${renderPill(theme, "mode", mode)}   ${renderPill(theme, result.applied ? "created" : "would create", result.applied ? created : pending)}`,
   preservedLine,
+  editedLine,
   manifestLine
 ])}
 
 ${theme.heading(result.applied ? "Created:" : "Would create:")}
 ${additionLines}
 
+${theme.heading("Edited generated files:")}
+${editedLines}
+
 ${theme.heading("Next:")} ${result.applied ? `Run ${theme.info("betterfeedback doctor")} and review the diff.` : `Run ${theme.info("betterfeedback upgrade --apply")} to create only missing files.`}
 
 ${renderBox("Agent handoff", [
   result.applied
     ? "Review created files, wire any new app glue, then rerun doctor."
+    : result.edited.length
+    ? "Review edited app-owned files before applying additive changes."
     : "Preview is clean. Apply when you want BetterFeedback to create only missing files.",
   agentCommand(cwd)
 ])}

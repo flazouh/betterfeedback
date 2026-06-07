@@ -167,8 +167,21 @@ test("upgrade dry-run reports missing additive files without writing", () => {
   expect(result.stdout).toContain("dry run");
   expect(result.stdout).toContain("Would create:");
   expect(result.stdout).toContain("betterfeedback/route-handlers.ts");
+  expect(result.stdout).toContain("Edited generated files:");
   expect(result.stdout).toContain("Agent handoff");
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(false);
+});
+
+test("upgrade dry-run reports edited generated files", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+  writeFileSync(join(cwd, "betterfeedback/permissions.ts"), "custom permissions");
+
+  const result = runCli(["bun", "betterfeedback", "upgrade", "--no-color"], cwd);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toContain("edited generated file");
+  expect(result.stdout).toContain("betterfeedback/permissions.ts");
 });
 
 test("upgrade dry-run renders JSON without writing", () => {
@@ -188,6 +201,7 @@ test("upgrade dry-run renders JSON without writing", () => {
     applied: false
   });
   expect((body.wouldCreate as string[])).toContain("betterfeedback/route-handlers.ts");
+  expect(Array.isArray(body.edited)).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(false);
 });
 
