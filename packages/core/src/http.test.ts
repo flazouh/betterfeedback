@@ -314,6 +314,24 @@ test("decodes and maps attachment responses", () => {
     state: "storage_required",
     message: "BetterFeedback storage is not configured for attachments."
   });
+  expect(
+    mapFeedbackFailure({
+      ok: false,
+      reason: "attachment_validation_failed",
+      detail: {
+        code: "attachment_too_large",
+        message: "Attachment exceeds the configured byte limit."
+      }
+    })
+  ).toEqual({
+    ok: false,
+    state: "invalid_request",
+    message: "Attachment exceeds the configured byte limit.",
+    detail: {
+      code: "attachment_too_large",
+      message: "Attachment exceeds the configured byte limit."
+    }
+  });
 });
 
 test("decodes and maps moderation responses", () => {

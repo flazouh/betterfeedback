@@ -300,6 +300,11 @@ test("PUT creates comments and GET lists comments for feedback", async () => {
 
 test("PUT creates attachments and GET lists attachment access through storage", async () => {
   const config = createConfig({
+    attachments: {
+      allowedContentTypes: ["image/png"],
+      maxByteSize: 1024,
+      maxPerFeedback: 2
+    },
     storage: {
       async createUpload(input: StorageUploadRequest) {
         return {

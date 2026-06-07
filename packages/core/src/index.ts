@@ -18,7 +18,7 @@ export type {
   StorageAdapter
 } from "./adapters";
 export type { StorageAccessRequest, StorageAccessResult, StorageUploadRequest, StorageUploadResult } from "./adapters";
-export type { BetterFeedbackConfig, PrivacyConfig } from "./config";
+export type { AttachmentValidationConfig, BetterFeedbackConfig, PrivacyConfig } from "./config";
 export { ScopeModeSchema, validateScopeMode } from "./config";
 export type { RequestContext } from "./context";
 export type {

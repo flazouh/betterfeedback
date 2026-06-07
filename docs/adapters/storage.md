@@ -22,11 +22,24 @@ export const storage: StorageAdapter = {
 };
 ```
 
-Production rules for future attachment-enabled installs:
+Attachment-enabled installs must also configure upload validation in BetterFeedback config:
+
+```ts
+export const betterFeedback = createBetterFeedback({
+  storage,
+  attachments: {
+    allowedContentTypes: ["image/png", "image/jpeg", "application/pdf"],
+    maxByteSize: 5 * 1024 * 1024,
+    maxPerFeedback: 5
+  }
+});
+```
+
+Production rules:
 
 - The host owns the bucket, object keys, CDN policy, and signed URL behavior.
 - BetterFeedback stores metadata, while file bytes remain in the host storage provider.
 - Private or internal feedback must not use permanently public file URLs.
-- Upload validation should include MIME type, size, file kind, and per-feedback or per-comment limits.
+- Upload validation must include MIME type, size, file kind, and per-feedback limits.
 - Download decisions receive current user, permission resource, and scope context before returning access URLs.
 - Doctor should warn when attachments are enabled without a storage adapter and safe access policy.

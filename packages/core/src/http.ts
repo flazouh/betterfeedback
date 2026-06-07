@@ -216,6 +216,8 @@ const messageForFailure = (failure: FeedbackServiceFailure): string => {
       return "This feedback item is locked.";
     case "storage_adapter_missing":
       return "BetterFeedback storage is not configured for attachments.";
+    case "attachment_validation_failed":
+      return failure.detail.message;
     case "rate_limited":
       return "Too many BetterFeedback requests. Try again later.";
   }
@@ -261,6 +263,15 @@ export const mapFeedbackFailure = (failure: FeedbackServiceFailure): BetterFeedb
   }
 
   if (failure.reason === "invalid_merge_policy") {
+    return {
+      ok: false,
+      state: "invalid_request",
+      message: messageForFailure(failure),
+      detail: failure.detail
+    };
+  }
+
+  if (failure.reason === "attachment_validation_failed") {
     return {
       ok: false,
       state: "invalid_request",

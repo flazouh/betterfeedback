@@ -519,6 +519,11 @@ test("creates lists and authorizes attachment access through host storage", asyn
   const storageCalls: unknown[] = [];
   const config = createConfig({
     repository,
+    attachments: {
+      allowedContentTypes: ["image/*", "text/plain"],
+      maxByteSize: 1024,
+      maxPerFeedback: 2
+    },
     storage: {
       async createUpload(input) {
         storageCalls.push(input);
@@ -592,6 +597,11 @@ test("fails closed when attachment storage or permissions are missing", async ()
   const denied = await createAttachment(
     createConfig({
       repository,
+      attachments: {
+        allowedContentTypes: ["text/plain"],
+        maxByteSize: 1024,
+        maxPerFeedback: 1
+      },
       storage: {
         async createUpload() {
           throw new Error("should not be called");
@@ -617,6 +627,118 @@ test("fails closed when attachment storage or permissions are missing", async ()
     detail: { allow: false, reason: "permission_denied", detail: "uploads-disabled" }
   });
   expect(repository.data.attachments).toHaveLength(0);
+});
+
+test("validates attachment content type size and per-feedback limit before creating uploads", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const storageCalls: unknown[] = [];
+  const config = createConfig({
+    repository,
+    attachments: {
+      allowedContentTypes: ["image/png"],
+      maxByteSize: 100,
+      maxPerFeedback: 1
+    },
+    storage: {
+      async createUpload(input) {
+        storageCalls.push(input);
+        return {
+          objectKey: `feedback/${input.feedbackId}/${input.fileName}`,
+          uploadUrl: `https://storage.test/upload/${input.fileName}`
+        };
+      },
+      async getDownloadUrl() {
+        throw new Error("should not be called");
+      },
+      async deleteObject() {}
+    }
+  });
+  const created = await createFeedback(config, { boardSlug: "feedback", title: "Validate uploads" });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const missingValidation = await createAttachment(
+    createConfig({
+      repository,
+      storage: {
+        async createUpload() {
+          throw new Error("should not be called");
+        },
+        async getDownloadUrl() {
+          throw new Error("should not be called");
+        },
+        async deleteObject() {}
+      }
+    }),
+    {
+      feedbackId: created.feedback.id,
+      fileName: "bug.png",
+      contentType: "image/png",
+      byteSize: 42
+    }
+  );
+  const invalidSize = await createAttachment(config, {
+    feedbackId: created.feedback.id,
+    fileName: "empty.png",
+    contentType: "image/png",
+    byteSize: 0
+  });
+  const tooLarge = await createAttachment(config, {
+    feedbackId: created.feedback.id,
+    fileName: "huge.png",
+    contentType: "image/png",
+    byteSize: 101
+  });
+  const badType = await createAttachment(config, {
+    feedbackId: created.feedback.id,
+    fileName: "trace.txt",
+    contentType: "text/plain",
+    byteSize: 42
+  });
+  const accepted = await createAttachment(config, {
+    feedbackId: created.feedback.id,
+    fileName: "bug.png",
+    contentType: "image/png",
+    byteSize: 42
+  });
+  const overLimit = await createAttachment(config, {
+    feedbackId: created.feedback.id,
+    fileName: "second.png",
+    contentType: "image/png",
+    byteSize: 42
+  });
+
+  expect(missingValidation).toEqual({
+    ok: false,
+    reason: "attachment_validation_failed",
+    detail: {
+      code: "attachment_validation_missing",
+      message: "Attachment validation config is required before uploads are enabled."
+    }
+  });
+  expect(invalidSize).toMatchObject({
+    ok: false,
+    reason: "attachment_validation_failed",
+    detail: { code: "attachment_size_invalid" }
+  });
+  expect(tooLarge).toMatchObject({
+    ok: false,
+    reason: "attachment_validation_failed",
+    detail: { code: "attachment_too_large" }
+  });
+  expect(badType).toMatchObject({
+    ok: false,
+    reason: "attachment_validation_failed",
+    detail: { code: "attachment_content_type_not_allowed" }
+  });
+  expect(accepted).toMatchObject({ ok: true, attachment: { fileName: "bug.png" } });
+  expect(overLimit).toMatchObject({
+    ok: false,
+    reason: "attachment_validation_failed",
+    detail: { code: "attachment_limit_exceeded" }
+  });
+  expect(storageCalls).toHaveLength(1);
 });
 
 test("moderates feedback status visibility lock duplicate and merge with activity", async () => {

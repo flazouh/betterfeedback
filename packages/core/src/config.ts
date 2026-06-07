@@ -9,10 +9,17 @@ export type PrivacyConfig = {
   snapshotFields?: readonly UserSnapshotField[];
 };
 
+export type AttachmentValidationConfig = {
+  allowedContentTypes: readonly string[];
+  maxByteSize: number;
+  maxPerFeedback: number;
+};
+
 export type BetterFeedbackConfig = BetterFeedbackAdapters & {
   appId?: string;
   mode: ScopeMode;
   privacy?: PrivacyConfig;
+  attachments?: AttachmentValidationConfig;
 };
 
 export const validateScopeMode = (mode: unknown): ScopeMode =>

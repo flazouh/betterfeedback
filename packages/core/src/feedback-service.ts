@@ -36,6 +36,13 @@ export type FeedbackServiceConfig = BetterFeedbackConfig & {
   repository: BetterFeedbackRepository;
 };
 
+export type AttachmentValidationFailureCode =
+  | "attachment_validation_missing"
+  | "attachment_content_type_not_allowed"
+  | "attachment_too_large"
+  | "attachment_limit_exceeded"
+  | "attachment_size_invalid";
+
 export type FeedbackServiceFailure =
   | { ok: false; reason: "board_not_found" }
   | { ok: false; reason: "feedback_not_found" }
@@ -45,6 +52,11 @@ export type FeedbackServiceFailure =
   | { ok: false; reason: "feedback_locked" }
   | { ok: false; reason: "storage_adapter_missing" }
   | { ok: false; reason: "attachment_not_found" }
+  | {
+      ok: false;
+      reason: "attachment_validation_failed";
+      detail: { code: AttachmentValidationFailureCode; message: string };
+    }
   | { ok: false; reason: "rate_limited"; detail: Extract<RateLimitDecision, { allow: false }> }
   | { ok: false; reason: "status_not_found" }
   | { ok: false; reason: "merge_target_not_found" }
@@ -125,6 +137,7 @@ export type CreateAttachmentResult =
           | "current_user_required"
           | "feedback_locked"
           | "storage_adapter_missing"
+          | "attachment_validation_failed"
           | "scope_resolution_failed"
           | "permission_denied";
       }
@@ -269,6 +282,17 @@ const checkRateLimit = async (
   }
 
   return { ok: false, reason: "rate_limited", detail: decision };
+};
+
+const contentTypeAllowed = (allowed: readonly string[], contentType: string): boolean => {
+  const normalized = contentType.toLowerCase();
+
+  return allowed.some((candidate) => {
+    const allowedType = candidate.toLowerCase();
+    if (allowedType === normalized) return true;
+    if (!allowedType.endsWith("/*")) return false;
+    return normalized.startsWith(`${allowedType.slice(0, -2)}/`);
+  });
 };
 
 const recipientFromSnapshot = (user: FeedbackItem["author"]): NotificationRecipient | null => {
@@ -1226,6 +1250,66 @@ export const createAttachment = async (
 
   if (!permission.allow) {
     return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  if (!config.attachments) {
+    return {
+      ok: false,
+      reason: "attachment_validation_failed",
+      detail: {
+        code: "attachment_validation_missing",
+        message: "Attachment validation config is required before uploads are enabled."
+      }
+    };
+  }
+
+  if (!Number.isFinite(input.byteSize) || input.byteSize <= 0) {
+    return {
+      ok: false,
+      reason: "attachment_validation_failed",
+      detail: {
+        code: "attachment_size_invalid",
+        message: "Attachment byte size must be a positive number."
+      }
+    };
+  }
+
+  if (input.byteSize > config.attachments.maxByteSize) {
+    return {
+      ok: false,
+      reason: "attachment_validation_failed",
+      detail: {
+        code: "attachment_too_large",
+        message: `Attachment exceeds the ${config.attachments.maxByteSize} byte limit.`
+      }
+    };
+  }
+
+  if (!contentTypeAllowed(config.attachments.allowedContentTypes, input.contentType)) {
+    return {
+      ok: false,
+      reason: "attachment_validation_failed",
+      detail: {
+        code: "attachment_content_type_not_allowed",
+        message: `Attachment content type '${input.contentType}' is not allowed.`
+      }
+    };
+  }
+
+  const existingAttachments = await config.repository.listAttachments({
+    feedbackId: resolved.feedback.id,
+    ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
+  });
+
+  if (existingAttachments.length >= config.attachments.maxPerFeedback) {
+    return {
+      ok: false,
+      reason: "attachment_validation_failed",
+      detail: {
+        code: "attachment_limit_exceeded",
+        message: `Feedback already has the maximum of ${config.attachments.maxPerFeedback} attachment(s).`
+      }
+    };
   }
 
   const rateLimit = await checkRateLimit(

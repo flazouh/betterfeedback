@@ -621,6 +621,11 @@ test("persists attachments through the Prisma repository contract", async () => 
       email: "ada@example.com"
     }),
     permissions: createStaticPermissionAdapter({ allow: true }),
+    attachments: {
+      allowedContentTypes: ["image/png"],
+      maxByteSize: 1024,
+      maxPerFeedback: 2
+    },
     storage: {
       async createUpload(input: StorageUploadRequest) {
         return {
