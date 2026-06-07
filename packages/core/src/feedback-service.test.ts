@@ -77,6 +77,73 @@ test("creates feedback with an author snapshot and activity event", async () => 
   });
 });
 
+test("applies privacy snapshot fields when creating feedback", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const result = await createFeedback(
+    createConfig({
+      repository,
+      currentUser: createStaticUserAdapter({
+        id: "user_1",
+        displayName: "Ada",
+        email: "ada@example.com",
+        customer: {
+          plan: "pro"
+        }
+      }),
+      privacy: {
+        snapshotFields: ["id", "displayName", "customer"]
+      }
+    }),
+    {
+      boardSlug: "feedback",
+      title: "Keep customer metadata intentional"
+    }
+  );
+
+  expect(result.ok).toBe(true);
+
+  if (!result.ok) return;
+
+  expect(result.feedback.author).toEqual({
+    id: "user_1",
+    displayName: "Ada",
+    customer: {
+      plan: "pro"
+    }
+  });
+  expect(repository.data.activity[0]?.actor).toEqual(result.feedback.author);
+});
+
+test("omits customer metadata from user snapshots by default", async () => {
+  const result = await createFeedback(
+    createConfig({
+      currentUser: createStaticUserAdapter({
+        id: "user_1",
+        displayName: "Ada",
+        email: "ada@example.com",
+        customer: {
+          plan: "pro"
+        }
+      })
+    }),
+    {
+      boardSlug: "feedback",
+      title: "Default snapshots stay conservative"
+    }
+  );
+
+  expect(result.ok).toBe(true);
+
+  if (!result.ok) return;
+
+  expect(result.feedback.author).toMatchObject({
+    id: "user_1",
+    displayName: "Ada",
+    email: "ada@example.com"
+  });
+  expect(result.feedback.author).not.toHaveProperty("customer");
+});
+
 test("does not block feedback creation when notifications fail", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   const result = await createFeedback(

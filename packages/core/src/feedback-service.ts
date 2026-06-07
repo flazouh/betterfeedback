@@ -149,6 +149,9 @@ export type ModerateFeedbackResult =
 
 const eventId = () => `event_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
+const snapshotFor = (config: FeedbackServiceConfig, user: CurrentUser) =>
+  snapshotUser(user, config.privacy?.snapshotFields);
+
 const resourceForBoard = (
   board: Pick<Board, "id" | "visibility" | "submissionMode">,
   scope: PermissionResource["scope"]
@@ -307,14 +310,14 @@ export const createFeedback = async (
     statusId: status.id,
     title: input.title,
     ...(input.description !== undefined ? { description: input.description } : {}),
-    ...(user ? { author: snapshotUser(user) } : {}),
+    ...(user ? { author: snapshotFor(config, user) } : {}),
     ...(scope.scope ? { scope: scope.scope } : {})
   });
 
   await config.repository.recordActivity({
     id: eventId(),
     name: "feedback.created",
-    ...(user ? { actor: snapshotUser(user) } : {}),
+    ...(user ? { actor: snapshotFor(config, user) } : {}),
     resource: { type: "feedback", id: feedback.id },
     ...(scope.scope ? { scope: scope.scope } : {}),
     after: feedback,
@@ -444,14 +447,14 @@ export const voteFeedback = async (
     feedbackId: feedback.id,
     voterId: user.id,
     value: input.value,
-    ...(input.value === null ? {} : { voter: snapshotUser(user) }),
+    ...(input.value === null ? {} : { voter: snapshotFor(config, user) }),
     ...(scope.scope ? { scope: scope.scope } : {})
   });
 
   await config.repository.recordActivity({
     id: eventId(),
     name: "vote.updated",
-    actor: snapshotUser(user),
+    actor: snapshotFor(config, user),
     resource: { type: "vote", id: `${feedback.id}:${user.id}` },
     ...(scope.scope ? { scope: scope.scope } : {}),
     before: feedback,
@@ -544,14 +547,14 @@ export const createComment = async (
   const comment = await config.repository.createComment({
     feedbackId: resolved.feedback.id,
     body: input.body,
-    author: snapshotUser(user),
+    author: snapshotFor(config, user),
     ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
   });
 
   await config.repository.recordActivity({
     id: eventId(),
     name: "comment.created",
-    actor: snapshotUser(user),
+    actor: snapshotFor(config, user),
     resource: { type: "comment", id: comment.id },
     ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {}),
     after: comment,
@@ -618,7 +621,7 @@ const recordFeedbackActivity = async (
   await config.repository.recordActivity({
     id: eventId(),
     name,
-    actor: snapshotUser(user),
+    actor: snapshotFor(config, user),
     resource: { type: "feedback", id: after.id },
     ...(scope.scope ? { scope: scope.scope } : {}),
     before,
@@ -923,14 +926,14 @@ export const createAttachment = async (
     byteSize: input.byteSize,
     objectKey: upload.objectKey,
     uploadUrl: upload.uploadUrl,
-    uploader: snapshotUser(user),
+    uploader: snapshotFor(config, user),
     ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
   });
 
   await config.repository.recordActivity({
     id: eventId(),
     name: "attachment.created",
-    actor: snapshotUser(user),
+    actor: snapshotFor(config, user),
     resource: { type: "attachment", id: attachment.id },
     ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {}),
     after: attachment,
