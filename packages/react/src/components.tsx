@@ -20,8 +20,8 @@ const styles = {
     background: "var(--card, #fbf9ff)",
     color: "var(--card-foreground, #0d0d0d)",
     fontFamily:
-      "var(--font-sans, Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif)",
-    boxShadow: "0 8px 40px rgba(13, 13, 13, 0.12)"
+      'var(--font-sans, "Matter", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif)',
+    boxShadow: "0 8px 40px rgba(13, 13, 13, 0.08)"
   },
   header: {
     display: "flex",
@@ -37,7 +37,7 @@ const styles = {
     fontSize: 22,
     lineHeight: 1.25,
     fontWeight: 600,
-    letterSpacing: "-0.02em"
+    letterSpacing: 0
   },
   description: {
     margin: "6px 0 0",
@@ -175,7 +175,7 @@ const styles = {
     margin: 0,
     fontSize: 15,
     lineHeight: 1.35,
-    fontWeight: 500
+    fontWeight: 600
   },
   itemDescription: {
     margin: "5px 0 0",
