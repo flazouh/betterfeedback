@@ -4,9 +4,10 @@ This is the first BetterFeedback proof path: Next.js App Router, Prisma, Postgre
 
 When a host app already has shadcn/ui, use its local primitives, tokens, and CSS variables. When it
 does not, BetterFeedback falls back to the Godmode starter surface from
-`/Users/ace/personal/godmode`: shadcn `new-york`
-geometry, token-driven colors from the shared Godmode UI package, borderless cards, tight radius,
-and the iris gradient reserved for brand accents.
+`/Users/ace/personal/godmode`, which is the repo root and canonical design source of truth:
+shadcn `new-york` geometry from `packages/extension/components.json`, token-driven colors from
+the shared Godmode UI package, borderless cards, tight radius, and the iris gradient reserved for
+brand accents.
 
 The intended experience is five-minute setup plus a short agent handoff for app-specific glue.
 
@@ -144,8 +145,9 @@ Doctor should pass file/schema checks and warn while app-specific glue is still 
 For shadcn installs, doctor also inspects `components.json`. It checks whether local shadcn config
 is present, whether the style is `new-york`, whether Tailwind CSS and CSS variables are configured,
 and whether component aliases are complete enough for an agent to import local primitives. If
-`components.json` is missing, BetterFeedback falls back to the Godmode starter widget from
-`/Users/ace/personal/godmode` until the app owns a local UI implementation.
+`components.json` is missing, BetterFeedback falls back to the Godmode starter widget from the
+canonical Godmode repo root at `/Users/ace/personal/godmode` until the app owns a local UI
+implementation.
 
 Doctor also checks whether `app/api/betterfeedback/feedback/route.ts` or the `src/app` equivalent
 is mounted and re-exports `GET`, `POST`, `PUT`, `PATCH`, and `runtime`.
