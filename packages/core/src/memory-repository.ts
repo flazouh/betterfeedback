@@ -137,7 +137,7 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
       boardId: input.boardId,
       statusId: input.statusId,
       title: input.title,
-      visibility: "visible",
+      visibility: input.visibility ?? "visible",
       upvotes: 0,
       downvotes: 0,
       score: 0,

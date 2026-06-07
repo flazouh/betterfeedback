@@ -282,6 +282,85 @@ test("lists feedback after checking board view permission", async () => {
   expect(result.feedback.map((item) => item.title)).toEqual(["Add downvotes", "Add screenshots"]);
 });
 
+test("private report boards list only the submitter's own reports by default", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.boards[0] = {
+    ...repository.data.boards[0]!,
+    submissionMode: "private_report",
+    votingMode: "disabled"
+  };
+  const adaConfig = createConfig({ repository });
+  const graceConfig = createConfig({
+    repository,
+    currentUser: createStaticUserAdapter({
+      id: "user_2",
+      displayName: "Grace",
+      email: "grace@example.com"
+    })
+  });
+
+  const adaReport = await createFeedback(adaConfig, {
+    boardSlug: "feedback",
+    title: "Billing bug includes private details"
+  });
+  const graceReport = await createFeedback(graceConfig, {
+    boardSlug: "feedback",
+    title: "Invoice PDF is wrong"
+  });
+  const adaList = await listFeedback(adaConfig, { boardSlug: "feedback" });
+  const graceList = await listFeedback(graceConfig, { boardSlug: "feedback" });
+  const moderatorList = await listFeedback(graceConfig, { boardSlug: "feedback", includeModerated: true });
+
+  expect(adaReport).toMatchObject({ ok: true, feedback: { visibility: "visible" } });
+  expect(graceReport).toMatchObject({ ok: true, feedback: { visibility: "visible" } });
+  expect(adaList.ok && adaList.feedback.map((item) => item.title)).toEqual(["Billing bug includes private details"]);
+  expect(graceList.ok && graceList.feedback.map((item) => item.title)).toEqual(["Invoice PDF is wrong"]);
+  expect(moderatorList.ok && moderatorList.feedback.map((item) => item.title).sort()).toEqual([
+    "Billing bug includes private details",
+    "Invoice PDF is wrong"
+  ]);
+});
+
+test("moderated post boards create hidden submissions visible to the author and moderators", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.boards[0] = {
+    ...repository.data.boards[0]!,
+    submissionMode: "moderated_post"
+  };
+  const authorConfig = createConfig({ repository });
+  const otherUserConfig = createConfig({
+    repository,
+    currentUser: createStaticUserAdapter({
+      id: "user_2",
+      displayName: "Grace",
+      email: "grace@example.com"
+    })
+  });
+
+  const created = await createFeedback(authorConfig, {
+    boardSlug: "feedback",
+    title: "Needs moderation before public listing"
+  });
+  const authorList = await listFeedback(authorConfig, { boardSlug: "feedback" });
+  const otherList = await listFeedback(otherUserConfig, { boardSlug: "feedback" });
+  const moderatorList = await listFeedback(otherUserConfig, { boardSlug: "feedback", includeModerated: true });
+
+  expect(created).toMatchObject({
+    ok: true,
+    feedback: {
+      title: "Needs moderation before public listing",
+      visibility: "hidden"
+    }
+  });
+  expect(authorList.ok && authorList.feedback.map((item) => item.title)).toEqual([
+    "Needs moderation before public listing"
+  ]);
+  expect(otherList.ok && otherList.feedback).toEqual([]);
+  expect(moderatorList.ok && moderatorList.feedback.map((item) => item.title)).toEqual([
+    "Needs moderation before public listing"
+  ]);
+});
+
 test("lists and gets boards after checking board view permission", async () => {
   const createdAt = "2026-06-07T00:00:00.000Z";
   const repository = new InMemoryBetterFeedbackRepository();

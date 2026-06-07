@@ -17,6 +17,7 @@ export type FeedbackCreateRecord = {
   title: string;
   description?: string | null;
   author?: FeedbackItem["author"];
+  visibility?: FeedbackItem["visibility"];
   scope?: ScopeRef;
 };
 

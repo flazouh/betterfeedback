@@ -45,6 +45,7 @@ const equalJson = (left: unknown, right: unknown): boolean =>
 const createFakePrisma = (): BetterFeedbackPrismaClient & {
   activity: unknown[];
   attachments: AttachmentRow[];
+  boards: NonNullable<BoardRow>[];
   comments: CommentRow[];
   feedback: NonNullable<FeedbackRow>[];
   notificationPreferences: NotificationPreferenceRow[];
@@ -108,6 +109,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
   return {
     activity,
     attachments,
+    boards,
     comments,
     feedback,
     notificationPreferences,
@@ -169,7 +171,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
           description: (data.description as string | null | undefined) ?? null,
           authorSnapshot: data.authorSnapshot ?? null,
           scope: data.scope ?? null,
-          visibility: "visible",
+          visibility: (data.visibility as FeedbackRow["visibility"] | undefined) ?? "visible",
           moderation: null,
           upvotes: 0,
           downvotes: 0,
@@ -181,12 +183,12 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         return withCommentCount(row);
       },
       async findMany(args) {
-        const where = (args as { where: { boardId: string; visibility: string; scope: unknown } }).where;
+        const where = (args as { where: { boardId: string; visibility?: string; scope: unknown } }).where;
         return feedback
           .filter(
             (item) =>
               item.boardId === where.boardId &&
-              item.visibility === where.visibility &&
+              (where.visibility === undefined || item.visibility === where.visibility) &&
               equalJson(item.scope, where.scope)
           )
           .map(withCommentCount);
@@ -495,6 +497,42 @@ test("persists feedback through the Prisma repository contract", async () => {
   });
   expect(listed.feedback.map((item) => item.title)).toEqual(["Link GitHub issues from feedback"]);
   expect(prisma.activity).toHaveLength(1);
+});
+
+test("persists moderated submissions as hidden through the Prisma repository contract", async () => {
+  const prisma = createFakePrisma();
+  prisma.boards[0] = {
+    ...prisma.boards[0]!,
+    submissionMode: "moderated_post"
+  };
+  const repository = createPrismaBetterFeedbackRepository(prisma);
+  const config = {
+    mode: "scoped" as const,
+    repository,
+    scope: createStaticScopeResolver({ type: "team", id: "team_a" }),
+    currentUser: createStaticUserAdapter({
+      id: "user_1",
+      displayName: "Ada",
+      email: "ada@example.com"
+    }),
+    permissions: createStaticPermissionAdapter({ allow: true })
+  };
+
+  const created = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Hold this for review"
+  });
+  const listed = await listFeedback(config, { boardSlug: "feedback" });
+
+  expect(created).toMatchObject({
+    ok: true,
+    feedback: {
+      title: "Hold this for review",
+      visibility: "hidden"
+    }
+  });
+  expect(listed.ok && listed.feedback.map((item) => item.title)).toEqual(["Hold this for review"]);
+  expect(prisma.feedback[0]?.visibility).toBe("hidden");
 });
 
 test("lists boards through the Prisma repository contract", async () => {

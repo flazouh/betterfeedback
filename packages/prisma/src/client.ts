@@ -465,6 +465,7 @@ export const createPrismaBetterFeedbackRepository = (
         statusId: input.statusId,
         title: input.title,
         ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
         ...(input.author
           ? {
               authorId: input.author.id,

@@ -295,6 +295,25 @@ const contentTypeAllowed = (allowed: readonly string[], contentType: string): bo
   });
 };
 
+const initialFeedbackVisibility = (board: Pick<Board, "submissionMode">): FeedbackItem["visibility"] =>
+  board.submissionMode === "moderated_post" ? "hidden" : "visible";
+
+const shouldListFeedbackForUser = (
+  board: Pick<Board, "submissionMode">,
+  item: FeedbackItem,
+  user: CurrentUser | null
+): boolean => {
+  if (board.submissionMode === "private_report") {
+    return Boolean(user && item.author?.id === user.id);
+  }
+
+  if (board.submissionMode === "moderated_post") {
+    return item.visibility === "visible" || Boolean(user && item.author?.id === user.id);
+  }
+
+  return item.visibility === "visible";
+};
+
 const recipientFromSnapshot = (user: FeedbackItem["author"]): NotificationRecipient | null => {
   if (!user?.email) {
     return null;
@@ -464,6 +483,7 @@ export const createFeedback = async (
     statusId: status.id,
     title: input.title,
     ...(input.description !== undefined ? { description: input.description } : {}),
+    visibility: initialFeedbackVisibility(board),
     ...(user ? { author: snapshotFor(config, user) } : {}),
     ...(scope.scope ? { scope: scope.scope } : {})
   });
@@ -596,14 +616,17 @@ export const listFeedback = async (
     return { ok: false, reason: "permission_denied", detail: permission };
   }
 
+  const needsSubmissionModeFiltering = board.submissionMode !== "public_post";
+  const feedback = await config.repository.listFeedback({
+    boardId: board.id,
+    ...(user ? { voterId: user.id } : {}),
+    ...(input.includeModerated || needsSubmissionModeFiltering ? { includeModerated: true } : {}),
+    ...(scope.scope ? { scope: scope.scope } : {})
+  });
+
   return {
     ok: true,
-    feedback: await config.repository.listFeedback({
-      boardId: board.id,
-      ...(user ? { voterId: user.id } : {}),
-      ...(input.includeModerated ? { includeModerated: true } : {}),
-      ...(scope.scope ? { scope: scope.scope } : {})
-    })
+    feedback: input.includeModerated ? feedback : feedback.filter((item) => shouldListFeedbackForUser(board, item, user))
   };
 };
 
