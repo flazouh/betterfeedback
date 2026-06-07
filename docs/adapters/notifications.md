@@ -25,10 +25,45 @@ export const notifications = createResendNotificationAdapter({
 
 If `apiKey` is missing, the Resend adapter returns `{ skipped: true, reason: "missing-api-key" }`.
 
+## Recipient Routing
+
+Provider delivery and recipient selection are separate. Add `notificationRecipients` when the host
+app wants configured moderator/admin recipients to receive triage events:
+
+```ts
+export const notificationRecipients: NotificationRecipientAdapter = async (input) => {
+  if (input.event !== "feedback.created") {
+    return [];
+  }
+
+  const moderators = await db.user.findMany({
+    where: {
+      role: "moderator",
+      organizations: {
+        some: {
+          id: input.ctx.organizationId
+        }
+      }
+    }
+  });
+
+  return moderators.map((user) => ({
+    id: user.id,
+    email: user.email,
+    displayName: user.name
+  }));
+};
+```
+
+Core also adds feedback participants for comment, status-change, and merge events. Configured
+recipients are deduped with participants, the actor is excluded by id, and preference filtering runs
+before provider delivery.
+
 Production rules:
 
 - Keep provider credentials in the host app's config system.
 - Keep unsubscribe and manage-preference routes host-owned.
+- Return only recipients the host app has authorized to see the event.
 - Do not expose private feedback details unless the recipient is authorized.
 - Treat provider errors as non-blocking and observable.
 

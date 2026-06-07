@@ -124,7 +124,7 @@ const adapterFiles = [
     path: "betterfeedback/config.ts",
     kind: "config",
     body: `import { currentUser } from "./current-user";
-import { notifications } from "./notifications";
+import { notificationRecipients, notifications } from "./notifications";
 import { can } from "./permissions";
 import { rateLimit } from "./rate-limit";
 import { repository } from "./repository";
@@ -135,6 +135,7 @@ export const betterFeedbackConfig = {
   repository,
   currentUser,
   notifications,
+  notificationRecipients,
   permissions: can,
   rateLimit,
   scope: resolveScope
@@ -144,13 +145,18 @@ export const betterFeedbackConfig = {
   {
     path: "betterfeedback/notifications.ts",
     kind: "notification-adapter",
-    body: `import type { NotificationAdapter } from "@betterfeedback/core";
+    body: `import type { NotificationAdapter, NotificationRecipientAdapter } from "@betterfeedback/core";
 
 export const notifications: NotificationAdapter = {
   async send() {
     // Replace this with createResendNotificationAdapter(...) or your app's notification pipeline.
     return { skipped: true, reason: "BetterFeedback notifications are not wired yet" };
   }
+};
+
+export const notificationRecipients: NotificationRecipientAdapter = async () => {
+  // Return host-owned moderator/admin recipients that may receive triage notifications.
+  return [];
 };
 `
   },
@@ -394,12 +400,13 @@ Wire BetterFeedback events into this app's notification pipeline.
 Agent task:
 
 1. Replace \`betterfeedback/notifications.ts\` with \`createResendNotificationAdapter(...)\` from \`@betterfeedback/resend\` or the host app's notification adapter.
-2. Keep missing provider credentials non-blocking; feedback writes must still succeed when email is disabled.
-3. Verify status-change notifications only go to intended recipients.
-4. If email is enabled, add a \`notificationPreferences\` adapter that suppresses unsubscribed recipients before provider delivery.
-5. Build host-owned unsubscribe/manage routes with \`signNotificationPreferenceToken\` and \`verifyNotificationPreferenceToken\` from \`@betterfeedback/core\`.
-6. Add a small test proving notification provider failures do not block feedback creation or moderation, and that an unsubscribed recipient does not receive email.
-7. Rerun \`betterfeedback doctor\`.
+2. Implement \`notificationRecipients\` so \`feedback.created\` reaches the app's authorized moderator/admin triage recipients.
+3. Keep missing provider credentials non-blocking; feedback writes must still succeed when email is disabled.
+4. Verify create/comment/status/merge notifications only go to intended recipients.
+5. If email is enabled, add a \`notificationPreferences\` adapter that suppresses unsubscribed recipients before provider delivery.
+6. Build host-owned unsubscribe/manage routes with \`signNotificationPreferenceToken\` and \`verifyNotificationPreferenceToken\` from \`@betterfeedback/core\`.
+7. Add a small test proving notification provider failures do not block feedback creation or moderation, and that an unsubscribed recipient does not receive email.
+8. Rerun \`betterfeedback doctor\`.
 
 Constraints:
 

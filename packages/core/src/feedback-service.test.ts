@@ -165,6 +165,51 @@ test("does not block feedback creation when notifications fail", async () => {
   expect(repository.data.feedback).toHaveLength(1);
 });
 
+test("sends feedback-created notification to configured triage recipients", async () => {
+  const notifications: unknown[] = [];
+  const recipientRequests: unknown[] = [];
+  const result = await createFeedback(
+    createConfig({
+      notifications: {
+        async send(input) {
+          notifications.push(input);
+          return { id: "email_1" };
+        }
+      },
+      notificationRecipients: async (input) => {
+        recipientRequests.push(input);
+        return [
+          { id: "moderator_1", email: "mod@example.com", displayName: "Moderator" },
+          { id: "moderator_1", email: "mod@example.com", displayName: "Duplicate Moderator" },
+          { email: "triage@example.com", displayName: "Triage" }
+        ];
+      }
+    }),
+    { boardSlug: "feedback", title: "Route new feedback to triage" },
+    { requestId: "req_notify_create" }
+  );
+
+  expect(result).toMatchObject({ ok: true, feedback: { title: "Route new feedback to triage" } });
+  expect(recipientRequests).toMatchObject([
+    {
+      event: "feedback.created",
+      board: { id: "board_default" },
+      feedback: { title: "Route new feedback to triage" },
+      actor: { id: "user_1" },
+      ctx: { requestId: "req_notify_create" }
+    }
+  ]);
+  expect(notifications).toMatchObject([
+    {
+      event: "feedback.created",
+      recipients: [
+        { id: "moderator_1", email: "mod@example.com", displayName: "Moderator" },
+        { email: "triage@example.com", displayName: "Triage" }
+      ]
+    }
+  ]);
+});
+
 test("fails closed when feedback creation is denied", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   const result = await createFeedback(
@@ -722,6 +767,64 @@ test("sends status-change notification to author voters and commenters", async (
         { id: "user_1", email: "ada@example.com", displayName: "Ada" },
         { id: "voter_1", email: "voter@example.com", displayName: "Voter" },
         { id: "commenter_1", email: "commenter@example.com", displayName: "Commenter" }
+      ]
+    }
+  ]);
+});
+
+test("sends comment notification to participants and configured recipients", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const created = await createFeedback(createConfig({ repository }), {
+    boardSlug: "feedback",
+    title: "Keep the thread warm"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  await voteFeedback(
+    createConfig({
+      repository,
+      currentUser: createStaticUserAdapter({
+        id: "voter_1",
+        displayName: "Voter",
+        email: "voter@example.com"
+      })
+    }),
+    { feedbackId: created.feedback.id, value: 1 }
+  );
+
+  const notifications: unknown[] = [];
+  const commented = await createComment(
+    createConfig({
+      repository,
+      currentUser: createStaticUserAdapter({
+        id: "commenter_1",
+        displayName: "Commenter",
+        email: "commenter@example.com"
+      }),
+      notifications: {
+        async send(input) {
+          notifications.push(input);
+          return { id: "email_1" };
+        }
+      },
+      notificationRecipients: async () => [
+        { id: "moderator_1", email: "mod@example.com", displayName: "Moderator" },
+        { id: "commenter_1", email: "commenter@example.com", displayName: "Commenter" }
+      ]
+    }),
+    { feedbackId: created.feedback.id, body: "Any update?" }
+  );
+
+  expect(commented).toMatchObject({ ok: true, comment: { body: "Any update?" } });
+  expect(notifications).toMatchObject([
+    {
+      event: "comment.created",
+      recipients: [
+        { id: "user_1", email: "ada@example.com", displayName: "Ada" },
+        { id: "voter_1", email: "voter@example.com", displayName: "Voter" },
+        { id: "moderator_1", email: "mod@example.com", displayName: "Moderator" }
       ]
     }
   ]);

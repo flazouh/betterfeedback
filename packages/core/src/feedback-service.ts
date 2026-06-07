@@ -1,5 +1,5 @@
 import type { BetterFeedbackConfig } from "./config";
-import type { NotificationRequest, NotificationRecipient, RateLimitDecision } from "./adapters";
+import type { NotificationRequest, NotificationRecipient, NotificationRecipientRequest, RateLimitDecision } from "./adapters";
 import type {
   AttachmentRecord,
   Board,
@@ -293,6 +293,25 @@ const participantRecipients = async (
   ]).filter((recipient) => !actorId || recipient.id !== actorId);
 };
 
+const configuredRecipients = async (
+  config: FeedbackServiceConfig,
+  input: NotificationRecipientRequest,
+  actor?: CurrentUser | null
+): Promise<NotificationRecipient[]> => {
+  if (!config.notificationRecipients) {
+    return [];
+  }
+
+  try {
+    const actorId = actor?.id;
+    return uniqueRecipients(await config.notificationRecipients(input)).filter(
+      (recipient) => !actorId || recipient.id !== actorId
+    );
+  } catch {
+    return [];
+  }
+};
+
 const notify = async (
   config: FeedbackServiceConfig,
   input: Omit<NotificationRequest, "ctx">,
@@ -404,14 +423,18 @@ export const createFeedback = async (
     boardId: board.id,
     scope: scope.scope
   });
+  const createNotification = {
+    event: "feedback.created" as const,
+    board,
+    feedback,
+    actor: user,
+    ctx
+  };
   await notify(
     config,
     {
-      event: "feedback.created",
-      board,
-      feedback,
-      actor: user,
-      recipients: []
+      ...createNotification,
+      recipients: await configuredRecipients(config, createNotification, user)
     },
     ctx
   );
@@ -634,16 +657,22 @@ export const createComment = async (
     after: comment,
     createdAt: comment.createdAt
   });
-  const commentRecipient = recipientFromSnapshot(resolved.feedback.author);
+  const commentNotification = {
+    event: "comment.created" as const,
+    board: resolved.board,
+    feedback: resolved.feedback,
+    actor: user,
+    comment,
+    ctx
+  };
   await notify(
     config,
     {
-      event: "comment.created",
-      board: resolved.board,
-      feedback: resolved.feedback,
-      actor: user,
-      comment,
-      recipients: commentRecipient && commentRecipient.id !== user.id ? [commentRecipient] : []
+      ...commentNotification,
+      recipients: uniqueRecipients([
+        ...(await participantRecipients(config, resolved.feedback, resolved.scope, user)),
+        ...(await configuredRecipients(config, commentNotification, user))
+      ])
     },
     ctx
   );
@@ -750,15 +779,21 @@ export const changeFeedbackStatus = async (
     resolved.scope,
     { statusId: status.id, statusKey: status.key }
   );
-  const statusRecipients = await participantRecipients(config, nextFeedback, resolved.scope, allowed.user);
+  const statusNotification = {
+    event: "feedback.status_changed" as const,
+    board: resolved.board,
+    feedback: nextFeedback,
+    actor: allowed.user,
+    ctx
+  };
   await notify(
     config,
     {
-      event: "feedback.status_changed",
-      board: resolved.board,
-      feedback: nextFeedback,
-      actor: allowed.user,
-      recipients: statusRecipients
+      ...statusNotification,
+      recipients: uniqueRecipients([
+        ...(await participantRecipients(config, nextFeedback, resolved.scope, allowed.user)),
+        ...(await configuredRecipients(config, statusNotification, allowed.user))
+      ])
     },
     ctx
   );
@@ -899,16 +934,21 @@ export const mergeFeedback = async (
     movedVotes: false,
     movedComments: false
   });
+  const mergeNotification = {
+    event: "feedback.merged" as const,
+    board: resolved.board,
+    feedback: nextFeedback,
+    actor: allowed.user,
+    ctx
+  };
   await notify(
     config,
     {
-      event: "feedback.merged",
-      board: resolved.board,
-      feedback: nextFeedback,
-      actor: allowed.user,
+      ...mergeNotification,
       recipients: uniqueRecipients([
         ...(await participantRecipients(config, resolved.feedback, resolved.scope, allowed.user)),
-        ...(await participantRecipients(config, target, resolved.scope, allowed.user))
+        ...(await participantRecipients(config, target, resolved.scope, allowed.user)),
+        ...(await configuredRecipients(config, mergeNotification, allowed.user))
       ])
     },
     ctx

@@ -58,6 +58,12 @@ export type NotificationRequest = {
   ctx: RequestContext;
 };
 
+export type NotificationRecipientRequest = Omit<NotificationRequest, "recipients">;
+
+export type NotificationRecipientAdapter = (
+  input: NotificationRecipientRequest
+) => Promise<NotificationRecipient[]>;
+
 export type NotificationResult = {
   id?: string;
   skipped?: boolean;
@@ -110,6 +116,7 @@ export type BetterFeedbackAdapters = {
   scope?: ScopeResolver;
   storage?: StorageAdapter;
   notifications?: NotificationAdapter;
+  notificationRecipients?: NotificationRecipientAdapter;
   notificationPreferences?: NotificationPreferenceAdapter;
   rateLimit?: RateLimitAdapter;
   events?: EventSink;
