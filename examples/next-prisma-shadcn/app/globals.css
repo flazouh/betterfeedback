@@ -287,6 +287,132 @@ h1 {
   max-width: none !important;
 }
 
+.feedback-widget {
+  gap: 16px;
+}
+
+.feedback-widget__section,
+.feedback-widget__content,
+.feedback-widget__form,
+.feedback-widget__item-body {
+  display: grid;
+}
+
+.feedback-widget__section,
+.feedback-widget__content {
+  gap: 16px;
+}
+
+.feedback-widget__form {
+  gap: 10px;
+}
+
+.feedback-widget__form input,
+.feedback-widget__form textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--input);
+  border-radius: calc(var(--radius) - 4px);
+  padding: 9px 12px;
+  background: var(--background);
+  color: var(--foreground);
+  outline: none;
+  font-size: 14px;
+}
+
+.feedback-widget__form textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.feedback-widget__form input:focus-visible,
+.feedback-widget__form textarea:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent);
+}
+
+.feedback-widget__muted,
+.feedback-widget__error {
+  margin: 0;
+  font-size: 13px;
+}
+
+.feedback-widget__muted {
+  color: var(--muted-foreground);
+}
+
+.feedback-widget__error {
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--destructive) 12%, transparent);
+  color: var(--destructive);
+}
+
+.feedback-widget__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feedback-widget__item {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 12px;
+  border-radius: var(--radius);
+  padding: 12px;
+  background: var(--muted);
+}
+
+.feedback-widget__score {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 24px;
+  gap: 4px;
+  align-items: center;
+}
+
+.feedback-widget__score span {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.feedback-widget__item-body {
+  min-width: 0;
+  gap: 6px;
+}
+
+.feedback-widget__item-body h3,
+.feedback-widget__item-body p {
+  margin: 0;
+}
+
+.feedback-widget__item-body h3 {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.feedback-widget__item-body p {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.feedback-widget__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
 .rail {
   display: grid;
   gap: 16px;

@@ -1,10 +1,113 @@
 "use client";
 
-import { FeedbackWidget } from "@betterfeedback/react";
+import { useState, type FormEvent } from "react";
+import { useBetterFeedback } from "@betterfeedback/react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-export const BetterFeedbackWidget = () => (
-  <FeedbackWidget
-    title="Feedback"
-    description="Share bugs, ideas, and product requests."
-  />
-);
+export const BetterFeedbackWidget = () => {
+  const state = useBetterFeedback();
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const ok = await state.submit({
+      title,
+      ...(description.trim() ? { description: description.trim() } : {})
+    });
+
+    if (ok) {
+      setTitle("");
+      setDescription("");
+    }
+  };
+
+  return (
+    <Card className="feedback-widget">
+      <section aria-labelledby="feedback-title" className="feedback-widget__section">
+        <CardHeader>
+          <div>
+            <CardTitle id="feedback-title">Feedback</CardTitle>
+            <CardDescription>Share bugs, ideas, and product requests.</CardDescription>
+          </div>
+        </CardHeader>
+
+        <CardContent className="feedback-widget__content">
+          <form className="feedback-widget__form" onSubmit={onSubmit}>
+            <input
+              aria-label="Feedback title"
+              required
+              minLength={1}
+              value={title}
+              onChange={(event) => setTitle(event.currentTarget.value)}
+              placeholder="Short title"
+            />
+            <textarea
+              aria-label="Feedback description"
+              value={description}
+              onChange={(event) => setDescription(event.currentTarget.value)}
+              placeholder="What happened, or what should improve?"
+            />
+            <Button type="submit" disabled={state.submitting}>
+              {state.submitting ? "Sending..." : "Send feedback"}
+            </Button>
+          </form>
+
+          {state.error ? (
+            <p className="feedback-widget__error" role="alert">
+              {state.error.message}
+            </p>
+          ) : null}
+
+          {state.loading ? <p className="feedback-widget__muted">Loading feedback...</p> : null}
+
+          {!state.loading && state.feedback.length === 0 ? (
+            <p className="feedback-widget__muted">No feedback yet.</p>
+          ) : null}
+
+          {state.feedback.length > 0 ? (
+            <ul className="feedback-widget__list">
+              {state.feedback.map((item) => (
+                <li className="feedback-widget__item" key={item.id}>
+                  <div className="feedback-widget__score">
+                    <Button
+                      type="button"
+                      variant={item.currentUserVote === 1 ? "default" : "secondary"}
+                      size="icon-xs"
+                      aria-label={`Upvote ${item.title}`}
+                      aria-pressed={item.currentUserVote === 1}
+                      onClick={() => void state.vote({ feedbackId: item.id, value: 1 })}
+                    >
+                      +
+                    </Button>
+                    <span aria-label={`${item.score} score`}>{item.score}</span>
+                    <Button
+                      type="button"
+                      variant={item.currentUserVote === -1 ? "default" : "secondary"}
+                      size="icon-xs"
+                      aria-label={`Downvote ${item.title}`}
+                      aria-pressed={item.currentUserVote === -1}
+                      onClick={() => void state.vote({ feedbackId: item.id, value: -1 })}
+                    >
+                      -
+                    </Button>
+                  </div>
+                  <div className="feedback-widget__item-body">
+                    <h3>{item.title}</h3>
+                    {item.description ? <p>{item.description}</p> : null}
+                    <div className="feedback-widget__meta">
+                      <span>{item.author?.displayName ?? "Anonymous"}</span>
+                      <span>{item.commentCount} comments</span>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </CardContent>
+      </section>
+    </Card>
+  );
+};
