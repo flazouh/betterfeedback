@@ -14,7 +14,7 @@ BetterFeedback does not send your users to a separate portal. It installs review
 - Prisma/Postgres schema and migration generators with app-owned SQL artifacts.
 - Prisma repository adapter for boards, statuses, feedback, votes, comments, and activity.
 - React client, hook, and starter widget for feedback, voting, clear vote, comments, and comment counts.
-- CLI commands: `init`, `doctor`, `status`, and additive `upgrade` / `upgrade --apply`.
+- CLI commands: `init`, `doctor`, `status`, and additive `upgrade` / `upgrade --apply`, with terminal handoff prompts for coding agents.
 - Generated setup prompts for the app-specific glue a coding agent should finish.
 - Runnable React headless demo with seeded feedback, downvotes, and comments.
 

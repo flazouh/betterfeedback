@@ -30,6 +30,8 @@ test("renders doctor output", () => {
   expect(result.exitCode).toBe(1);
   expect(result.stdout).toContain("BetterFeedback Doctor v0.0.0");
   expect(result.stdout).toContain("No package.json found");
+  expect(result.stdout).toContain("Agent handoff");
+  expect(result.stdout).toContain("Use the BetterFeedback setup prompts");
 });
 
 test("reports unknown commands", () => {
@@ -44,6 +46,8 @@ test("initializes BetterFeedback files", () => {
 
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toContain("BetterFeedback Init v0.0.0");
+  expect(result.stdout).toContain("Copy for your agent");
+  expect(result.stdout).toContain("Wire the host app current user");
   expect(existsSync(join(cwd, ".betterfeedback/manifest.json"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/config.ts"))).toBe(true);
   expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
@@ -80,6 +84,8 @@ test("status reads initialized manifest", () => {
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toContain("Mode: single-scope");
   expect(result.stdout).toContain("Schema prefix: betterfeedback_");
+  expect(result.stdout).toContain("Agent handoff");
+  expect(result.stdout).toContain(".betterfeedback/prompts/current-user-adapter.md");
 });
 
 test("status renders JSON", () => {
@@ -161,6 +167,7 @@ test("upgrade dry-run reports missing additive files without writing", () => {
   expect(result.stdout).toContain("dry run");
   expect(result.stdout).toContain("Would create:");
   expect(result.stdout).toContain("betterfeedback/route-handlers.ts");
+  expect(result.stdout).toContain("Agent handoff");
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(false);
 });
 

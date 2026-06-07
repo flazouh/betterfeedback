@@ -36,6 +36,9 @@ const shouldApply = (args: readonly string[]): boolean => args.includes("--apply
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
+const agentCommand = (cwd: string): string =>
+  `Use the BetterFeedback setup prompts in ${cwd}/.betterfeedback/prompts. Wire the host app current user, permission adapter, scope resolver, Prisma repository, Next.js route, and UI placement. Preserve app-owned files, keep adapters fail-closed, then run betterfeedback doctor.`;
+
 const help = (colorMode: ColorMode): string => {
   const theme = createTheme(colorMode);
   return `${theme.brand("BetterFeedback")} ${theme.dim(`v${version}`)}
@@ -88,7 +91,14 @@ ${renderBox("Health", [
 
 ${renderChecks(theme, checks)}
 
-${theme.heading("Next:")} ${summary.fail > 0 ? "Fix failed checks, then rerun doctor." : summary.warn > 0 ? "Wire the remaining adapters, then rerun doctor." : "Ship the widget where users already work."}
+${renderBox("Agent handoff", [
+  summary.fail > 0
+    ? "Fix failed checks, then rerun doctor."
+    : summary.warn > 0
+    ? "Wire the remaining adapters, then rerun doctor."
+    : "Ship the widget where users already work.",
+  agentCommand(cwd)
+])}
 `;
 };
 
@@ -173,6 +183,8 @@ ${theme.heading("Next:")}
   1. Open ${theme.info(".betterfeedback/prompts/")} with your coding agent.
   2. Wire the app-owned adapters in ${theme.info("betterfeedback/")}.
   3. Run ${theme.info("betterfeedback doctor")} until only intentional warnings remain.
+
+${renderBox("Copy for your agent", [agentCommand(cwd)])}
 `
   };
 };
@@ -209,6 +221,11 @@ ${renderBox("Ownership", [
 ${theme.heading("Mode:")} ${manifest.mode}
 ${theme.heading("Schema prefix:")} ${manifest.schemaPrefix}
 ${theme.heading("Features:")} ${manifest.features.join(", ")}
+
+${renderBox("Agent handoff", [
+  `Prompts: ${manifest.prompts.map((prompt) => prompt.path).join(", ")}`,
+  "Use these prompts to finish the app-specific glue, then run betterfeedback doctor."
+])}
 `
   };
 };
@@ -357,6 +374,13 @@ ${theme.heading(result.applied ? "Created:" : "Would create:")}
 ${additionLines}
 
 ${theme.heading("Next:")} ${result.applied ? `Run ${theme.info("betterfeedback doctor")} and review the diff.` : `Run ${theme.info("betterfeedback upgrade --apply")} to create only missing files.`}
+
+${renderBox("Agent handoff", [
+  result.applied
+    ? "Review created files, wire any new app glue, then rerun doctor."
+    : "Preview is clean. Apply when you want BetterFeedback to create only missing files.",
+  agentCommand(cwd)
+])}
 `
   };
 };
