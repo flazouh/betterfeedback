@@ -55,6 +55,21 @@ test("client lists and creates feedback through the configured endpoint", async 
                 }
               : init?.method === "POST"
               ? { feedback: feedbackItem }
+              : init?.method === "PUT" && String(init.body).includes("fileName")
+              ? {
+                  attachment: {
+                    id: "attachment_1",
+                    feedbackId: "feedback_1",
+                    objectKey: "feedback/feedback_1/bug.png",
+                    fileName: "bug.png",
+                    contentType: "image/png",
+                    byteSize: 42,
+                    visibility: "visible",
+                    uploadUrl: "https://storage.test/upload/bug.png",
+                    createdAt: "2026-06-07T00:00:00.000Z",
+                    updatedAt: "2026-06-07T00:00:00.000Z"
+                  }
+                }
               : init?.method === "PUT"
               ? {
                   comment: {
@@ -65,6 +80,37 @@ test("client lists and creates feedback through the configured endpoint", async 
                     createdAt: "2026-06-07T00:00:00.000Z",
                     updatedAt: "2026-06-07T00:00:00.000Z"
                   }
+                }
+              : String(input).includes("attachmentId=")
+              ? {
+                  attachment: {
+                    id: "attachment_1",
+                    feedbackId: "feedback_1",
+                    objectKey: "feedback/feedback_1/bug.png",
+                    fileName: "bug.png",
+                    contentType: "image/png",
+                    byteSize: 42,
+                    visibility: "visible",
+                    accessUrl: "https://storage.test/download/bug.png",
+                    createdAt: "2026-06-07T00:00:00.000Z",
+                    updatedAt: "2026-06-07T00:00:00.000Z"
+                  }
+                }
+              : String(input).includes("attachments=1")
+              ? {
+                  attachments: [
+                    {
+                      id: "attachment_1",
+                      feedbackId: "feedback_1",
+                      objectKey: "feedback/feedback_1/bug.png",
+                      fileName: "bug.png",
+                      contentType: "image/png",
+                      byteSize: 42,
+                      visibility: "visible",
+                      createdAt: "2026-06-07T00:00:00.000Z",
+                      updatedAt: "2026-06-07T00:00:00.000Z"
+                    }
+                  ]
                 }
               : String(input).includes("feedbackId=")
               ? {
@@ -130,6 +176,25 @@ test("client lists and creates feedback through the configured endpoint", async 
     ok: true,
     data: { comments: [{ id: "comment_1" }] }
   });
+  await expect(
+    client.createAttachment({
+      feedbackId: "feedback_1",
+      fileName: "bug.png",
+      contentType: "image/png",
+      byteSize: 42
+    })
+  ).resolves.toMatchObject({
+    ok: true,
+    data: { attachment: { id: "attachment_1", uploadUrl: "https://storage.test/upload/bug.png" } }
+  });
+  await expect(client.listAttachments("feedback_1")).resolves.toMatchObject({
+    ok: true,
+    data: { attachments: [{ id: "attachment_1" }] }
+  });
+  await expect(client.getAttachmentAccess("attachment_1")).resolves.toMatchObject({
+    ok: true,
+    data: { attachment: { id: "attachment_1", accessUrl: "https://storage.test/download/bug.png" } }
+  });
 
   expect(calls.map((call) => [call.input, call.init?.method])).toEqual([
     ["/custom-feedback", "GET"],
@@ -142,7 +207,10 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PUT"],
-    ["/custom-feedback?feedbackId=feedback_1", "GET"]
+    ["/custom-feedback?feedbackId=feedback_1", "GET"],
+    ["/custom-feedback", "PUT"],
+    ["/custom-feedback?feedbackId=feedback_1&attachments=1", "GET"],
+    ["/custom-feedback?attachmentId=attachment_1", "GET"]
   ]);
   expect(calls[2]?.init?.body).toBe(JSON.stringify({ title: "Add GitHub issue linking" }));
   expect(calls[3]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: -1 }));
@@ -152,6 +220,14 @@ test("client lists and creates feedback through the configured endpoint", async 
   expect(calls[7]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" }));
   expect(calls[8]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", targetFeedbackId: "feedback_2" }));
   expect(calls[9]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
+  expect(calls[11]?.init?.body).toBe(
+    JSON.stringify({
+      feedbackId: "feedback_1",
+      fileName: "bug.png",
+      contentType: "image/png",
+      byteSize: 42
+    })
+  );
 });
 
 test("client returns invalid_request for malformed API JSON", async () => {
@@ -213,6 +289,47 @@ test("renders the starter widget shell", () => {
             feedbackId: "feedback_1",
             body: "Looks good",
             visibility: "visible" as const,
+            createdAt: "2026-06-07T00:00:00.000Z",
+            updatedAt: "2026-06-07T00:00:00.000Z"
+          }
+        }
+      };
+    },
+    async createAttachment() {
+      return {
+        ok: true as const,
+        data: {
+          attachment: {
+            id: "attachment_1",
+            feedbackId: "feedback_1",
+            objectKey: "feedback/feedback_1/bug.png",
+            fileName: "bug.png",
+            contentType: "image/png",
+            byteSize: 42,
+            visibility: "visible" as const,
+            uploadUrl: "https://storage.test/upload/bug.png",
+            createdAt: "2026-06-07T00:00:00.000Z",
+            updatedAt: "2026-06-07T00:00:00.000Z"
+          }
+        }
+      };
+    },
+    async listAttachments() {
+      return { ok: true as const, data: { attachments: [] } };
+    },
+    async getAttachmentAccess() {
+      return {
+        ok: true as const,
+        data: {
+          attachment: {
+            id: "attachment_1",
+            feedbackId: "feedback_1",
+            objectKey: "feedback/feedback_1/bug.png",
+            fileName: "bug.png",
+            contentType: "image/png",
+            byteSize: 42,
+            visibility: "visible" as const,
+            accessUrl: "https://storage.test/download/bug.png",
             createdAt: "2026-06-07T00:00:00.000Z",
             updatedAt: "2026-06-07T00:00:00.000Z"
           }

@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
 import {
+  createAttachment,
   changeFeedbackStatus,
   createComment,
   createFeedback,
+  getAttachmentAccess,
+  listAttachments,
   listComments,
   listFeedback,
   markFeedbackDuplicate,
@@ -181,6 +184,7 @@ test("scoped feedback is isolated by resolved scope", async () => {
     feedback: [],
     votes: [],
     comments: [],
+    attachments: [],
     activity: []
   });
 
@@ -322,6 +326,111 @@ test("fails closed when commenting permission is denied", async () => {
     detail: { allow: false, reason: "permission_denied", detail: "read-only" }
   });
   expect(repository.data.comments).toHaveLength(0);
+});
+
+test("creates lists and authorizes attachment access through host storage", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const storageCalls: unknown[] = [];
+  const config = createConfig({
+    repository,
+    storage: {
+      async createUpload(input) {
+        storageCalls.push(input);
+        return {
+          objectKey: `feedback/${input.feedbackId}/${input.fileName}`,
+          uploadUrl: `https://storage.test/upload/${input.fileName}`
+        };
+      },
+      async getDownloadUrl(input) {
+        storageCalls.push(input);
+        return { url: `https://storage.test/download/${input.attachment.objectKey}` };
+      },
+      async deleteObject() {}
+    }
+  });
+  const created = await createFeedback(config, { boardSlug: "feedback", title: "Screenshots on bugs" });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const attachment = await createAttachment(config, {
+    feedbackId: created.feedback.id,
+    fileName: "bug.png",
+    contentType: "image/png",
+    byteSize: 42
+  });
+
+  expect(attachment).toMatchObject({
+    ok: true,
+    attachment: {
+      id: "attachment_1",
+      feedbackId: created.feedback.id,
+      fileName: "bug.png",
+      contentType: "image/png",
+      byteSize: 42,
+      uploadUrl: "https://storage.test/upload/bug.png",
+      uploader: { id: "user_1", displayName: "Ada" }
+    }
+  });
+
+  const listed = await listAttachments(config, { feedbackId: created.feedback.id });
+  expect(listed.ok && listed.attachments.map((item) => item.fileName)).toEqual(["bug.png"]);
+
+  const access = await getAttachmentAccess(config, { attachmentId: "attachment_1" });
+  expect(access).toMatchObject({
+    ok: true,
+    attachment: { accessUrl: "https://storage.test/download/feedback/feedback_1/bug.png" }
+  });
+  expect(repository.data.activity.map((event) => event.name)).toContain("attachment.created");
+  expect(storageCalls).toHaveLength(2);
+});
+
+test("fails closed when attachment storage or permissions are missing", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const created = await createFeedback(createConfig({ repository }), {
+    boardSlug: "feedback",
+    title: "Attachment safety"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const withoutStorage = await createAttachment(createConfig({ repository }), {
+    feedbackId: created.feedback.id,
+    fileName: "trace.txt",
+    contentType: "text/plain",
+    byteSize: 100
+  });
+  expect(withoutStorage).toEqual({ ok: false, reason: "storage_adapter_missing" });
+
+  const denied = await createAttachment(
+    createConfig({
+      repository,
+      storage: {
+        async createUpload() {
+          throw new Error("should not be called");
+        },
+        async getDownloadUrl() {
+          throw new Error("should not be called");
+        },
+        async deleteObject() {}
+      },
+      permissions: createStaticPermissionAdapter({ allow: false, reason: "uploads-disabled" })
+    }),
+    {
+      feedbackId: created.feedback.id,
+      fileName: "trace.txt",
+      contentType: "text/plain",
+      byteSize: 100
+    }
+  );
+
+  expect(denied).toEqual({
+    ok: false,
+    reason: "permission_denied",
+    detail: { allow: false, reason: "permission_denied", detail: "uploads-disabled" }
+  });
+  expect(repository.data.attachments).toHaveLength(0);
 });
 
 test("moderates feedback status visibility lock duplicate and merge with activity", async () => {

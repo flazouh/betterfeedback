@@ -1,5 +1,8 @@
 import type {
   ActivityEvent,
+  AttachmentCreateRecord,
+  AttachmentListQuery,
+  AttachmentRecord,
   BetterFeedbackRepository,
   Board,
   CommentCreateRecord,
@@ -74,6 +77,21 @@ type PrismaCommentRow = {
   updatedAt: Date | string;
 };
 
+type PrismaAttachmentRow = {
+  id: string;
+  feedbackId: string;
+  objectKey: string;
+  fileName: string;
+  contentType: string;
+  byteSize: number;
+  uploaderSnapshot: JsonValue | null;
+  scope: JsonValue | null;
+  visibility: AttachmentRecord["visibility"];
+  uploadUrl?: string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+};
+
 type Delegate<T> = {
   findFirst(args: unknown): Promise<T | null>;
 };
@@ -95,12 +113,18 @@ type CommentDelegate = {
   findMany(args: unknown): Promise<PrismaCommentRow[]>;
 };
 
+type AttachmentDelegate = Delegate<PrismaAttachmentRow> & {
+  create(args: unknown): Promise<PrismaAttachmentRow>;
+  findMany(args: unknown): Promise<PrismaAttachmentRow[]>;
+};
+
 export type BetterFeedbackPrismaClient = {
   betterFeedbackBoard: Delegate<PrismaBoardRow>;
   betterFeedbackStatus: Delegate<PrismaStatusRow>;
   betterFeedbackFeedback: FeedbackDelegate;
   betterFeedbackVote: VoteDelegate;
   betterFeedbackComment: CommentDelegate;
+  betterFeedbackAttachment: AttachmentDelegate;
   betterFeedbackActivity: {
     create(args: unknown): Promise<unknown>;
   };
@@ -256,6 +280,34 @@ const mapComment = (row: PrismaCommentRow): CommentRecord => {
   }
 
   return comment;
+};
+
+const mapAttachment = (row: PrismaAttachmentRow): AttachmentRecord => {
+  const attachment: AttachmentRecord = {
+    id: row.id,
+    feedbackId: row.feedbackId,
+    objectKey: row.objectKey,
+    fileName: row.fileName,
+    contentType: row.contentType,
+    byteSize: row.byteSize,
+    visibility: row.visibility,
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt)
+  };
+
+  if (isUserSnapshot(row.uploaderSnapshot)) {
+    attachment.uploader = row.uploaderSnapshot;
+  }
+
+  if (isScopeRef(row.scope)) {
+    attachment.scope = row.scope;
+  }
+
+  if (row.uploadUrl) {
+    attachment.uploadUrl = row.uploadUrl;
+  }
+
+  return attachment;
 };
 
 export const createPrismaBetterFeedbackRepository = (
@@ -495,6 +547,53 @@ export const createPrismaBetterFeedbackRepository = (
     });
 
     return rows.map(mapComment);
+  },
+
+  async createAttachment(input: AttachmentCreateRecord) {
+    const row = await prisma.betterFeedbackAttachment.create({
+      data: {
+        feedbackId: input.feedbackId,
+        objectKey: input.objectKey,
+        fileName: input.fileName,
+        contentType: input.contentType,
+        byteSize: input.byteSize,
+        ...(input.uploader
+          ? {
+              uploaderId: input.uploader.id,
+              uploaderSnapshot: input.uploader
+            }
+          : {}),
+        ...(input.uploadUrl ? { uploadUrl: input.uploadUrl } : {}),
+        ...(input.scope ? { scope: input.scope } : {})
+      }
+    });
+
+    return mapAttachment(row);
+  },
+
+  async listAttachments(query: AttachmentListQuery) {
+    const rows = await prisma.betterFeedbackAttachment.findMany({
+      where: {
+        feedbackId: query.feedbackId,
+        visibility: "visible",
+        ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
+      },
+      orderBy: [{ createdAt: "asc" }]
+    });
+
+    return rows.map(mapAttachment);
+  },
+
+  async getAttachmentById(id, scope) {
+    const row = await prisma.betterFeedbackAttachment.findFirst({
+      where: {
+        id,
+        visibility: "visible",
+        scope: scopeWhere(scope ?? undefined, options.scopeJsonEquals)
+      }
+    });
+
+    return row ? mapAttachment(row) : null;
   },
 
   async recordActivity(event: ActivityEvent) {

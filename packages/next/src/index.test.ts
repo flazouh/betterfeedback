@@ -5,7 +5,9 @@ import {
   createStaticScopeResolver,
   createStaticUserAdapter,
   type FeedbackServiceConfig,
-  type PermissionAdapter
+  type PermissionAdapter,
+  type StorageAccessRequest,
+  type StorageUploadRequest
 } from "@betterfeedback/core";
 import { betterFeedbackNext, createBetterFeedbackRouteHandlers, runtime } from "./index";
 
@@ -242,6 +244,72 @@ test("PUT creates comments and GET lists comments for feedback", async () => {
   expect(await json(commentsResponse)).toMatchObject({
     ok: true,
     data: { comments: [{ feedbackId, body: "Please link this to an issue." }] }
+  });
+});
+
+test("PUT creates attachments and GET lists attachment access through storage", async () => {
+  const config = createConfig({
+    storage: {
+      async createUpload(input: StorageUploadRequest) {
+        return {
+          objectKey: `feedback/${input.feedbackId}/${input.fileName}`,
+          uploadUrl: `https://storage.test/upload/${input.fileName}`
+        };
+      },
+      async getDownloadUrl(input: StorageAccessRequest) {
+        return { url: `https://storage.test/download/${input.attachment.objectKey}` };
+      },
+      async deleteObject() {}
+    }
+  });
+  const handlers = createBetterFeedbackRouteHandlers(config);
+  const createdResponse = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "Screenshots from route" })
+    })
+  );
+  const created = await json(createdResponse);
+  const feedbackId = (created.data as { feedback: { id: string } }).feedback.id;
+
+  const attachmentResponse = await handlers.PUT(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PUT",
+      body: JSON.stringify({
+        feedbackId,
+        fileName: "bug.png",
+        contentType: "image/png",
+        byteSize: 42
+      })
+    })
+  );
+  const attachmentBody = await json(attachmentResponse);
+  const attachmentId = ((attachmentBody.data as { attachment: { id: string } }).attachment.id);
+  const listResponse = await handlers.GET(
+    new Request(`https://app.test/api/betterfeedback/feedback?feedbackId=${feedbackId}&attachments=1`)
+  );
+  const accessResponse = await handlers.GET(
+    new Request(`https://app.test/api/betterfeedback/feedback?attachmentId=${attachmentId}`)
+  );
+
+  expect(attachmentResponse.status).toBe(200);
+  expect(attachmentBody).toMatchObject({
+    ok: true,
+    data: {
+      attachment: {
+        feedbackId,
+        fileName: "bug.png",
+        uploadUrl: "https://storage.test/upload/bug.png"
+      }
+    }
+  });
+  expect(await json(listResponse)).toMatchObject({
+    ok: true,
+    data: { attachments: [{ id: attachmentId, fileName: "bug.png" }] }
+  });
+  expect(await json(accessResponse)).toMatchObject({
+    ok: true,
+    data: { attachment: { id: attachmentId, accessUrl: "https://storage.test/download/feedback/feedback_1/bug.png" } }
   });
 });
 

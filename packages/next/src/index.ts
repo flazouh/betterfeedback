@@ -1,11 +1,15 @@
 import {
   changeFeedbackStatus,
+  createAttachment,
   createAuthRequired,
   createComment,
   createFeedback,
+  createGetAttachmentAccessInput,
   createInvalidRequest,
+  createListAttachmentsInput,
   createListCommentsInput,
   createListFeedbackInput,
+  decodeCreateAttachmentInput,
   decodeChangeFeedbackStatusInput,
   decodeCreateCommentInput,
   decodeCreateFeedbackInput,
@@ -13,11 +17,16 @@ import {
   decodeMergeFeedbackInput,
   decodeModerateFeedbackInput,
   decodeVoteFeedbackInput,
+  getAttachmentAccess,
+  listAttachments,
   listComments,
   listFeedback,
   markFeedbackDuplicate,
+  mapCreateAttachmentResult,
   mapCreateCommentResult,
   mapCreateFeedbackResult,
+  mapGetAttachmentAccessResult,
+  mapListAttachmentsResult,
   mapListCommentsResult,
   mapListFeedbackResult,
   mapModerateFeedbackResult,
@@ -29,6 +38,8 @@ import {
   type BetterFeedbackApiError,
   type FeedbackCommentPayload,
   type FeedbackCommentsPayload,
+  type FeedbackAttachmentPayload,
+  type FeedbackAttachmentsPayload,
   type FeedbackCreatePayload,
   type FeedbackListPayload,
   type FeedbackModerationPayload,
@@ -82,6 +93,7 @@ const statusFor = (body: BetterFeedbackApiResponse<unknown>): number => {
       return 403;
     case "board_not_found":
     case "feedback_not_found":
+    case "attachment_not_found":
     case "status_not_found":
     case "merge_target_not_found":
       return 404;
@@ -89,6 +101,7 @@ const statusFor = (body: BetterFeedbackApiResponse<unknown>): number => {
     case "scope_required":
     case "voting_disabled":
     case "feedback_locked":
+    case "storage_required":
       return 409;
   }
 
@@ -145,7 +158,19 @@ export const createBetterFeedbackRouteHandlers = (
 
       const url = new URL(request.url);
       const feedbackId = url.searchParams.get("feedbackId");
+      const attachmentId = url.searchParams.get("attachmentId");
       const includeModerated = url.searchParams.get("moderation") === "1";
+      const wantsAttachments = url.searchParams.get("attachments") === "1";
+
+      if (attachmentId) {
+        const result = await getAttachmentAccess(config, createGetAttachmentAccessInput(attachmentId), ctx);
+        return jsonResponse<FeedbackAttachmentPayload>(mapGetAttachmentAccessResult(result));
+      }
+
+      if (feedbackId && wantsAttachments) {
+        const result = await listAttachments(config, createListAttachmentsInput(feedbackId), ctx);
+        return jsonResponse<FeedbackAttachmentsPayload>(mapListAttachmentsResult(result));
+      }
 
       if (feedbackId) {
         const result = await listComments(config, createListCommentsInput(feedbackId), ctx);
@@ -196,6 +221,17 @@ export const createBetterFeedbackRouteHandlers = (
         body = await request.json();
       } catch {
         return jsonResponse<FeedbackCommentPayload>(createInvalidRequest("Request body must be JSON."));
+      }
+
+      if (bodyHas(body, "fileName")) {
+        const input = decodeCreateAttachmentInput(body);
+
+        if (isApiError(input)) {
+          return jsonResponse<FeedbackAttachmentPayload>(input);
+        }
+
+        const result = await createAttachment(config, input, ctx);
+        return jsonResponse<FeedbackAttachmentPayload>(mapCreateAttachmentResult(result));
       }
 
       const input = decodeCreateCommentInput(body);

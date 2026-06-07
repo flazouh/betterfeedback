@@ -1,10 +1,14 @@
 import { Schema } from "effect";
 import type {
+  AttachmentRecord,
   ChangeFeedbackStatusInput,
   CommentRecord,
+  CreateAttachmentInput,
   CreateCommentInput,
   CreateFeedbackInput,
   FeedbackItem,
+  GetAttachmentAccessInput,
+  ListAttachmentsInput,
   ListCommentsInput,
   ListFeedbackInput,
   MarkFeedbackDuplicateInput,
@@ -13,9 +17,12 @@ import type {
   VoteFeedbackInput
 } from "./domain";
 import type {
+  CreateAttachmentResult,
   CreateCommentResult,
   CreateFeedbackResult,
   FeedbackServiceFailure,
+  GetAttachmentAccessResult,
+  ListAttachmentsResult,
   ListCommentsResult,
   ListFeedbackResult,
   ModerateFeedbackResult,
@@ -36,6 +43,13 @@ export const VoteFeedbackBodySchema = Schema.Struct({
 export const CreateCommentBodySchema = Schema.Struct({
   feedbackId: Schema.NonEmptyString,
   body: Schema.NonEmptyString
+});
+
+export const CreateAttachmentBodySchema = Schema.Struct({
+  feedbackId: Schema.NonEmptyString,
+  fileName: Schema.NonEmptyString,
+  contentType: Schema.NonEmptyString,
+  byteSize: Schema.Number
 });
 
 export const ChangeFeedbackStatusBodySchema = Schema.Struct({
@@ -59,6 +73,7 @@ export const MergeFeedbackBodySchema = Schema.Struct({
 });
 
 export type CreateFeedbackBody = Schema.Schema.Type<typeof CreateFeedbackBodySchema>;
+export type CreateAttachmentBody = Schema.Schema.Type<typeof CreateAttachmentBodySchema>;
 export type ChangeFeedbackStatusBody = Schema.Schema.Type<typeof ChangeFeedbackStatusBodySchema>;
 export type ModerateFeedbackBody = Schema.Schema.Type<typeof ModerateFeedbackBodySchema>;
 export type MarkFeedbackDuplicateBody = Schema.Schema.Type<typeof MarkFeedbackDuplicateBodySchema>;
@@ -69,13 +84,15 @@ export type BetterFeedbackApiErrorState =
   | "auth_required"
   | "board_not_found"
   | "feedback_not_found"
+  | "attachment_not_found"
   | "status_not_found"
   | "merge_target_not_found"
   | "default_status_missing"
   | "permission_denied"
   | "scope_required"
   | "voting_disabled"
-  | "feedback_locked";
+  | "feedback_locked"
+  | "storage_required";
 
 export type BetterFeedbackApiError = {
   ok: false;
@@ -112,6 +129,14 @@ export type FeedbackCommentsPayload = {
   comments: CommentRecord[];
 };
 
+export type FeedbackAttachmentPayload = {
+  attachment: AttachmentRecord;
+};
+
+export type FeedbackAttachmentsPayload = {
+  attachments: AttachmentRecord[];
+};
+
 export type FeedbackModerationPayload = {
   feedback: FeedbackItem;
 };
@@ -135,6 +160,8 @@ const messageForFailure = (failure: FeedbackServiceFailure): string => {
       return "The requested feedback board was not found.";
     case "feedback_not_found":
       return "The requested feedback item was not found.";
+    case "attachment_not_found":
+      return "The requested attachment was not found.";
     case "default_status_missing":
       return "The requested feedback board is missing its default status.";
     case "status_not_found":
@@ -151,6 +178,8 @@ const messageForFailure = (failure: FeedbackServiceFailure): string => {
       return "Voting is disabled for this feedback board.";
     case "feedback_locked":
       return "This feedback item is locked.";
+    case "storage_adapter_missing":
+      return "BetterFeedback storage is not configured for attachments.";
   }
 };
 
@@ -193,6 +222,14 @@ export const mapFeedbackFailure = (failure: FeedbackServiceFailure): BetterFeedb
     };
   }
 
+  if (failure.reason === "storage_adapter_missing") {
+    return {
+      ok: false,
+      state: "storage_required",
+      message: messageForFailure(failure)
+    };
+  }
+
   return {
     ok: false,
     state: failure.reason,
@@ -220,10 +257,25 @@ export const mapCreateCommentResult = (
 ): BetterFeedbackApiResponse<FeedbackCommentPayload> =>
   result.ok ? { ok: true, data: { comment: result.comment } } : mapFeedbackFailure(result);
 
+export const mapCreateAttachmentResult = (
+  result: CreateAttachmentResult
+): BetterFeedbackApiResponse<FeedbackAttachmentPayload> =>
+  result.ok ? { ok: true, data: { attachment: result.attachment } } : mapFeedbackFailure(result);
+
 export const mapListCommentsResult = (
   result: ListCommentsResult
 ): BetterFeedbackApiResponse<FeedbackCommentsPayload> =>
   result.ok ? { ok: true, data: { comments: result.comments } } : mapFeedbackFailure(result);
+
+export const mapListAttachmentsResult = (
+  result: ListAttachmentsResult
+): BetterFeedbackApiResponse<FeedbackAttachmentsPayload> =>
+  result.ok ? { ok: true, data: { attachments: result.attachments } } : mapFeedbackFailure(result);
+
+export const mapGetAttachmentAccessResult = (
+  result: GetAttachmentAccessResult
+): BetterFeedbackApiResponse<FeedbackAttachmentPayload> =>
+  result.ok ? { ok: true, data: { attachment: result.attachment } } : mapFeedbackFailure(result);
 
 export const mapModerateFeedbackResult = (
   result: ModerateFeedbackResult
@@ -272,7 +324,21 @@ export const decodeCreateCommentInput = (value: unknown): CreateCommentInput | B
   return decoded.right;
 };
 
+export const decodeCreateAttachmentInput = (value: unknown): CreateAttachmentInput | BetterFeedbackApiError => {
+  const decoded = Schema.decodeUnknownEither(CreateAttachmentBodySchema)(value);
+
+  if (decoded._tag === "Left") {
+    return createInvalidRequest(String(decoded.left));
+  }
+
+  return decoded.right;
+};
+
 export const createListCommentsInput = (feedbackId: string): ListCommentsInput => ({ feedbackId });
+
+export const createListAttachmentsInput = (feedbackId: string): ListAttachmentsInput => ({ feedbackId });
+
+export const createGetAttachmentAccessInput = (attachmentId: string): GetAttachmentAccessInput => ({ attachmentId });
 
 export const decodeChangeFeedbackStatusInput = (
   value: unknown

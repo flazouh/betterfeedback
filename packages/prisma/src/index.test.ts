@@ -1,18 +1,23 @@
 import { expect, test } from "bun:test";
 import {
   changeFeedbackStatus,
+  createAttachment,
   createComment,
   createFeedback,
   createStaticPermissionAdapter,
   createStaticScopeResolver,
   createStaticUserAdapter,
+  getAttachmentAccess,
+  listAttachments,
   listComments,
   listFeedback,
   markFeedbackDuplicate,
   mergeFeedback,
   moderateFeedback,
   voteFeedback,
-  type ScopeRef
+  type ScopeRef,
+  type StorageAccessRequest,
+  type StorageUploadRequest
 } from "@betterfeedback/core";
 import {
   betterFeedbackPrisma,
@@ -26,6 +31,7 @@ type BoardRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackBoa
 type StatusRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackStatus"]["findFirst"]>>;
 type FeedbackRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackFeedback"]["create"]>>;
 type CommentRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackComment"]["create"]>>;
+type AttachmentRow = Awaited<ReturnType<BetterFeedbackPrismaClient["betterFeedbackAttachment"]["create"]>>;
 
 const createdAt = new Date("2026-06-07T00:00:00.000Z");
 
@@ -34,6 +40,7 @@ const equalJson = (left: unknown, right: unknown): boolean =>
 
 const createFakePrisma = (): BetterFeedbackPrismaClient & {
   activity: unknown[];
+  attachments: AttachmentRow[];
   comments: CommentRow[];
   feedback: NonNullable<FeedbackRow>[];
   votes: { feedbackId: string; voterId: string; value: 1 | -1 }[];
@@ -68,6 +75,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
   ];
   const feedback: NonNullable<FeedbackRow>[] = [];
   const comments: CommentRow[] = [];
+  const attachments: AttachmentRow[] = [];
   const votes: { feedbackId: string; voterId: string; value: 1 | -1 }[] = [];
   const activity: unknown[] = [];
   const withCommentCount = <T extends NonNullable<FeedbackRow>>(item: T): T => ({
@@ -84,6 +92,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
 
   return {
     activity,
+    attachments,
     comments,
     feedback,
     votes,
@@ -260,6 +269,47 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         );
       }
     },
+    betterFeedbackAttachment: {
+      async findFirst(args) {
+        const where = (args as { where: { id?: string; visibility?: string; scope: unknown } }).where;
+        return (
+          attachments.find(
+            (attachment) =>
+              (!where.id || attachment.id === where.id) &&
+              (!where.visibility || attachment.visibility === where.visibility) &&
+              equalJson(attachment.scope, where.scope)
+          ) ?? null
+        );
+      },
+      async create(args) {
+        const data = (args as { data: Record<string, unknown> }).data;
+        const row: AttachmentRow = {
+          id: `attachment_${attachments.length + 1}`,
+          feedbackId: data.feedbackId as string,
+          objectKey: data.objectKey as string,
+          fileName: data.fileName as string,
+          contentType: data.contentType as string,
+          byteSize: data.byteSize as number,
+          uploaderSnapshot: data.uploaderSnapshot ?? null,
+          scope: data.scope ?? null,
+          visibility: "visible",
+          uploadUrl: (data.uploadUrl as string | undefined) ?? null,
+          createdAt,
+          updatedAt: createdAt
+        };
+        attachments.push(row);
+        return row;
+      },
+      async findMany(args) {
+        const where = (args as { where: { feedbackId: string; visibility: string; scope: unknown } }).where;
+        return attachments.filter(
+          (attachment) =>
+            attachment.feedbackId === where.feedbackId &&
+            attachment.visibility === where.visibility &&
+            equalJson(attachment.scope, where.scope)
+        );
+      }
+    },
     betterFeedbackActivity: {
       async create(args) {
         activity.push(args);
@@ -284,6 +334,8 @@ test("generates app-owned Prisma schema with default and custom prefixes", () =>
   expect(schema).toContain("model BetterFeedbackFeedback");
   expect(schema).toContain("model BetterFeedbackVote");
   expect(schema).toContain("model BetterFeedbackAttachment");
+  expect(schema).toContain("uploadUrl      String?");
+  expect(schema).toContain("visibility     String   @default(\"visible\")");
   expect(schema).toContain("authorSnapshot Json?");
   expect(customSchema).toContain("@@map(\"acme_feedback_feedback\")");
 });
@@ -295,6 +347,8 @@ test("generates Postgres migration SQL for the MVP persistence surface", () => {
   expect(sql).toContain("CREATE TABLE \"acme_feedback_feedback\"");
   expect(sql).toContain("CREATE TABLE \"acme_feedback_activity\"");
   expect(sql).toContain("\"authorSnapshot\" jsonb");
+  expect(sql).toContain("\"uploadUrl\" text");
+  expect(sql).toContain("\"visibility\" text NOT NULL DEFAULT 'visible'");
   expect(sql).toContain("\"scope\" jsonb");
 });
 
@@ -434,6 +488,66 @@ test("persists comments through the Prisma repository contract", async () => {
     feedback: [{ id: "feedback_1", commentCount: 1 }]
   });
   expect(prisma.comments).toHaveLength(1);
+});
+
+test("persists attachments through the Prisma repository contract", async () => {
+  const prisma = createFakePrisma();
+  const repository = createPrismaBetterFeedbackRepository(prisma);
+  const config = {
+    mode: "scoped" as const,
+    repository,
+    scope: createStaticScopeResolver({ type: "team", id: "team_a" }),
+    currentUser: createStaticUserAdapter({
+      id: "user_1",
+      displayName: "Ada",
+      email: "ada@example.com"
+    }),
+    permissions: createStaticPermissionAdapter({ allow: true }),
+    storage: {
+      async createUpload(input: StorageUploadRequest) {
+        return {
+          objectKey: `feedback/${input.feedbackId}/${input.fileName}`,
+          uploadUrl: `https://storage.test/upload/${input.fileName}`
+        };
+      },
+      async getDownloadUrl(input: StorageAccessRequest) {
+        return { url: `https://storage.test/download/${input.attachment.objectKey}` };
+      },
+      async deleteObject() {}
+    }
+  };
+  const created = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Attachment from Prisma"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const attached = await createAttachment(config, {
+    feedbackId: created.feedback.id,
+    fileName: "bug.png",
+    contentType: "image/png",
+    byteSize: 42
+  });
+  const listed = await listAttachments(config, { feedbackId: created.feedback.id });
+  const access = await getAttachmentAccess(config, { attachmentId: "attachment_1" });
+
+  expect(attached).toMatchObject({
+    ok: true,
+    attachment: {
+      id: "attachment_1",
+      fileName: "bug.png",
+      uploadUrl: "https://storage.test/upload/bug.png",
+      scope: { type: "team", id: "team_a" }
+    }
+  });
+  expect(listed.ok && listed.attachments.map((attachment) => attachment.fileName)).toEqual(["bug.png"]);
+  expect(access).toMatchObject({
+    ok: true,
+    attachment: { accessUrl: "https://storage.test/download/feedback/feedback_1/bug.png" }
+  });
+  expect(prisma.attachments).toHaveLength(1);
 });
 
 test("persists moderation state through the Prisma repository contract", async () => {

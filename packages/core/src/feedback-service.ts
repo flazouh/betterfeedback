@@ -1,11 +1,15 @@
 import type { BetterFeedbackConfig } from "./config";
 import type {
+  AttachmentRecord,
   Board,
   ChangeFeedbackStatusInput,
   CommentRecord,
+  CreateAttachmentInput,
   CreateCommentInput,
   CreateFeedbackInput,
   FeedbackItem,
+  GetAttachmentAccessInput,
+  ListAttachmentsInput,
   ListCommentsInput,
   ListFeedbackInput,
   MarkFeedbackDuplicateInput,
@@ -34,6 +38,8 @@ export type FeedbackServiceFailure =
   | { ok: false; reason: "current_user_required" }
   | { ok: false; reason: "voting_disabled" }
   | { ok: false; reason: "feedback_locked" }
+  | { ok: false; reason: "storage_adapter_missing" }
+  | { ok: false; reason: "attachment_not_found" }
   | { ok: false; reason: "status_not_found" }
   | { ok: false; reason: "merge_target_not_found" }
   | { ok: false; reason: "scope_resolution_failed"; detail: ScopeResolution }
@@ -80,6 +86,44 @@ export type ListCommentsResult =
   | Extract<
       FeedbackServiceFailure,
       { reason: "feedback_not_found" | "board_not_found" | "scope_resolution_failed" | "permission_denied" }
+    >;
+
+export type CreateAttachmentResult =
+  | { ok: true; attachment: AttachmentRecord }
+  | Extract<
+      FeedbackServiceFailure,
+      {
+        reason:
+          | "feedback_not_found"
+          | "board_not_found"
+          | "current_user_required"
+          | "feedback_locked"
+          | "storage_adapter_missing"
+          | "scope_resolution_failed"
+          | "permission_denied";
+      }
+    >;
+
+export type ListAttachmentsResult =
+  | { ok: true; attachments: AttachmentRecord[] }
+  | Extract<
+      FeedbackServiceFailure,
+      { reason: "feedback_not_found" | "board_not_found" | "scope_resolution_failed" | "permission_denied" }
+    >;
+
+export type GetAttachmentAccessResult =
+  | { ok: true; attachment: AttachmentRecord }
+  | Extract<
+      FeedbackServiceFailure,
+      {
+        reason:
+          | "attachment_not_found"
+          | "feedback_not_found"
+          | "board_not_found"
+          | "scope_resolution_failed"
+          | "permission_denied"
+          | "storage_adapter_missing";
+      }
     >;
 
 export type ModerateFeedbackResult =
@@ -129,6 +173,28 @@ const resourceForFeedback = (
     id: feedback.id,
     boardId: feedback.boardId,
     feedbackId: feedback.id,
+    visibility: board.visibility,
+    submissionMode: board.submissionMode
+  };
+
+  if (scope) {
+    resource.scope = scope;
+  }
+
+  return resource;
+};
+
+const resourceForAttachment = (
+  attachment: Pick<AttachmentRecord, "id" | "feedbackId" | "scope">,
+  feedback: Pick<FeedbackItem, "boardId">,
+  board: Pick<Board, "visibility" | "submissionMode">,
+  scope: PermissionResource["scope"]
+): PermissionResource => {
+  const resource: PermissionResource = {
+    type: "attachment",
+    id: attachment.id,
+    boardId: feedback.boardId,
+    feedbackId: attachment.feedbackId,
     visibility: board.visibility,
     submissionMode: board.submissionMode
   };
@@ -670,5 +736,168 @@ export const listComments = async (
       feedbackId: resolved.feedback.id,
       ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
     })
+  };
+};
+
+export const createAttachment = async (
+  config: FeedbackServiceConfig,
+  input: CreateAttachmentInput,
+  ctx: RequestContext = {}
+): Promise<CreateAttachmentResult> => {
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+
+  if (!resolved.ok) {
+    return resolved;
+  }
+
+  if (resolved.feedback.lockedAt) {
+    return { ok: false, reason: "feedback_locked" };
+  }
+
+  if (!config.storage) {
+    return { ok: false, reason: "storage_adapter_missing" };
+  }
+
+  const user = await config.currentUser(ctx);
+
+  if (!user) {
+    return { ok: false, reason: "current_user_required" };
+  }
+
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "attachment.upload",
+    resourceForFeedback(resolved.feedback, resolved.board, resolved.scope.scope),
+    { ...ctx, scope: resolved.scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  const upload = await config.storage.createUpload({
+    feedbackId: resolved.feedback.id,
+    fileName: input.fileName,
+    contentType: input.contentType,
+    byteSize: input.byteSize,
+    user,
+    ctx
+  });
+  const attachment = await config.repository.createAttachment({
+    feedbackId: resolved.feedback.id,
+    fileName: input.fileName,
+    contentType: input.contentType,
+    byteSize: input.byteSize,
+    objectKey: upload.objectKey,
+    uploadUrl: upload.uploadUrl,
+    uploader: snapshotUser(user),
+    ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
+  });
+
+  await config.repository.recordActivity({
+    id: eventId(),
+    name: "attachment.created",
+    actor: snapshotUser(user),
+    resource: { type: "attachment", id: attachment.id },
+    ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {}),
+    after: attachment,
+    createdAt: attachment.createdAt
+  });
+
+  return { ok: true, attachment };
+};
+
+export const listAttachments = async (
+  config: FeedbackServiceConfig,
+  input: ListAttachmentsInput,
+  ctx: RequestContext = {}
+): Promise<ListAttachmentsResult> => {
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+
+  if (!resolved.ok) {
+    return resolved;
+  }
+
+  const user = await config.currentUser(ctx);
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "feedback.view",
+    resourceForFeedback(resolved.feedback, resolved.board, resolved.scope.scope),
+    { ...ctx, scope: resolved.scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  return {
+    ok: true,
+    attachments: await config.repository.listAttachments({
+      feedbackId: resolved.feedback.id,
+      ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
+    })
+  };
+};
+
+export const getAttachmentAccess = async (
+  config: FeedbackServiceConfig,
+  input: GetAttachmentAccessInput,
+  ctx: RequestContext = {}
+): Promise<GetAttachmentAccessResult> => {
+  const scope = await resolveScope(config.mode, config.scope, ctx);
+
+  if (!scope.ok) {
+    return { ok: false, reason: "scope_resolution_failed", detail: scope };
+  }
+
+  const attachment = await config.repository.getAttachmentById(input.attachmentId, scope.scope);
+
+  if (!attachment) {
+    return { ok: false, reason: "attachment_not_found" };
+  }
+
+  const feedback = await config.repository.getFeedbackById(attachment.feedbackId, scope.scope);
+
+  if (!feedback) {
+    return { ok: false, reason: "feedback_not_found" };
+  }
+
+  const board = await config.repository.getBoardById(feedback.boardId, scope.scope);
+
+  if (!board) {
+    return { ok: false, reason: "board_not_found" };
+  }
+
+  if (!config.storage) {
+    return { ok: false, reason: "storage_adapter_missing" };
+  }
+
+  const user = await config.currentUser(ctx);
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "attachment.read",
+    resourceForAttachment(attachment, feedback, board, scope.scope),
+    { ...ctx, scope: scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  const access = await config.storage.getDownloadUrl({
+    attachment,
+    user,
+    ctx
+  });
+
+  return {
+    ok: true,
+    attachment: {
+      ...attachment,
+      accessUrl: access.url
+    }
   };
 };

@@ -1,6 +1,8 @@
 import type { ActivityEvent } from "./events";
-import type { Board, CommentRecord, FeedbackItem, Status, VoteRecord } from "./domain";
+import type { AttachmentRecord, Board, CommentRecord, FeedbackItem, Status, VoteRecord } from "./domain";
 import type {
+  AttachmentCreateRecord,
+  AttachmentListQuery,
   BetterFeedbackData,
   BetterFeedbackRepository,
   CommentCreateRecord,
@@ -54,6 +56,7 @@ export const createDefaultBetterFeedbackData = (createdAt = now()): BetterFeedba
     feedback: [],
     votes: [],
     comments: [],
+    attachments: [],
     activity: []
   };
 };
@@ -63,11 +66,13 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
 
   #feedbackSequence = 0;
   #commentSequence = 0;
+  #attachmentSequence = 0;
 
   constructor(data: BetterFeedbackData = createDefaultBetterFeedbackData()) {
     this.data = data;
     this.#feedbackSequence = data.feedback.length;
     this.#commentSequence = data.comments.length;
+    this.#attachmentSequence = data.attachments.length;
   }
 
   async getBoardBySlug(slug: string, scope?: ScopeRef | null): Promise<Board | null> {
@@ -278,6 +283,68 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
         comment.feedbackId === query.feedbackId &&
         comment.visibility === "visible" &&
         sameScope(comment.scope, query.scope)
+    );
+  }
+
+  async createAttachment(input: AttachmentCreateRecord): Promise<AttachmentRecord> {
+    const feedback = this.data.feedback.find(
+      (item) => item.id === input.feedbackId && sameScope(item.scope, input.scope)
+    );
+
+    if (!feedback) {
+      throw new Error("Feedback item not found");
+    }
+
+    const timestamp = now();
+    this.#attachmentSequence += 1;
+
+    const attachment: AttachmentRecord = {
+      id: `attachment_${this.#attachmentSequence}`,
+      feedbackId: input.feedbackId,
+      objectKey: input.objectKey,
+      fileName: input.fileName,
+      contentType: input.contentType,
+      byteSize: input.byteSize,
+      visibility: "visible",
+      createdAt: timestamp,
+      updatedAt: timestamp
+    };
+
+    if (input.uploader) {
+      attachment.uploader = input.uploader;
+    }
+
+    if (input.uploadUrl) {
+      attachment.uploadUrl = input.uploadUrl;
+    }
+
+    if (input.scope) {
+      attachment.scope = input.scope;
+    }
+
+    this.data.attachments.push(attachment);
+    feedback.updatedAt = timestamp;
+    return attachment;
+  }
+
+  async listAttachments(query: AttachmentListQuery): Promise<AttachmentRecord[]> {
+    return this.data.attachments.filter(
+      (attachment) =>
+        attachment.feedbackId === query.feedbackId &&
+        attachment.visibility === "visible" &&
+        sameScope(attachment.scope, query.scope)
+    );
+  }
+
+  async getAttachmentById(id: string, scope?: ScopeRef | null): Promise<AttachmentRecord | null> {
+    const normalizedScope = scope ?? undefined;
+    return (
+      this.data.attachments.find(
+        (attachment) =>
+          attachment.id === id &&
+          attachment.visibility === "visible" &&
+          sameScope(attachment.scope, normalizedScope)
+      ) ?? null
     );
   }
 

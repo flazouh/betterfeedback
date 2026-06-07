@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   createAuthRequired,
+  decodeCreateAttachmentInput,
   decodeChangeFeedbackStatusInput,
   decodeCreateCommentInput,
   decodeCreateFeedbackInput,
@@ -8,9 +9,12 @@ import {
   decodeMergeFeedbackInput,
   decodeModerateFeedbackInput,
   decodeVoteFeedbackInput,
+  mapCreateAttachmentResult,
   mapCreateCommentResult,
   mapCreateFeedbackResult,
   mapFeedbackFailure,
+  mapGetAttachmentAccessResult,
+  mapListAttachmentsResult,
   mapListCommentsResult,
   mapModerateFeedbackResult,
   mapVoteFeedbackResult
@@ -170,6 +174,54 @@ test("decodes and maps comment responses", () => {
   expect(mapListCommentsResult({ ok: true, comments: [comment] })).toMatchObject({
     ok: true,
     data: { comments: [{ id: "comment_1", body: "Needs repro steps" }] }
+  });
+});
+
+test("decodes and maps attachment responses", () => {
+  expect(
+    decodeCreateAttachmentInput({
+      feedbackId: "feedback_1",
+      fileName: "bug.png",
+      contentType: "image/png",
+      byteSize: 42
+    })
+  ).toEqual({
+    feedbackId: "feedback_1",
+    fileName: "bug.png",
+    contentType: "image/png",
+    byteSize: 42
+  });
+
+  const attachment = {
+    id: "attachment_1",
+    feedbackId: "feedback_1",
+    objectKey: "feedback/feedback_1/bug.png",
+    fileName: "bug.png",
+    contentType: "image/png",
+    byteSize: 42,
+    visibility: "visible" as const,
+    uploadUrl: "https://storage.test/upload/bug.png",
+    accessUrl: "https://storage.test/download/bug.png",
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  };
+
+  expect(mapCreateAttachmentResult({ ok: true, attachment })).toMatchObject({
+    ok: true,
+    data: { attachment: { id: "attachment_1", uploadUrl: "https://storage.test/upload/bug.png" } }
+  });
+  expect(mapListAttachmentsResult({ ok: true, attachments: [attachment] })).toMatchObject({
+    ok: true,
+    data: { attachments: [{ id: "attachment_1", fileName: "bug.png" }] }
+  });
+  expect(mapGetAttachmentAccessResult({ ok: true, attachment })).toMatchObject({
+    ok: true,
+    data: { attachment: { id: "attachment_1", accessUrl: "https://storage.test/download/bug.png" } }
+  });
+  expect(mapFeedbackFailure({ ok: false, reason: "storage_adapter_missing" })).toEqual({
+    ok: false,
+    state: "storage_required",
+    message: "BetterFeedback storage is not configured for attachments."
   });
 });
 

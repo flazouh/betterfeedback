@@ -123,9 +123,12 @@ model BetterFeedbackAttachment {
   byteSize       Int
   uploaderId     String?
   uploaderSnapshot Json?
+  visibility     String   @default("visible")
+  uploadUrl      String?
   scope          Json?
   metadata       Json?
   createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   @@index([feedbackId])
   @@map("${prefix}attachments")

@@ -1,5 +1,6 @@
 export type {
   BetterFeedbackClient,
+  BetterFeedbackAttachmentRequest,
   BetterFeedbackClientOptions,
   BetterFeedbackCommentRequest,
   BetterFeedbackCreateRequest,

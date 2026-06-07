@@ -1,5 +1,5 @@
 import type { ActivityEvent } from "./events";
-import type { Board, CommentRecord, FeedbackItem, Status, VoteRecord, VoteValue } from "./domain";
+import type { AttachmentRecord, Board, CommentRecord, FeedbackItem, Status, VoteRecord, VoteValue } from "./domain";
 import type { ScopeRef } from "./scope";
 
 export type FeedbackCreateRecord = {
@@ -38,6 +38,22 @@ export type CommentListQuery = {
   scope?: ScopeRef;
 };
 
+export type AttachmentCreateRecord = {
+  feedbackId: string;
+  objectKey: string;
+  fileName: string;
+  contentType: string;
+  byteSize: number;
+  uploader?: AttachmentRecord["uploader"];
+  uploadUrl?: string;
+  scope?: ScopeRef;
+};
+
+export type AttachmentListQuery = {
+  feedbackId: string;
+  scope?: ScopeRef;
+};
+
 export type FeedbackUpdateRecord = {
   feedbackId: string;
   scope?: ScopeRef;
@@ -60,6 +76,9 @@ export type BetterFeedbackRepository = {
   setVote(input: VoteSetRecord): Promise<FeedbackItem>;
   createComment(input: CommentCreateRecord): Promise<CommentRecord>;
   listComments(query: CommentListQuery): Promise<CommentRecord[]>;
+  createAttachment(input: AttachmentCreateRecord): Promise<AttachmentRecord>;
+  listAttachments(query: AttachmentListQuery): Promise<AttachmentRecord[]>;
+  getAttachmentById(id: string, scope?: ScopeRef | null): Promise<AttachmentRecord | null>;
   recordActivity(event: ActivityEvent): Promise<void>;
 };
 
@@ -69,5 +88,6 @@ export type BetterFeedbackData = {
   feedback: FeedbackItem[];
   votes: VoteRecord[];
   comments: CommentRecord[];
+  attachments: AttachmentRecord[];
   activity: ActivityEvent[];
 };

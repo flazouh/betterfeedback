@@ -191,6 +191,15 @@ export const repository: BetterFeedbackRepository = {
   async listComments() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
+  async createAttachment() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async listAttachments() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async getAttachmentById() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
   async recordActivity() {
     throw new Error("BetterFeedback repository is not wired yet");
   }

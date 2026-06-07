@@ -2,7 +2,7 @@
 
 Attachment storage is intentionally host-owned.
 
-The current runtime focuses on feedback, voting, comments, routes, Prisma, and UI. Storage is already represented as an adapter boundary so attachment support can be added without moving files into a BetterFeedback-owned service.
+The current runtime supports attachment metadata and permission-gated access through a host-owned storage adapter. BetterFeedback does not move files into a BetterFeedback-owned service.
 
 ```ts
 import type { StorageAdapter } from "@betterfeedback/core";
@@ -25,8 +25,8 @@ export const storage: StorageAdapter = {
 Production rules for future attachment-enabled installs:
 
 - The host owns the bucket, object keys, CDN policy, and signed URL behavior.
+- BetterFeedback stores metadata, while file bytes remain in the host storage provider.
 - Private or internal feedback must not use permanently public file URLs.
 - Upload validation should include MIME type, size, file kind, and per-feedback or per-comment limits.
-- Download/delete decisions should receive current user, permission resource, and scope context.
+- Download decisions receive current user, permission resource, and scope context before returning access URLs.
 - Doctor should warn when attachments are enabled without a storage adapter and safe access policy.
-

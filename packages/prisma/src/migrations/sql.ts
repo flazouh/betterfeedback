@@ -94,9 +94,12 @@ CREATE TABLE "${prefix}attachments" (
   "byteSize" integer NOT NULL,
   "uploaderId" text,
   "uploaderSnapshot" jsonb,
+  "visibility" text NOT NULL DEFAULT 'visible',
+  "uploadUrl" text,
   "scope" jsonb,
   "metadata" jsonb,
-  "createdAt" timestamptz NOT NULL DEFAULT now()
+  "createdAt" timestamptz NOT NULL DEFAULT now(),
+  "updatedAt" timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE "${prefix}notification_preferences" (

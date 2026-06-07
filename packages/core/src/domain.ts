@@ -83,6 +83,24 @@ export type CommentRecord = {
   updatedAt: string;
 };
 
+export type AttachmentVisibility = "visible" | "deleted";
+
+export type AttachmentRecord = {
+  id: string;
+  feedbackId: string;
+  objectKey: string;
+  fileName: string;
+  contentType: string;
+  byteSize: number;
+  uploader?: UserSnapshot;
+  visibility: AttachmentVisibility;
+  scope?: ScopeRef;
+  uploadUrl?: string;
+  accessUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type CreateFeedbackInput = {
   boardSlug: string;
   title: string;
@@ -106,6 +124,21 @@ export type CreateCommentInput = {
 
 export type ListCommentsInput = {
   feedbackId: string;
+};
+
+export type CreateAttachmentInput = {
+  feedbackId: string;
+  fileName: string;
+  contentType: string;
+  byteSize: number;
+};
+
+export type ListAttachmentsInput = {
+  feedbackId: string;
+};
+
+export type GetAttachmentAccessInput = {
+  attachmentId: string;
 };
 
 export type ChangeFeedbackStatusInput = {

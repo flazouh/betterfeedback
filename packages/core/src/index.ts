@@ -1,17 +1,23 @@
 export type { CurrentUserAdapter, BetterFeedbackAdapters, EventSink, NotificationAdapter, RateLimitAdapter, StorageAdapter } from "./adapters";
+export type { StorageAccessRequest, StorageAccessResult, StorageUploadRequest, StorageUploadResult } from "./adapters";
 export type { BetterFeedbackConfig, PrivacyConfig } from "./config";
 export { ScopeModeSchema, validateScopeMode } from "./config";
 export type { RequestContext } from "./context";
 export type {
   Board,
   BoardVisibility,
+  AttachmentRecord,
+  AttachmentVisibility,
   ChangeFeedbackStatusInput,
   CommentRecord,
   CommentVisibility,
+  CreateAttachmentInput,
   CreateCommentInput,
   CreateFeedbackInput,
+  GetAttachmentAccessInput,
   FeedbackItem,
   FeedbackVisibility,
+  ListAttachmentsInput,
   ListFeedbackInput,
   ListCommentsInput,
   MarkFeedbackDuplicateInput,
@@ -29,18 +35,24 @@ export type {
 export type { ActivityEvent, ActivityEventName, ActivityResourceRef } from "./events";
 export type {
   CreateFeedbackResult,
+  CreateAttachmentResult,
   CreateCommentResult,
   FeedbackServiceConfig,
   FeedbackServiceFailure,
+  GetAttachmentAccessResult,
+  ListAttachmentsResult,
   ListCommentsResult,
   ListFeedbackResult,
   ModerateFeedbackResult,
   VoteFeedbackResult
 } from "./feedback-service";
 export {
+  createAttachment,
   changeFeedbackStatus,
   createComment,
   createFeedback,
+  getAttachmentAccess,
+  listAttachments,
   listComments,
   listFeedback,
   markFeedbackDuplicate,
@@ -53,8 +65,11 @@ export type {
   BetterFeedbackApiErrorState,
   BetterFeedbackApiResponse,
   BetterFeedbackApiSuccess,
+  CreateAttachmentBody,
   CreateFeedbackBody,
   ChangeFeedbackStatusBody,
+  FeedbackAttachmentPayload,
+  FeedbackAttachmentsPayload,
   FeedbackCommentPayload,
   FeedbackCommentsPayload,
   FeedbackCreatePayload,
@@ -67,16 +82,20 @@ export type {
 } from "./http";
 export {
   ChangeFeedbackStatusBodySchema,
+  CreateAttachmentBodySchema,
   CreateFeedbackBodySchema,
   CreateCommentBodySchema,
   MarkFeedbackDuplicateBodySchema,
   MergeFeedbackBodySchema,
   ModerateFeedbackBodySchema,
   VoteFeedbackBodySchema,
+  createGetAttachmentAccessInput,
   createAuthRequired,
   createInvalidRequest,
+  createListAttachmentsInput,
   createListFeedbackInput,
   createListCommentsInput,
+  decodeCreateAttachmentInput,
   decodeCreateCommentInput,
   decodeCreateFeedbackInput,
   decodeChangeFeedbackStatusInput,
@@ -84,10 +103,13 @@ export {
   decodeMergeFeedbackInput,
   decodeModerateFeedbackInput,
   decodeVoteFeedbackInput,
+  mapCreateAttachmentResult,
   mapModerateFeedbackResult,
   mapCreateFeedbackResult,
   mapCreateCommentResult,
   mapFeedbackFailure,
+  mapGetAttachmentAccessResult,
+  mapListAttachmentsResult,
   mapListCommentsResult,
   mapListFeedbackResult,
   mapVoteFeedbackResult
@@ -105,6 +127,8 @@ export { evaluatePermission } from "./permissions";
 export type {
   BetterFeedbackData,
   BetterFeedbackRepository,
+  AttachmentCreateRecord,
+  AttachmentListQuery,
   CommentCreateRecord,
   CommentListQuery,
   FeedbackCreateRecord,

@@ -1,6 +1,8 @@
 import type {
   BetterFeedbackApiError,
   BetterFeedbackApiResponse,
+  FeedbackAttachmentPayload,
+  FeedbackAttachmentsPayload,
   FeedbackCommentPayload,
   FeedbackCommentsPayload,
   FeedbackCreatePayload,
@@ -38,6 +40,13 @@ export type BetterFeedbackCommentRequest = {
   body: string;
 };
 
+export type BetterFeedbackAttachmentRequest = {
+  feedbackId: string;
+  fileName: string;
+  contentType: string;
+  byteSize: number;
+};
+
 export type BetterFeedbackStatusRequest = {
   feedbackId: string;
   statusId: string;
@@ -68,6 +77,9 @@ export type BetterFeedbackClient = {
   merge(input: BetterFeedbackMergeRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
   listComments(feedbackId: string): Promise<BetterFeedbackApiResponse<FeedbackCommentsPayload>>;
   comment(input: BetterFeedbackCommentRequest): Promise<BetterFeedbackApiResponse<FeedbackCommentPayload>>;
+  createAttachment(input: BetterFeedbackAttachmentRequest): Promise<BetterFeedbackApiResponse<FeedbackAttachmentPayload>>;
+  listAttachments(feedbackId: string): Promise<BetterFeedbackApiResponse<FeedbackAttachmentsPayload>>;
+  getAttachmentAccess(attachmentId: string): Promise<BetterFeedbackApiResponse<FeedbackAttachmentPayload>>;
 };
 
 const invalidResponse = (detail: unknown): BetterFeedbackApiError => ({
@@ -199,6 +211,39 @@ export const createBetterFeedbackClient = (
             "content-type": "application/json"
           },
           body: JSON.stringify(input)
+        })
+      );
+    },
+
+    async createAttachment(input) {
+      return parseJson<FeedbackAttachmentPayload>(
+        await fetcher(endpoint, {
+          method: "PUT",
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify(input)
+        })
+      );
+    },
+
+    async listAttachments(feedbackId) {
+      const url = `${endpoint}?feedbackId=${encodeURIComponent(feedbackId)}&attachments=1`;
+      return parseJson<FeedbackAttachmentsPayload>(
+        await fetcher(url, {
+          method: "GET",
+          headers: { accept: "application/json" }
+        })
+      );
+    },
+
+    async getAttachmentAccess(attachmentId) {
+      const url = `${endpoint}?attachmentId=${encodeURIComponent(attachmentId)}`;
+      return parseJson<FeedbackAttachmentPayload>(
+        await fetcher(url, {
+          method: "GET",
+          headers: { accept: "application/json" }
         })
       );
     }
