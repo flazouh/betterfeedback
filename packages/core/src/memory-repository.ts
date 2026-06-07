@@ -10,6 +10,7 @@ import type {
   FeedbackCreateRecord,
   FeedbackListQuery,
   FeedbackUpdateRecord,
+  VoteListQuery,
   VoteSetRecord
 } from "./repository";
 import type { ScopeRef } from "./scope";
@@ -240,6 +241,12 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
       ...this.#withResponseState(item, { scope: input.scope }),
       currentUserVote: input.value
     };
+  }
+
+  async listVotes(query: VoteListQuery): Promise<VoteRecord[]> {
+    return this.data.votes.filter(
+      (vote) => vote.feedbackId === query.feedbackId && sameScope(vote.scope, query.scope)
+    );
   }
 
   async createComment(input: CommentCreateRecord): Promise<CommentRecord> {

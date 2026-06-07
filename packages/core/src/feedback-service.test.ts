@@ -652,6 +652,159 @@ test("sends status-change notification to the feedback author without blocking m
   ]);
 });
 
+test("sends status-change notification to author voters and commenters", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.statuses.push({
+    id: "status_planned",
+    boardId: "board_default",
+    name: "Planned",
+    key: "planned",
+    position: 1,
+    isDefault: false,
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  const created = await createFeedback(createConfig({ repository }), {
+    boardSlug: "feedback",
+    title: "Notify everyone involved"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  await voteFeedback(
+    createConfig({
+      repository,
+      currentUser: createStaticUserAdapter({
+        id: "voter_1",
+        displayName: "Voter",
+        email: "voter@example.com"
+      })
+    }),
+    { feedbackId: created.feedback.id, value: 1 }
+  );
+  await createComment(
+    createConfig({
+      repository,
+      currentUser: createStaticUserAdapter({
+        id: "commenter_1",
+        displayName: "Commenter",
+        email: "commenter@example.com"
+      })
+    }),
+    { feedbackId: created.feedback.id, body: "Following this." }
+  );
+
+  const notifications: unknown[] = [];
+  const statusChanged = await changeFeedbackStatus(
+    createConfig({
+      repository,
+      currentUser: createStaticUserAdapter({
+        id: "moderator_1",
+        displayName: "Moderator",
+        email: "mod@example.com"
+      }),
+      notifications: {
+        async send(input) {
+          notifications.push(input);
+          return { id: "email_1" };
+        }
+      }
+    }),
+    { feedbackId: created.feedback.id, statusId: "status_planned" }
+  );
+
+  expect(statusChanged).toMatchObject({ ok: true, feedback: { statusId: "status_planned" } });
+  expect(notifications).toMatchObject([
+    {
+      event: "feedback.status_changed",
+      recipients: [
+        { id: "user_1", email: "ada@example.com", displayName: "Ada" },
+        { id: "voter_1", email: "voter@example.com", displayName: "Voter" },
+        { id: "commenter_1", email: "commenter@example.com", displayName: "Commenter" }
+      ]
+    }
+  ]);
+});
+
+test("sends merge notification to participants from both affected feedback items", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const source = await createFeedback(createConfig({ repository }), {
+    boardSlug: "feedback",
+    title: "Source idea"
+  });
+  const target = await createFeedback(
+    createConfig({
+      repository,
+      currentUser: createStaticUserAdapter({
+        id: "target_author",
+        displayName: "Target Author",
+        email: "target@example.com"
+      })
+    }),
+    { boardSlug: "feedback", title: "Target idea" }
+  );
+
+  expect(source.ok).toBe(true);
+  expect(target.ok).toBe(true);
+  if (!source.ok || !target.ok) return;
+
+  await createComment(
+    createConfig({
+      repository,
+      currentUser: createStaticUserAdapter({
+        id: "commenter_1",
+        displayName: "Commenter",
+        email: "commenter@example.com"
+      })
+    }),
+    { feedbackId: source.feedback.id, body: "This should merge." }
+  );
+  await voteFeedback(
+    createConfig({
+      repository,
+      currentUser: createStaticUserAdapter({
+        id: "target_voter",
+        displayName: "Target Voter",
+        email: "target-voter@example.com"
+      })
+    }),
+    { feedbackId: target.feedback.id, value: 1 }
+  );
+
+  const notifications: unknown[] = [];
+  const merged = await mergeFeedback(
+    createConfig({
+      repository,
+      currentUser: createStaticUserAdapter({
+        id: "moderator_1",
+        displayName: "Moderator",
+        email: "mod@example.com"
+      }),
+      notifications: {
+        async send(input) {
+          notifications.push(input);
+          return { id: "email_1" };
+        }
+      }
+    }),
+    { feedbackId: source.feedback.id, targetFeedbackId: target.feedback.id }
+  );
+
+  expect(merged).toMatchObject({ ok: true, feedback: { mergedIntoId: target.feedback.id } });
+  expect(notifications).toMatchObject([
+    {
+      event: "feedback.merged",
+      recipients: [
+        { id: "user_1", email: "ada@example.com", displayName: "Ada" },
+        { id: "commenter_1", email: "commenter@example.com", displayName: "Commenter" },
+        { id: "target_author", email: "target@example.com", displayName: "Target Author" },
+        { id: "target_voter", email: "target-voter@example.com", displayName: "Target Voter" }
+      ]
+    }
+  ]);
+});
+
 test("filters notification recipients through preference adapter", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   repository.data.statuses.push({

@@ -76,7 +76,16 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
   const feedback: NonNullable<FeedbackRow>[] = [];
   const comments: CommentRow[] = [];
   const attachments: AttachmentRow[] = [];
-  const votes: { feedbackId: string; voterId: string; value: 1 | -1 }[] = [];
+  const votes: {
+    id: string;
+    feedbackId: string;
+    voterId: string;
+    voterSnapshot: unknown | null;
+    value: 1 | -1;
+    scope: unknown | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }[] = [];
   const activity: unknown[] = [];
   const withCommentCount = <T extends NonNullable<FeedbackRow>>(item: T): T => ({
     ...item,
@@ -202,8 +211,8 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
       async upsert(args) {
         const input = args as {
           where: { feedbackId_voterId: { feedbackId: string; voterId: string } };
-          create: { feedbackId: string; voterId: string; value: 1 | -1 };
-          update: { value: 1 | -1 };
+          create: { feedbackId: string; voterId: string; value: 1 | -1; voterSnapshot?: unknown; scope?: unknown };
+          update: { value: 1 | -1; voterSnapshot?: unknown; scope?: unknown };
         };
         const existing = votes.find(
           (vote) =>
@@ -213,11 +222,19 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
 
         if (existing) {
           existing.value = input.update.value;
+          existing.voterSnapshot = input.update.voterSnapshot ?? existing.voterSnapshot;
+          existing.scope = input.update.scope ?? existing.scope;
+          existing.updatedAt = new Date();
         } else {
           votes.push({
+            id: `vote_${votes.length + 1}`,
             feedbackId: input.create.feedbackId,
             voterId: input.create.voterId,
-            value: input.create.value
+            voterSnapshot: input.create.voterSnapshot ?? null,
+            value: input.create.value,
+            scope: input.create.scope ?? null,
+            createdAt: new Date(),
+            updatedAt: new Date()
           });
         }
 

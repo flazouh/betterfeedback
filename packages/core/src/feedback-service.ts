@@ -246,6 +246,53 @@ const recipientFromSnapshot = (user: FeedbackItem["author"]): NotificationRecipi
   };
 };
 
+const uniqueRecipients = (recipients: readonly (NotificationRecipient | null)[]): NotificationRecipient[] => {
+  const seen = new Set<string>();
+  const unique: NotificationRecipient[] = [];
+
+  for (const recipient of recipients) {
+    if (!recipient) {
+      continue;
+    }
+
+    const key = recipient.id ? `id:${recipient.id}` : `email:${recipient.email.toLowerCase()}`;
+
+    if (seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    unique.push(recipient);
+  }
+
+  return unique;
+};
+
+const participantRecipients = async (
+  config: FeedbackServiceConfig,
+  feedback: FeedbackItem,
+  scope: ScopeResolution & { ok: true },
+  actor?: CurrentUser | null
+): Promise<NotificationRecipient[]> => {
+  const [votes, comments] = await Promise.all([
+    config.repository.listVotes({
+      feedbackId: feedback.id,
+      ...(scope.scope ? { scope: scope.scope } : {})
+    }),
+    config.repository.listComments({
+      feedbackId: feedback.id,
+      ...(scope.scope ? { scope: scope.scope } : {})
+    })
+  ]);
+  const actorId = actor?.id;
+
+  return uniqueRecipients([
+    recipientFromSnapshot(feedback.author),
+    ...votes.map((vote) => recipientFromSnapshot(vote.voter)),
+    ...comments.map((comment) => recipientFromSnapshot(comment.author))
+  ]).filter((recipient) => !actorId || recipient.id !== actorId);
+};
+
 const notify = async (
   config: FeedbackServiceConfig,
   input: Omit<NotificationRequest, "ctx">,
@@ -703,7 +750,7 @@ export const changeFeedbackStatus = async (
     resolved.scope,
     { statusId: status.id, statusKey: status.key }
   );
-  const statusRecipient = recipientFromSnapshot(nextFeedback.author);
+  const statusRecipients = await participantRecipients(config, nextFeedback, resolved.scope, allowed.user);
   await notify(
     config,
     {
@@ -711,7 +758,7 @@ export const changeFeedbackStatus = async (
       board: resolved.board,
       feedback: nextFeedback,
       actor: allowed.user,
-      recipients: statusRecipient && statusRecipient.id !== allowed.user.id ? [statusRecipient] : []
+      recipients: statusRecipients
     },
     ctx
   );
@@ -852,6 +899,20 @@ export const mergeFeedback = async (
     movedVotes: false,
     movedComments: false
   });
+  await notify(
+    config,
+    {
+      event: "feedback.merged",
+      board: resolved.board,
+      feedback: nextFeedback,
+      actor: allowed.user,
+      recipients: uniqueRecipients([
+        ...(await participantRecipients(config, resolved.feedback, resolved.scope, allowed.user)),
+        ...(await participantRecipients(config, target, resolved.scope, allowed.user))
+      ])
+    },
+    ctx
+  );
 
   return { ok: true, feedback: nextFeedback };
 };

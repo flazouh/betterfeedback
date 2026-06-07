@@ -16,6 +16,8 @@ import type {
   ScopeRef,
   Status,
   UserSnapshot,
+  VoteListQuery,
+  VoteRecord,
   VoteSetRecord
 } from "@betterfeedback/core";
 
@@ -77,6 +79,17 @@ type PrismaCommentRow = {
   updatedAt: Date | string;
 };
 
+type PrismaVoteRow = {
+  id: string;
+  feedbackId: string;
+  voterId: string;
+  voterSnapshot: JsonValue | null;
+  value: 1 | -1;
+  scope: JsonValue | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+};
+
 type PrismaAttachmentRow = {
   id: string;
   feedbackId: string;
@@ -105,7 +118,7 @@ type FeedbackDelegate = Delegate<PrismaFeedbackRow> & {
 type VoteDelegate = {
   upsert(args: unknown): Promise<unknown>;
   deleteMany(args: unknown): Promise<unknown>;
-  findMany(args: unknown): Promise<{ value: 1 | -1; voterId?: string }[]>;
+  findMany(args: unknown): Promise<PrismaVoteRow[]>;
 };
 
 type CommentDelegate = {
@@ -280,6 +293,27 @@ const mapComment = (row: PrismaCommentRow): CommentRecord => {
   }
 
   return comment;
+};
+
+const mapVote = (row: PrismaVoteRow): VoteRecord => {
+  const vote: VoteRecord = {
+    id: row.id,
+    feedbackId: row.feedbackId,
+    voterId: row.voterId,
+    value: row.value,
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt)
+  };
+
+  if (isUserSnapshot(row.voterSnapshot)) {
+    vote.voter = row.voterSnapshot;
+  }
+
+  if (isScopeRef(row.scope)) {
+    vote.scope = row.scope;
+  }
+
+  return vote;
 };
 
 const mapAttachment = (row: PrismaAttachmentRow): AttachmentRecord => {
@@ -516,6 +550,18 @@ export const createPrismaBetterFeedbackRepository = (
     };
 
     return prisma.$transaction ? prisma.$transaction(run) : run(prisma);
+  },
+
+  async listVotes(query: VoteListQuery) {
+    const rows = await prisma.betterFeedbackVote.findMany({
+      where: {
+        feedbackId: query.feedbackId,
+        ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
+      },
+      orderBy: [{ createdAt: "asc" }]
+    });
+
+    return rows.map(mapVote);
   },
 
   async createComment(input: CommentCreateRecord) {

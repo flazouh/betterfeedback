@@ -164,6 +164,7 @@ export type {
   CommentListQuery,
   FeedbackCreateRecord,
   FeedbackListQuery,
+  VoteListQuery,
   VoteSetRecord
 } from "./repository";
 export type { ScopeMode, ScopeRef, ScopeResolution, ScopeResolver, ScopeType } from "./scope";
