@@ -45,6 +45,7 @@ Then give the prompt files to your coding agent, wire the host app's current use
 See [docs/install/next-prisma-shadcn.md](docs/install/next-prisma-shadcn.md).
 
 Privacy defaults are documented in [docs/security/privacy.md](docs/security/privacy.md).
+Import/export behavior is documented in [docs/reference/import-export.md](docs/reference/import-export.md).
 
 ## App-Owned Is The Moat
 

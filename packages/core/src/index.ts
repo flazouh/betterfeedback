@@ -126,6 +126,13 @@ export {
   mapListFeedbackResult,
   mapVoteFeedbackResult
 } from "./http";
+export type {
+  BetterFeedbackExportPayload,
+  ExportBetterFeedbackDataOptions,
+  ImportDryRunIssue,
+  ImportDryRunReport
+} from "./import-export";
+export { dryRunImportBetterFeedbackData, exportBetterFeedbackData } from "./import-export";
 export { createDefaultBetterFeedbackData, InMemoryBetterFeedbackRepository } from "./memory-repository";
 export type {
   PermissionAction,
