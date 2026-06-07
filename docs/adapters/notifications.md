@@ -9,6 +9,7 @@ Current notification events:
 - `feedback.created`
 - `comment.created`
 - `feedback.status_changed`
+- `feedback.merged`
 
 The first provider adapter is `@betterfeedback/resend`:
 
@@ -30,3 +31,46 @@ Production rules:
 - Keep unsubscribe and manage-preference routes host-owned.
 - Do not expose private feedback details unless the recipient is authorized.
 - Treat provider errors as non-blocking and observable.
+
+## Preferences And Unsubscribe Links
+
+Add `notificationPreferences` to the BetterFeedback config when the app stores per-recipient
+preferences. The adapter runs before provider delivery and can suppress a recipient without blocking
+the feedback write:
+
+```ts
+export const notificationPreferences: NotificationPreferenceAdapter = async (input) => {
+  const preference = await db.notificationPreference.findUnique({
+    where: {
+      userId_boardId_channel: {
+        userId: input.recipient.id,
+        boardId: input.board.id,
+        channel: input.channel
+      }
+    }
+  });
+
+  return preference?.enabled === false ? { allow: false, reason: "unsubscribed" } : { allow: true };
+};
+```
+
+Use `signNotificationPreferenceToken` and `verifyNotificationPreferenceToken` for host-owned
+unsubscribe/manage routes:
+
+```ts
+const token = await signNotificationPreferenceToken(
+  {
+    action: "unsubscribe",
+    recipientId: user.id,
+    channel: "email",
+    boardId: board.id,
+    feedbackId: feedback.id,
+    expiresAt: expiresAt.toISOString()
+  },
+  env.BETTERFEEDBACK_NOTIFICATION_SECRET
+);
+```
+
+Tokens are signed, recipient-bound, and scoped to an item or board. Verifying a token must only
+change that recipient's matching item or board preference. Do not render private feedback details
+from an unsubscribe link until the host app has authorized the viewer.

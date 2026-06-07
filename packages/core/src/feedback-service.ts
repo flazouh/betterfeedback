@@ -256,7 +256,34 @@ const notify = async (
   }
 
   try {
-    await config.notifications.send({ ...input, ctx });
+    const recipients = config.notificationPreferences
+      ? (
+          await Promise.all(
+            input.recipients.map(async (recipient) => {
+              try {
+                const decision = await config.notificationPreferences?.({
+                  channel: "email",
+                  event: input.event,
+                  board: input.board,
+                  feedback: input.feedback,
+                  recipient,
+                  ctx
+                });
+
+                return decision?.allow === false ? null : recipient;
+              } catch {
+                return null;
+              }
+            })
+          )
+        ).filter((recipient): recipient is NotificationRecipient => recipient !== null)
+      : input.recipients;
+
+    if (recipients.length === 0) {
+      return;
+    }
+
+    await config.notifications.send({ ...input, recipients, ctx });
   } catch {
     // Notifications must never block feedback writes.
   }

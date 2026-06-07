@@ -396,13 +396,15 @@ Agent task:
 1. Replace \`betterfeedback/notifications.ts\` with \`createResendNotificationAdapter(...)\` from \`@betterfeedback/resend\` or the host app's notification adapter.
 2. Keep missing provider credentials non-blocking; feedback writes must still succeed when email is disabled.
 3. Verify status-change notifications only go to intended recipients.
-4. Add a small test proving notification provider failures do not block feedback creation or moderation.
-5. Rerun \`betterfeedback doctor\`.
+4. If email is enabled, add a \`notificationPreferences\` adapter that suppresses unsubscribed recipients before provider delivery.
+5. Build host-owned unsubscribe/manage routes with \`signNotificationPreferenceToken\` and \`verifyNotificationPreferenceToken\` from \`@betterfeedback/core\`.
+6. Add a small test proving notification provider failures do not block feedback creation or moderation, and that an unsubscribed recipient does not receive email.
+7. Rerun \`betterfeedback doctor\`.
 
 Constraints:
 
 - Do not expose private feedback details in email before the host app has authorized recipients.
-- Keep unsubscribe/manage-link routing host-owned.
+- Keep unsubscribe/manage-link routing host-owned and recipient-bound.
 - Keep secrets in the app's existing environment/config system.
 `;
 

@@ -68,6 +68,25 @@ export type NotificationAdapter = {
   send(input: NotificationRequest): Promise<NotificationResult>;
 };
 
+export type NotificationChannel = "email";
+
+export type NotificationPreferenceRequest = {
+  channel: NotificationChannel;
+  event: NotificationRequest["event"];
+  board: Board;
+  feedback: FeedbackItem;
+  recipient: NotificationRecipient;
+  ctx: RequestContext;
+};
+
+export type NotificationPreferenceDecision =
+  | { allow: true; reason?: string }
+  | { allow: false; reason?: string };
+
+export type NotificationPreferenceAdapter = (
+  input: NotificationPreferenceRequest
+) => Promise<NotificationPreferenceDecision>;
+
 export type RateLimitRequest = {
   action: PermissionAction;
   resource: PermissionResource;
@@ -91,6 +110,7 @@ export type BetterFeedbackAdapters = {
   scope?: ScopeResolver;
   storage?: StorageAdapter;
   notifications?: NotificationAdapter;
+  notificationPreferences?: NotificationPreferenceAdapter;
   rateLimit?: RateLimitAdapter;
   events?: EventSink;
 };

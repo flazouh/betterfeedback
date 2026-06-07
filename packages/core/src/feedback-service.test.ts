@@ -652,6 +652,54 @@ test("sends status-change notification to the feedback author without blocking m
   ]);
 });
 
+test("filters notification recipients through preference adapter", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.statuses.push({
+    id: "status_planned",
+    boardId: "board_default",
+    name: "Planned",
+    key: "planned",
+    position: 1,
+    isDefault: false,
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  const notifications: unknown[] = [];
+  const created = await createFeedback(createConfig({ repository }), {
+    boardSlug: "feedback",
+    title: "Respect unsubscribe"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const statusChanged = await changeFeedbackStatus(
+    createConfig({
+      repository,
+      currentUser: createStaticUserAdapter({
+        id: "moderator_1",
+        displayName: "Moderator",
+        email: "mod@example.com"
+      }),
+      notifications: {
+        async send(input) {
+          notifications.push(input);
+          return { id: "email_1" };
+        }
+      },
+      notificationPreferences: async (input) =>
+        input.recipient.id === "user_1" ? { allow: false, reason: "unsubscribed" } : { allow: true }
+    }),
+    {
+      feedbackId: created.feedback.id,
+      statusId: "status_planned"
+    }
+  );
+
+  expect(statusChanged).toMatchObject({ ok: true, feedback: { statusId: "status_planned" } });
+  expect(notifications).toEqual([]);
+});
+
 test("fails closed when moderation permission is denied", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   const created = await createFeedback(createConfig({ repository }), {

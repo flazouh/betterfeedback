@@ -3,6 +3,10 @@ export type {
   BetterFeedbackAdapters,
   EventSink,
   NotificationAdapter,
+  NotificationChannel,
+  NotificationPreferenceAdapter,
+  NotificationPreferenceDecision,
+  NotificationPreferenceRequest,
   NotificationRecipient,
   NotificationRequest,
   NotificationResult,
@@ -134,6 +138,11 @@ export type {
 } from "./import-export";
 export { dryRunImportBetterFeedbackData, exportBetterFeedbackData } from "./import-export";
 export { createDefaultBetterFeedbackData, InMemoryBetterFeedbackRepository } from "./memory-repository";
+export type {
+  NotificationPreferenceTokenPayload,
+  VerifyNotificationPreferenceTokenResult
+} from "./notifications";
+export { signNotificationPreferenceToken, verifyNotificationPreferenceToken } from "./notifications";
 export type {
   PermissionAction,
   PermissionAdapter,
