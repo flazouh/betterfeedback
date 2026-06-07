@@ -18,8 +18,10 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(result.created).toContain(".betterfeedback/manifest.json");
   expect(existsSync(manifestPath(cwd))).toBe(true);
   expect(existsSync(join(cwd, ".betterfeedback/prompts/current-user-adapter.md"))).toBe(true);
+  expect(existsSync(join(cwd, ".betterfeedback/prompts/notification-adapter.md"))).toBe(true);
   expect(existsSync(join(cwd, ".betterfeedback/prompts/rate-limit-adapter.md"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/current-user.ts"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/notifications.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/permissions.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/rate-limit.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/repository.ts"))).toBe(true);
@@ -37,6 +39,9 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(readFileSync(join(cwd, "betterfeedback/config.ts"), "utf8")).toContain("rateLimit");
   expect(readFileSync(join(cwd, ".betterfeedback/prompts/rate-limit-adapter.md"), "utf8")).toContain(
     "feedback.create"
+  );
+  expect(readFileSync(join(cwd, ".betterfeedback/prompts/notification-adapter.md"), "utf8")).toContain(
+    "createResendNotificationAdapter"
   );
   const uiPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/ui-component.md"), "utf8");
   expect(uiPrompt).toContain("BetterFeedbackWidget");

@@ -102,6 +102,13 @@ test("warns when generated setup glue is still stubbed", () => {
   });
   expect(checks).toContainEqual({
     status: "warn",
+    label: "Notifications",
+    message: "notification adapter is still disabled",
+    detail: "betterfeedback/notifications.ts",
+    fix: "Wire createResendNotificationAdapter(...) or your host app notification pipeline."
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
     label: "Repository",
     message: "repository adapter is still the generated stub",
     detail: "betterfeedback/repository.ts",
@@ -313,6 +320,12 @@ export const can: PermissionAdapter = async () => ({ allow: true });
 `
   );
   writeFileSync(
+    join(cwd, "betterfeedback/notifications.ts"),
+    `import type { NotificationAdapter } from "@betterfeedback/core";
+export const notifications: NotificationAdapter = { async send() { return { skipped: true }; } };
+`
+  );
+  writeFileSync(
     join(cwd, "betterfeedback/rate-limit.ts"),
     `import type { RateLimitAdapter } from "@betterfeedback/core";
 export const rateLimit: RateLimitAdapter = async () => ({ allow: true });
@@ -341,6 +354,11 @@ export const repository = createPrismaBetterFeedbackRepository({} as never);
     status: "pass",
     label: "Rate limits",
     message: "rate-limit adapter appears customized"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Notifications",
+    message: "notification adapter appears customized"
   });
   expect(checks).toContainEqual({
     status: "pass",

@@ -1,5 +1,5 @@
 import type { BetterFeedbackConfig } from "./config";
-import type { RateLimitDecision } from "./adapters";
+import type { NotificationRequest, NotificationRecipient, RateLimitDecision } from "./adapters";
 import type {
   AttachmentRecord,
   Board,
@@ -231,6 +231,34 @@ const checkRateLimit = async (
   return { ok: false, reason: "rate_limited", detail: decision };
 };
 
+const recipientFromSnapshot = (user: FeedbackItem["author"]): NotificationRecipient | null => {
+  if (!user?.email) {
+    return null;
+  }
+
+  return {
+    id: user.id,
+    email: user.email,
+    ...(user.displayName !== undefined ? { displayName: user.displayName } : {})
+  };
+};
+
+const notify = async (
+  config: FeedbackServiceConfig,
+  input: Omit<NotificationRequest, "ctx">,
+  ctx: RequestContext
+): Promise<void> => {
+  if (!config.notifications) {
+    return;
+  }
+
+  try {
+    await config.notifications.send({ ...input, ctx });
+  } catch {
+    // Notifications must never block feedback writes.
+  }
+};
+
 export const createFeedback = async (
   config: FeedbackServiceConfig,
   input: CreateFeedbackInput,
@@ -299,6 +327,17 @@ export const createFeedback = async (
     boardId: board.id,
     scope: scope.scope
   });
+  await notify(
+    config,
+    {
+      event: "feedback.created",
+      board,
+      feedback,
+      actor: user,
+      recipients: []
+    },
+    ctx
+  );
 
   return { ok: true, feedback };
 };
@@ -518,6 +557,19 @@ export const createComment = async (
     after: comment,
     createdAt: comment.createdAt
   });
+  const commentRecipient = recipientFromSnapshot(resolved.feedback.author);
+  await notify(
+    config,
+    {
+      event: "comment.created",
+      board: resolved.board,
+      feedback: resolved.feedback,
+      actor: user,
+      comment,
+      recipients: commentRecipient && commentRecipient.id !== user.id ? [commentRecipient] : []
+    },
+    ctx
+  );
 
   return { ok: true, comment };
 };
@@ -620,6 +672,18 @@ export const changeFeedbackStatus = async (
     nextFeedback,
     resolved.scope,
     { statusId: status.id, statusKey: status.key }
+  );
+  const statusRecipient = recipientFromSnapshot(nextFeedback.author);
+  await notify(
+    config,
+    {
+      event: "feedback.status_changed",
+      board: resolved.board,
+      feedback: nextFeedback,
+      actor: allowed.user,
+      recipients: statusRecipient && statusRecipient.id !== allowed.user.id ? [statusRecipient] : []
+    },
+    ctx
   );
 
   return { ok: true, feedback: nextFeedback };

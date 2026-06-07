@@ -1,5 +1,6 @@
 import type { RequestContext } from "./context";
-import type { AttachmentRecord } from "./domain";
+import type { ActivityEventName } from "./events";
+import type { AttachmentRecord, Board, CommentRecord, FeedbackItem } from "./domain";
 import type { PermissionAction, PermissionAdapter, PermissionResource } from "./permissions";
 import type { ScopeResolver } from "./scope";
 import type { CurrentUser } from "./users";
@@ -38,8 +39,33 @@ export type StorageAdapter = {
   deleteObject(input: { attachment: AttachmentRecord; ctx: RequestContext }): Promise<void>;
 };
 
+export type NotificationRecipient = {
+  id?: string;
+  email: string;
+  displayName?: string | null;
+};
+
+export type NotificationRequest = {
+  event: Extract<
+    ActivityEventName,
+    "feedback.created" | "comment.created" | "feedback.status_changed" | "feedback.merged"
+  >;
+  board: Board;
+  feedback: FeedbackItem;
+  actor?: CurrentUser | null;
+  comment?: CommentRecord;
+  recipients: NotificationRecipient[];
+  ctx: RequestContext;
+};
+
+export type NotificationResult = {
+  id?: string;
+  skipped?: boolean;
+  reason?: string;
+};
+
 export type NotificationAdapter = {
-  send(input: unknown): Promise<{ id?: string; skipped?: boolean }>;
+  send(input: NotificationRequest): Promise<NotificationResult>;
 };
 
 export type RateLimitRequest = {

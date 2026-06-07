@@ -77,6 +77,27 @@ test("creates feedback with an author snapshot and activity event", async () => 
   });
 });
 
+test("does not block feedback creation when notifications fail", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const result = await createFeedback(
+    createConfig({
+      repository,
+      notifications: {
+        async send() {
+          throw new Error("email provider unavailable");
+        }
+      }
+    }),
+    { boardSlug: "feedback", title: "Still create when email fails" }
+  );
+
+  expect(result).toMatchObject({
+    ok: true,
+    feedback: { title: "Still create when email fails" }
+  });
+  expect(repository.data.feedback).toHaveLength(1);
+});
+
 test("fails closed when feedback creation is denied", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   const result = await createFeedback(
@@ -512,6 +533,56 @@ test("moderates feedback status visibility lock duplicate and merge with activit
   expect(repository.data.activity.map((event) => event.name)).toContain("feedback.locked");
   expect(repository.data.activity.map((event) => event.name)).toContain("feedback.duplicate_marked");
   expect(repository.data.activity.map((event) => event.name)).toContain("feedback.merged");
+});
+
+test("sends status-change notification to the feedback author without blocking moderation", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.statuses.push({
+    id: "status_planned",
+    boardId: "board_default",
+    name: "Planned",
+    key: "planned",
+    position: 1,
+    isDefault: false,
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  const notifications: unknown[] = [];
+  const authorConfig = createConfig({ repository });
+  const created = await createFeedback(authorConfig, {
+    boardSlug: "feedback",
+    title: "Tell me when this ships"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const moderatorConfig = createConfig({
+    repository,
+    currentUser: createStaticUserAdapter({
+      id: "moderator_1",
+      displayName: "Moderator",
+      email: "mod@example.com"
+    }),
+    notifications: {
+      async send(input) {
+        notifications.push(input);
+        return { id: "email_1" };
+      }
+    }
+  });
+  const statusChanged = await changeFeedbackStatus(moderatorConfig, {
+    feedbackId: created.feedback.id,
+    statusId: "status_planned"
+  });
+
+  expect(statusChanged).toMatchObject({ ok: true, feedback: { statusId: "status_planned" } });
+  expect(notifications).toMatchObject([
+    {
+      event: "feedback.status_changed",
+      recipients: [{ id: "user_1", email: "ada@example.com", displayName: "Ada" }]
+    }
+  ]);
 });
 
 test("fails closed when moderation permission is denied", async () => {

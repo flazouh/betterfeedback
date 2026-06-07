@@ -102,6 +102,10 @@ const promptFiles = [
     purpose: "Wire host-owned rate limits for BetterFeedback write actions."
   },
   {
+    path: ".betterfeedback/prompts/notification-adapter.md",
+    purpose: "Wire optional notification delivery for BetterFeedback events."
+  },
+  {
     path: ".betterfeedback/prompts/route-handler.md",
     purpose: "Wire Next.js App Router handlers to the host app Prisma client."
   },
@@ -120,6 +124,7 @@ const adapterFiles = [
     path: "betterfeedback/config.ts",
     kind: "config",
     body: `import { currentUser } from "./current-user";
+import { notifications } from "./notifications";
 import { can } from "./permissions";
 import { rateLimit } from "./rate-limit";
 import { repository } from "./repository";
@@ -129,10 +134,24 @@ export const betterFeedbackConfig = {
   mode: "single-scope",
   repository,
   currentUser,
+  notifications,
   permissions: can,
   rateLimit,
   scope: resolveScope
 } as const;
+`
+  },
+  {
+    path: "betterfeedback/notifications.ts",
+    kind: "notification-adapter",
+    body: `import type { NotificationAdapter } from "@betterfeedback/core";
+
+export const notifications: NotificationAdapter = {
+  async send() {
+    // Replace this with createResendNotificationAdapter(...) or your app's notification pipeline.
+    return { skipped: true, reason: "BetterFeedback notifications are not wired yet" };
+  }
+};
 `
   },
   {
@@ -368,6 +387,25 @@ Constraints:
 - Do not put secrets or provider credentials in generated BetterFeedback files unless that is already the app convention.
 `;
 
+const notificationPromptBody = (): string => `# BetterFeedback Notification Setup Prompt
+
+Wire BetterFeedback events into this app's notification pipeline.
+
+Agent task:
+
+1. Replace \`betterfeedback/notifications.ts\` with \`createResendNotificationAdapter(...)\` from \`@betterfeedback/resend\` or the host app's notification adapter.
+2. Keep missing provider credentials non-blocking; feedback writes must still succeed when email is disabled.
+3. Verify status-change notifications only go to intended recipients.
+4. Add a small test proving notification provider failures do not block feedback creation or moderation.
+5. Rerun \`betterfeedback doctor\`.
+
+Constraints:
+
+- Do not expose private feedback details in email before the host app has authorized recipients.
+- Keep unsubscribe/manage-link routing host-owned.
+- Keep secrets in the app's existing environment/config system.
+`;
+
 const promptBody = (purpose: string): string => {
   if (purpose.includes("Next.js App Router")) {
     return routePromptBody();
@@ -379,6 +417,10 @@ const promptBody = (purpose: string): string => {
 
   if (purpose.includes("rate limits")) {
     return rateLimitPromptBody();
+  }
+
+  if (purpose.includes("notification")) {
+    return notificationPromptBody();
   }
 
   return `# BetterFeedback Setup Prompt

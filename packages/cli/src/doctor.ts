@@ -426,6 +426,15 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       ),
       checkStub(
         cwd,
+        "betterfeedback/notifications.ts",
+        "Notifications",
+        "BetterFeedback notifications are not wired yet",
+        "notification adapter appears customized",
+        "notification adapter is still disabled",
+        "Wire createResendNotificationAdapter(...) or your host app notification pipeline."
+      ),
+      checkStub(
+        cwd,
         "betterfeedback/repository.ts",
         "Repository",
         "BetterFeedback repository is not wired yet",

@@ -23,6 +23,8 @@ This creates:
 - `.betterfeedback/manifest.json`
 - `.betterfeedback/prompts/current-user-adapter.md`
 - `.betterfeedback/prompts/permission-adapter.md`
+- `.betterfeedback/prompts/rate-limit-adapter.md`
+- `.betterfeedback/prompts/notification-adapter.md`
 - `.betterfeedback/prompts/scope-resolver.md`
 - `.betterfeedback/prompts/route-handler.md`
 - `.betterfeedback/prompts/ui-component.md`
@@ -31,7 +33,9 @@ This creates:
 - `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql`
 - `betterfeedback/config.ts`
 - `betterfeedback/current-user.ts`
+- `betterfeedback/notifications.ts`
 - `betterfeedback/permissions.ts`
+- `betterfeedback/rate-limit.ts`
 - `betterfeedback/repository.ts`
 - `betterfeedback/route-handlers.ts`
 - `betterfeedback/components/feedback-widget.tsx`
@@ -135,7 +139,7 @@ Moderator surfaces can use the same endpoint with `?moderation=1` for permission
 bunx betterfeedback@latest doctor
 ```
 
-Doctor should pass file/schema checks and warn while app-specific glue is still stubbed. Warnings are expected until package dependencies, current user, permissions, scope, repository glue, and the app route are wired.
+Doctor should pass file/schema checks and warn while app-specific glue is still stubbed. Warnings are expected until package dependencies, current user, permissions, rate limits, notifications, scope, repository glue, and the app route are wired.
 
 For shadcn installs, doctor also inspects `components.json`. It checks whether local shadcn config
 is present, whether the style is `new-york`, whether Tailwind CSS and CSS variables are configured,
