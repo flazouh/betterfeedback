@@ -44,6 +44,7 @@ export type {
   ModerateFeedbackInput,
   NotificationPreferenceRecord,
   SemanticStatusKey,
+  SetNotificationPreferenceInput,
   Status,
   SubmissionMode,
   VoteFeedbackInput,
@@ -63,6 +64,7 @@ export type {
   ListCommentsResult,
   ListFeedbackResult,
   ModerateFeedbackResult,
+  SetNotificationPreferenceResult,
   VoteFeedbackResult
 } from "./feedback-service";
 export {
@@ -77,6 +79,7 @@ export {
   markFeedbackDuplicate,
   mergeFeedback,
   moderateFeedback,
+  setNotificationPreference,
   voteFeedback
 } from "./feedback-service";
 export type {
@@ -97,6 +100,8 @@ export type {
   MarkFeedbackDuplicateBody,
   MergeFeedbackBody,
   ModerateFeedbackBody,
+  NotificationPreferencePayload,
+  SetNotificationPreferenceBody,
   FeedbackVotePayload
 } from "./http";
 export {
@@ -107,6 +112,7 @@ export {
   MarkFeedbackDuplicateBodySchema,
   MergeFeedbackBodySchema,
   ModerateFeedbackBodySchema,
+  SetNotificationPreferenceBodySchema,
   VoteFeedbackBodySchema,
   createGetAttachmentAccessInput,
   createAuthRequired,
@@ -121,9 +127,11 @@ export {
   decodeMarkFeedbackDuplicateInput,
   decodeMergeFeedbackInput,
   decodeModerateFeedbackInput,
+  decodeSetNotificationPreferenceInput,
   decodeVoteFeedbackInput,
   mapCreateAttachmentResult,
   mapModerateFeedbackResult,
+  mapSetNotificationPreferenceResult,
   mapCreateFeedbackResult,
   mapCreateCommentResult,
   mapFeedbackFailure,

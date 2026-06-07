@@ -16,6 +16,8 @@ import type {
   MarkFeedbackDuplicateInput,
   MergeFeedbackInput,
   ModerateFeedbackInput,
+  NotificationPreferenceRecord,
+  SetNotificationPreferenceInput,
   VoteFeedbackInput
 } from "./domain";
 import type { PermissionAction, PermissionEvaluation, PermissionResource } from "./permissions";
@@ -144,6 +146,21 @@ export type ModerateFeedbackResult =
           | "current_user_required"
           | "scope_resolution_failed"
           | "permission_denied";
+      }
+    >;
+
+export type SetNotificationPreferenceResult =
+  | { ok: true; preference: NotificationPreferenceRecord }
+  | Extract<
+      FeedbackServiceFailure,
+      {
+        reason:
+          | "board_not_found"
+          | "feedback_not_found"
+          | "current_user_required"
+          | "scope_resolution_failed"
+          | "permission_denied"
+          | "rate_limited";
       }
     >;
 
@@ -955,6 +972,85 @@ export const mergeFeedback = async (
   );
 
   return { ok: true, feedback: nextFeedback };
+};
+
+export const setNotificationPreference = async (
+  config: FeedbackServiceConfig,
+  input: SetNotificationPreferenceInput,
+  ctx: RequestContext = {}
+): Promise<SetNotificationPreferenceResult> => {
+  const user = await requireCurrentUser(config, ctx);
+
+  if (!user) {
+    return { ok: false, reason: "current_user_required" };
+  }
+
+  const resolved = input.feedbackId
+    ? await resolveFeedbackResource(config, input.feedbackId, ctx)
+    : null;
+
+  if (resolved && !resolved.ok) {
+    return resolved;
+  }
+
+  const scope = resolved?.scope ?? (await resolveScope(config.mode, config.scope, ctx));
+
+  if (!scope.ok) {
+    return { ok: false, reason: "scope_resolution_failed", detail: scope };
+  }
+
+  const board = resolved?.board ?? (await config.repository.getBoardBySlug(input.boardSlug, scope.scope));
+
+  if (!board) {
+    return { ok: false, reason: "board_not_found" };
+  }
+
+  const resource: PermissionResource = {
+    type: "notification",
+    boardId: board.id,
+    ...(resolved?.feedback ? { feedbackId: resolved.feedback.id } : {}),
+    visibility: board.visibility,
+    submissionMode: board.submissionMode,
+    ...(scope.scope ? { scope: scope.scope } : {})
+  };
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "notification.manage",
+    resource,
+    { ...ctx, scope: scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  const rateLimit = await checkRateLimit(config, user, "notification.manage", resource, ctx);
+
+  if (!rateLimit.ok) {
+    return rateLimit;
+  }
+
+  const preference = await config.repository.setNotificationPreference({
+    userId: user.id,
+    channel: input.channel,
+    enabled: input.enabled,
+    boardId: board.id,
+    ...(resolved?.feedback ? { feedbackId: resolved.feedback.id } : {}),
+    ...(scope.scope ? { scope: scope.scope } : {})
+  });
+
+  await config.repository.recordActivity({
+    id: eventId(),
+    name: "notification.preference_changed",
+    actor: snapshotFor(config, user),
+    resource: { type: "notification", id: preference.id },
+    ...(scope.scope ? { scope: scope.scope } : {}),
+    after: preference,
+    createdAt: preference.updatedAt
+  });
+
+  return { ok: true, preference };
 };
 
 export const listComments = async (

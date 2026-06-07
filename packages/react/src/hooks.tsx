@@ -8,6 +8,7 @@ import type {
   BetterFeedbackDuplicateRequest,
   BetterFeedbackMergeRequest,
   BetterFeedbackModerationRequest,
+  BetterFeedbackNotificationPreferenceRequest,
   BetterFeedbackStatusRequest,
   BetterFeedbackVoteRequest
 } from "./client";
@@ -32,6 +33,7 @@ export type UseBetterFeedbackState = {
   moderate(input: BetterFeedbackModerationRequest): Promise<boolean>;
   markDuplicate(input: BetterFeedbackDuplicateRequest): Promise<boolean>;
   merge(input: BetterFeedbackMergeRequest): Promise<boolean>;
+  setNotificationPreference(input: BetterFeedbackNotificationPreferenceRequest): Promise<boolean>;
   loadComments(feedbackId: string): Promise<void>;
   comment(input: BetterFeedbackCommentRequest): Promise<boolean>;
 };
@@ -180,6 +182,21 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     [client, replaceFeedback]
   );
 
+  const setNotificationPreference = useCallback(
+    async (input: BetterFeedbackNotificationPreferenceRequest) => {
+      const result = await client.setNotificationPreference(input);
+
+      if (!result.ok) {
+        setError(result);
+        return false;
+      }
+
+      setError(null);
+      return true;
+    },
+    [client]
+  );
+
   const loadComments = useCallback(
     async (feedbackId: string) => {
       const result = await client.listComments(feedbackId);
@@ -241,6 +258,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     moderate,
     markDuplicate,
     merge,
+    setNotificationPreference,
     loadComments,
     comment
   };

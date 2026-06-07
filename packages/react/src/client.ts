@@ -10,6 +10,7 @@ import type {
   FeedbackListPayload,
   FeedbackModerationPayload,
   ModerateFeedbackAction,
+  NotificationPreferencePayload,
   FeedbackVotePayload,
   VoteValue
 } from "@betterfeedback/core";
@@ -67,6 +68,13 @@ export type BetterFeedbackMergeRequest = {
   targetFeedbackId: string;
 };
 
+export type BetterFeedbackNotificationPreferenceRequest = {
+  feedbackId?: string;
+  boardSlug?: string;
+  channel: "email";
+  enabled: boolean;
+};
+
 export type BetterFeedbackClient = {
   list(options?: { moderation?: boolean }): Promise<BetterFeedbackApiResponse<FeedbackListPayload>>;
   create(input: BetterFeedbackCreateRequest): Promise<BetterFeedbackApiResponse<FeedbackCreatePayload>>;
@@ -75,6 +83,9 @@ export type BetterFeedbackClient = {
   moderate(input: BetterFeedbackModerationRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
   markDuplicate(input: BetterFeedbackDuplicateRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
   merge(input: BetterFeedbackMergeRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
+  setNotificationPreference(
+    input: BetterFeedbackNotificationPreferenceRequest
+  ): Promise<BetterFeedbackApiResponse<NotificationPreferencePayload>>;
   listComments(feedbackId: string): Promise<BetterFeedbackApiResponse<FeedbackCommentsPayload>>;
   comment(input: BetterFeedbackCommentRequest): Promise<BetterFeedbackApiResponse<FeedbackCommentPayload>>;
   createAttachment(input: BetterFeedbackAttachmentRequest): Promise<BetterFeedbackApiResponse<FeedbackAttachmentPayload>>;
@@ -188,6 +199,22 @@ export const createBetterFeedbackClient = (
             "content-type": "application/json"
           },
           body: JSON.stringify(input)
+        })
+      );
+    },
+
+    async setNotificationPreference(input) {
+      return parseJson<NotificationPreferencePayload>(
+        await fetcher(endpoint, {
+          method: "PATCH",
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify({
+            notificationPreference: true,
+            ...input
+          })
         })
       );
     },

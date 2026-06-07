@@ -174,3 +174,10 @@ export type MergeFeedbackInput = {
   feedbackId: string;
   targetFeedbackId: string;
 };
+
+export type SetNotificationPreferenceInput = {
+  boardSlug: string;
+  feedbackId?: string;
+  channel: NotificationPreferenceRecord["channel"];
+  enabled: boolean;
+};

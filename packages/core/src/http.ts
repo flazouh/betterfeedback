@@ -14,6 +14,8 @@ import type {
   MarkFeedbackDuplicateInput,
   MergeFeedbackInput,
   ModerateFeedbackInput,
+  NotificationPreferenceRecord,
+  SetNotificationPreferenceInput,
   VoteFeedbackInput
 } from "./domain";
 import type {
@@ -26,6 +28,7 @@ import type {
   ListCommentsResult,
   ListFeedbackResult,
   ModerateFeedbackResult,
+  SetNotificationPreferenceResult,
   VoteFeedbackResult
 } from "./feedback-service";
 
@@ -72,12 +75,21 @@ export const MergeFeedbackBodySchema = Schema.Struct({
   targetFeedbackId: Schema.NonEmptyString
 });
 
+export const SetNotificationPreferenceBodySchema = Schema.Struct({
+  notificationPreference: Schema.Literal(true),
+  feedbackId: Schema.optional(Schema.NonEmptyString),
+  channel: Schema.Literal("email"),
+  enabled: Schema.Boolean,
+  boardSlug: Schema.optional(Schema.NonEmptyString)
+});
+
 export type CreateFeedbackBody = Schema.Schema.Type<typeof CreateFeedbackBodySchema>;
 export type CreateAttachmentBody = Schema.Schema.Type<typeof CreateAttachmentBodySchema>;
 export type ChangeFeedbackStatusBody = Schema.Schema.Type<typeof ChangeFeedbackStatusBodySchema>;
 export type ModerateFeedbackBody = Schema.Schema.Type<typeof ModerateFeedbackBodySchema>;
 export type MarkFeedbackDuplicateBody = Schema.Schema.Type<typeof MarkFeedbackDuplicateBodySchema>;
 export type MergeFeedbackBody = Schema.Schema.Type<typeof MergeFeedbackBodySchema>;
+export type SetNotificationPreferenceBody = Schema.Schema.Type<typeof SetNotificationPreferenceBodySchema>;
 
 export type BetterFeedbackApiErrorState =
   | "invalid_request"
@@ -140,6 +152,10 @@ export type FeedbackAttachmentsPayload = {
 
 export type FeedbackModerationPayload = {
   feedback: FeedbackItem;
+};
+
+export type NotificationPreferencePayload = {
+  preference: NotificationPreferenceRecord;
 };
 
 export const createInvalidRequest = (detail?: unknown): BetterFeedbackApiError => ({
@@ -295,6 +311,11 @@ export const mapModerateFeedbackResult = (
 ): BetterFeedbackApiResponse<FeedbackModerationPayload> =>
   result.ok ? { ok: true, data: { feedback: result.feedback } } : mapFeedbackFailure(result);
 
+export const mapSetNotificationPreferenceResult = (
+  result: SetNotificationPreferenceResult
+): BetterFeedbackApiResponse<NotificationPreferencePayload> =>
+  result.ok ? { ok: true, data: { preference: result.preference } } : mapFeedbackFailure(result);
+
 export const decodeCreateFeedbackInput = (
   value: unknown,
   fallbackBoardSlug: string
@@ -395,4 +416,22 @@ export const decodeMergeFeedbackInput = (value: unknown): MergeFeedbackInput | B
   }
 
   return decoded.right;
+};
+
+export const decodeSetNotificationPreferenceInput = (
+  value: unknown,
+  fallbackBoardSlug: string
+): SetNotificationPreferenceInput | BetterFeedbackApiError => {
+  const decoded = Schema.decodeUnknownEither(SetNotificationPreferenceBodySchema)(value);
+
+  if (decoded._tag === "Left") {
+    return createInvalidRequest(String(decoded.left));
+  }
+
+  return {
+    boardSlug: decoded.right.boardSlug ?? fallbackBoardSlug,
+    channel: decoded.right.channel,
+    enabled: decoded.right.enabled,
+    ...(decoded.right.feedbackId ? { feedbackId: decoded.right.feedbackId } : {})
+  };
 };

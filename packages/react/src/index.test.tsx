@@ -43,7 +43,20 @@ test("client lists and creates feedback through the configured endpoint", async 
         JSON.stringify({
           ok: true,
           data:
-            init?.method === "PATCH"
+            init?.method === "PATCH" && String(init.body).includes("notificationPreference")
+              ? {
+                  preference: {
+                    id: "preference_1",
+                    userId: "user_1",
+                    channel: "email",
+                    enabled: false,
+                    boardId: "board_1",
+                    feedbackId: "feedback_1",
+                    createdAt: "2026-06-07T00:00:00.000Z",
+                    updatedAt: "2026-06-07T00:00:00.000Z"
+                  }
+                }
+              : init?.method === "PATCH"
               ? {
                   feedback: {
                     ...feedbackItem,
@@ -168,6 +181,12 @@ test("client lists and creates feedback through the configured endpoint", async 
     ok: true,
     data: { feedback: { id: "feedback_1", targetFeedbackId: "feedback_2" } }
   });
+  await expect(
+    client.setNotificationPreference({ feedbackId: "feedback_1", channel: "email", enabled: false })
+  ).resolves.toMatchObject({
+    ok: true,
+    data: { preference: { id: "preference_1", enabled: false, feedbackId: "feedback_1" } }
+  });
   await expect(client.comment({ feedbackId: "feedback_1", body: "Exactly this" })).resolves.toMatchObject({
     ok: true,
     data: { comment: { id: "comment_1" } }
@@ -206,6 +225,7 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PATCH"],
+    ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PUT"],
     ["/custom-feedback?feedbackId=feedback_1", "GET"],
     ["/custom-feedback", "PUT"],
@@ -219,8 +239,16 @@ test("client lists and creates feedback through the configured endpoint", async 
   expect(calls[6]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", action: "hide" }));
   expect(calls[7]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" }));
   expect(calls[8]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", targetFeedbackId: "feedback_2" }));
-  expect(calls[9]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
-  expect(calls[11]?.init?.body).toBe(
+  expect(calls[9]?.init?.body).toBe(
+    JSON.stringify({
+      notificationPreference: true,
+      feedbackId: "feedback_1",
+      channel: "email",
+      enabled: false
+    })
+  );
+  expect(calls[10]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
+  expect(calls[12]?.init?.body).toBe(
     JSON.stringify({
       feedbackId: "feedback_1",
       fileName: "bug.png",
@@ -276,6 +304,23 @@ test("renders the starter widget shell", () => {
     },
     async merge() {
       return { ok: true as const, data: { feedback: { ...feedbackItem, mergedIntoId: "feedback_2" } } };
+    },
+    async setNotificationPreference() {
+      return {
+        ok: true as const,
+        data: {
+          preference: {
+            id: "preference_1",
+            userId: "user_1",
+            channel: "email" as const,
+            enabled: false,
+            boardId: "board_1",
+            feedbackId: "feedback_1",
+            createdAt: "2026-06-07T00:00:00.000Z",
+            updatedAt: "2026-06-07T00:00:00.000Z"
+          }
+        }
+      };
     },
     async listComments() {
       return { ok: true as const, data: { comments: [] } };

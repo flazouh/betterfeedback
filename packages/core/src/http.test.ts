@@ -8,6 +8,7 @@ import {
   decodeMarkFeedbackDuplicateInput,
   decodeMergeFeedbackInput,
   decodeModerateFeedbackInput,
+  decodeSetNotificationPreferenceInput,
   decodeVoteFeedbackInput,
   mapCreateAttachmentResult,
   mapCreateCommentResult,
@@ -17,6 +18,7 @@ import {
   mapListAttachmentsResult,
   mapListCommentsResult,
   mapModerateFeedbackResult,
+  mapSetNotificationPreferenceResult,
   mapVoteFeedbackResult
 } from "./http";
 
@@ -134,6 +136,53 @@ test("decodes vote feedback input", () => {
   expect(decodeVoteFeedbackInput({ feedbackId: "feedback_1", value: 0 })).toMatchObject({
     ok: false,
     state: "invalid_request"
+  });
+});
+
+test("decodes and maps notification preference responses", () => {
+  expect(
+    decodeSetNotificationPreferenceInput(
+      { notificationPreference: true, feedbackId: "feedback_1", channel: "email", enabled: false },
+      "feedback"
+    )
+  ).toEqual({
+    boardSlug: "feedback",
+    feedbackId: "feedback_1",
+    channel: "email",
+    enabled: false
+  });
+  expect(
+    decodeSetNotificationPreferenceInput(
+      { notificationPreference: true, channel: "email", enabled: true, boardSlug: "roadmap" },
+      "feedback"
+    )
+  ).toEqual({
+    boardSlug: "roadmap",
+    channel: "email",
+    enabled: true
+  });
+  expect(decodeSetNotificationPreferenceInput({ notificationPreference: true, enabled: false }, "feedback")).toMatchObject({
+    ok: false,
+    state: "invalid_request"
+  });
+
+  expect(
+    mapSetNotificationPreferenceResult({
+      ok: true,
+      preference: {
+        id: "preference_1",
+        userId: "user_1",
+        channel: "email",
+        enabled: false,
+        boardId: "board_1",
+        feedbackId: "feedback_1",
+        createdAt: "2026-06-07T00:00:00.000Z",
+        updatedAt: "2026-06-07T00:00:00.000Z"
+      }
+    })
+  ).toMatchObject({
+    ok: true,
+    data: { preference: { id: "preference_1", enabled: false, feedbackId: "feedback_1" } }
   });
 });
 

@@ -106,3 +106,17 @@ const token = await signNotificationPreferenceToken(
 Tokens are signed, recipient-bound, and scoped to an item or board. Verifying a token must only
 change that recipient's matching item or board preference. Do not render private feedback details
 from an unsubscribe link until the host app has authorized the viewer.
+
+The generated Next route also exposes a signed-in preference update action through the existing
+feedback endpoint:
+
+```ts
+await client.setNotificationPreference({
+  feedbackId: "feedback_123",
+  channel: "email",
+  enabled: false
+});
+```
+
+Host-owned unsubscribe routes can verify a token and call the same repository/service path with
+`enabled: false` after applying their own rate limit and authorization rules.

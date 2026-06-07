@@ -11,6 +11,7 @@ import {
   markFeedbackDuplicate,
   mergeFeedback,
   moderateFeedback,
+  setNotificationPreference,
   voteFeedback,
   type FeedbackServiceConfig
 } from "./feedback-service";
@@ -955,6 +956,58 @@ test("filters notification recipients through preference adapter", async () => {
 
   expect(statusChanged).toMatchObject({ ok: true, feedback: { statusId: "status_planned" } });
   expect(notifications).toEqual([]);
+});
+
+test("sets notification preferences with permission rate limit and activity", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const permissionCalls: unknown[] = [];
+  const rateLimitCalls: unknown[] = [];
+  const created = await createFeedback(createConfig({ repository }), {
+    boardSlug: "feedback",
+    title: "Manage notifications"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const result = await setNotificationPreference(
+    createConfig({
+      repository,
+      permissions: async (user, action, resource) => {
+        permissionCalls.push({ user, action, resource });
+        return { allow: true };
+      },
+      rateLimit: async (input) => {
+        rateLimitCalls.push(input);
+        return { allow: true };
+      }
+    }),
+    {
+      boardSlug: "feedback",
+      feedbackId: created.feedback.id,
+      channel: "email",
+      enabled: false
+    }
+  );
+
+  expect(result).toMatchObject({
+    ok: true,
+    preference: {
+      userId: "user_1",
+      boardId: "board_default",
+      feedbackId: created.feedback.id,
+      channel: "email",
+      enabled: false
+    }
+  });
+  expect(permissionCalls).toMatchObject([
+    {
+      action: "notification.manage",
+      resource: { type: "notification", boardId: "board_default", feedbackId: created.feedback.id }
+    }
+  ]);
+  expect(rateLimitCalls).toMatchObject([{ action: "notification.manage" }]);
+  expect(repository.data.activity.map((event) => event.name)).toContain("notification.preference_changed");
 });
 
 test("fails closed when moderation permission is denied", async () => {

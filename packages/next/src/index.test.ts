@@ -118,6 +118,40 @@ test("PATCH votes on feedback through the core service", async () => {
   });
 });
 
+test("PATCH stores notification preferences through the core service", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const config = createConfig({ repository });
+  const handlers = createBetterFeedbackRouteHandlers(config);
+
+  const createdResponse = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "Notification route" })
+    })
+  );
+  const created = await json(createdResponse);
+  const feedbackId = (created.data as { feedback: { id: string } }).feedback.id;
+  const response = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({
+        notificationPreference: true,
+        feedbackId,
+        channel: "email",
+        enabled: false
+      })
+    })
+  );
+
+  expect(response.status).toBe(200);
+  expect(await json(response)).toMatchObject({
+    ok: true,
+    data: { preference: { userId: "user_1", boardId: "board_default", feedbackId, enabled: false } }
+  });
+  expect(repository.data.notificationPreferences).toHaveLength(1);
+  expect(repository.data.activity.map((event) => event.name)).toContain("notification.preference_changed");
+});
+
 test("PATCH moderates feedback through the core service", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   repository.data.statuses.push({

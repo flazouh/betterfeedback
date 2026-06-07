@@ -16,6 +16,7 @@ import {
   decodeMarkFeedbackDuplicateInput,
   decodeMergeFeedbackInput,
   decodeModerateFeedbackInput,
+  decodeSetNotificationPreferenceInput,
   decodeVoteFeedbackInput,
   getAttachmentAccess,
   listAttachments,
@@ -30,9 +31,11 @@ import {
   mapListCommentsResult,
   mapListFeedbackResult,
   mapModerateFeedbackResult,
+  mapSetNotificationPreferenceResult,
   mapVoteFeedbackResult,
   mergeFeedback,
   moderateFeedback,
+  setNotificationPreference,
   voteFeedback,
   type BetterFeedbackApiResponse,
   type BetterFeedbackApiError,
@@ -43,6 +46,7 @@ import {
   type FeedbackCreatePayload,
   type FeedbackListPayload,
   type FeedbackModerationPayload,
+  type NotificationPreferencePayload,
   type FeedbackVotePayload,
   type FeedbackServiceConfig,
   type RequestContext
@@ -304,6 +308,17 @@ export const createBetterFeedbackRouteHandlers = (
 
         const result = await mergeFeedback(config, input, ctx);
         return jsonResponse(mapModerateFeedbackResult(result));
+      }
+
+      if (bodyHas(body, "notificationPreference")) {
+        const input = decodeSetNotificationPreferenceInput(body, boardSlug);
+
+        if (isApiError(input)) {
+          return jsonResponse<NotificationPreferencePayload>(input);
+        }
+
+        const result = await setNotificationPreference(config, input, ctx);
+        return jsonResponse(mapSetNotificationPreferenceResult(result));
       }
 
       const input = decodeVoteFeedbackInput(body);
