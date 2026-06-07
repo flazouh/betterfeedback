@@ -31,6 +31,37 @@ const readPackageJson = (cwd: string): PackageJson | null => {
 const hasDependency = (pkg: PackageJson, name: string): boolean =>
   Boolean(pkg.dependencies?.[name] || pkg.devDependencies?.[name]);
 
+const betterFeedbackDependencyChecks = (pkg: PackageJson): CheckResult[] => {
+  const required = [
+    "@betterfeedback/core",
+    "@betterfeedback/next",
+    "@betterfeedback/prisma",
+    "@betterfeedback/react"
+  ];
+  const missing = required.filter((name) => !hasDependency(pkg, name));
+
+  if (missing.length === 0) {
+    return [
+      {
+        status: "pass",
+        label: "Packages",
+        message: "BetterFeedback package dependencies detected",
+        detail: required.join(", ")
+      }
+    ];
+  }
+
+  return [
+    {
+      status: "warn",
+      label: "Packages",
+      message: "BetterFeedback package dependencies are missing",
+      detail: missing.join(", "),
+      fix: `Install ${missing.join(" ")} in the host app before running production builds.`
+    }
+  ];
+};
+
 const readIfExists = (cwd: string, path: string): string | null => {
   const absolutePath = join(cwd, path);
   if (!existsSync(absolutePath)) return null;
@@ -340,6 +371,8 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       message: ".betterfeedback/manifest.json is valid",
       detail: `mode: ${manifest.manifest.mode}, schema prefix: ${manifest.manifest.schemaPrefix}`
     });
+
+    checks.push(...betterFeedbackDependencyChecks(pkg));
 
     const missingGeneratedFiles = manifest.manifest.generatedFiles
       .filter((file) => !existsSync(join(cwd, file.path)))

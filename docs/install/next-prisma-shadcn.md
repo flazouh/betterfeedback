@@ -38,7 +38,17 @@ This creates:
 
 These files are intentionally app-owned after generation. Review and edit them like application code.
 
-## 2. Hand The Prompts To Your Agent
+## 2. Install Runtime Packages
+
+Install the packages used by the generated app-owned files:
+
+```bash
+bun add @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react
+```
+
+Doctor warns until these packages are present in the host app.
+
+## 3. Hand The Prompts To Your Agent
 
 Open `.betterfeedback/prompts/` and give the relevant prompt files to the coding agent working in the host app.
 
@@ -66,7 +76,7 @@ The generated prompts cover:
 - app-owned UI placement
 - doctor-driven fixes
 
-## 3. Wire The Prisma Repository
+## 4. Wire The Prisma Repository
 
 Replace the generated repository stub in `betterfeedback/repository.ts` with the Prisma adapter:
 
@@ -79,7 +89,7 @@ export const repository = createPrismaBetterFeedbackRepository(prisma);
 
 The generated Prisma artifacts include tables for boards, statuses, feedback, votes, comments, attachments, and activity. Paste or merge `.betterfeedback/prisma/schema.prisma` into the app schema and review `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql` before applying it.
 
-## 4. Wire The Route
+## 5. Wire The Route
 
 Create `app/api/betterfeedback/feedback/route.ts`:
 
@@ -101,7 +111,7 @@ Handlers:
 - `PUT /api/betterfeedback/feedback` creates a comment.
 - `PATCH /api/betterfeedback/feedback` upvotes, downvotes, or clears the current user's vote with `value: null`.
 
-## 5. Render The Widget
+## 6. Render The Widget
 
 Render the generated wrapper where users already report problems or request improvements:
 
@@ -115,13 +125,13 @@ export default function SupportPanel() {
 
 The wrapper is app-owned. Replace the starter component with local shadcn primitives when you want full visual fit.
 
-## 6. Run Doctor
+## 7. Run Doctor
 
 ```bash
 bunx betterfeedback@latest doctor
 ```
 
-Doctor should pass file/schema checks and warn while app-specific glue is still stubbed. Warnings are expected until current user, permissions, scope, repository glue, and the app route are wired.
+Doctor should pass file/schema checks and warn while app-specific glue is still stubbed. Warnings are expected until package dependencies, current user, permissions, scope, repository glue, and the app route are wired.
 
 For shadcn installs, doctor also inspects `components.json`. It checks whether local shadcn config
 is present, whether the style is `new-york`, whether Tailwind CSS and CSS variables are configured,

@@ -53,6 +53,13 @@ test("warns when generated setup glue is still stubbed", () => {
 
   expect(checks).toContainEqual({
     status: "warn",
+    label: "Packages",
+    message: "BetterFeedback package dependencies are missing",
+    detail: "@betterfeedback/core, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react",
+    fix: "Install @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react in the host app before running production builds."
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
     label: "shadcn UI",
     message: "components.json not found",
     detail: "BetterFeedback will use the Godmode/Luminar fallback widget until local shadcn primitives are wired.",
@@ -86,6 +93,30 @@ test("warns when generated setup glue is still stubbed", () => {
     message: "repository adapter is still the generated stub",
     detail: "betterfeedback/repository.ts",
     fix: "Replace the stub with createPrismaBetterFeedbackRepository(prisma)."
+  });
+});
+
+test("passes when BetterFeedback package dependencies are installed", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(
+    join(cwd, "package.json"),
+    JSON.stringify({
+      dependencies: {
+        typescript: "^5.9.3",
+        "@betterfeedback/core": "^0.0.0",
+        "@betterfeedback/next": "^0.0.0",
+        "@betterfeedback/prisma": "^0.0.0",
+        "@betterfeedback/react": "^0.0.0"
+      }
+    })
+  );
+  writeInitialManifest({ cwd });
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "pass",
+    label: "Packages",
+    message: "BetterFeedback package dependencies detected",
+    detail: "@betterfeedback/core, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react"
   });
 });
 
