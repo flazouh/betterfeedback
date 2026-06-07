@@ -908,6 +908,48 @@ test("moderates feedback status visibility lock duplicate and merge with activit
   });
 });
 
+test("moderation paths can resolve hidden feedback while normal item actions cannot", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.statuses.push({
+    id: "status_planned",
+    boardId: "board_default",
+    name: "Planned",
+    key: "planned",
+    position: 1,
+    isDefault: false,
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  const config = createConfig({ repository });
+  const created = await createFeedback(config, { boardSlug: "feedback", title: "Hidden but reviewable" });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const hidden = await moderateFeedback(config, { feedbackId: created.feedback.id, action: "hide" });
+  const deniedComment = await createComment(config, {
+    feedbackId: created.feedback.id,
+    body: "Normal users should not reach hidden feedback."
+  });
+  const statusChanged = await changeFeedbackStatus(config, {
+    feedbackId: created.feedback.id,
+    statusId: "status_planned"
+  });
+  const shown = await moderateFeedback(config, { feedbackId: created.feedback.id, action: "show" });
+
+  expect(hidden).toMatchObject({ ok: true, feedback: { visibility: "hidden" } });
+  expect(deniedComment).toEqual({ ok: false, reason: "feedback_not_found" });
+  expect(statusChanged).toMatchObject({
+    ok: true,
+    feedback: {
+      id: created.feedback.id,
+      statusId: "status_planned",
+      visibility: "hidden"
+    }
+  });
+  expect(shown).toMatchObject({ ok: true, feedback: { visibility: "visible" } });
+});
+
 test("sends status-change notification to the feedback author without blocking moderation", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   repository.data.statuses.push({

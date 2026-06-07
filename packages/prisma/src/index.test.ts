@@ -533,6 +533,14 @@ test("persists moderated submissions as hidden through the Prisma repository con
   });
   expect(listed.ok && listed.feedback.map((item) => item.title)).toEqual(["Hold this for review"]);
   expect(prisma.feedback[0]?.visibility).toBe("hidden");
+  const shown = created.ok ? await moderateFeedback(config, { feedbackId: created.feedback.id, action: "show" }) : created;
+  expect(shown).toMatchObject({
+    ok: true,
+    feedback: {
+      title: "Hold this for review",
+      visibility: "visible"
+    }
+  });
 });
 
 test("lists boards through the Prisma repository contract", async () => {

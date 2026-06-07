@@ -28,6 +28,10 @@ export type FeedbackListQuery = {
   includeModerated?: boolean;
 };
 
+export type FeedbackGetOptions = {
+  includeModerated?: boolean;
+};
+
 export type BoardListQuery = {
   scope?: ScopeRef;
 };
@@ -113,7 +117,7 @@ export type BetterFeedbackRepository = {
   getBoardById(id: string, scope?: ScopeRef | null): Promise<Board | null>;
   getDefaultStatus(boardId: string): Promise<Status | null>;
   getStatusById(id: string): Promise<Status | null>;
-  getFeedbackById(id: string, scope?: ScopeRef | null): Promise<FeedbackItem | null>;
+  getFeedbackById(id: string, scope?: ScopeRef | null, options?: FeedbackGetOptions): Promise<FeedbackItem | null>;
   createFeedback(input: FeedbackCreateRecord): Promise<FeedbackItem>;
   listFeedback(query: FeedbackListQuery): Promise<FeedbackItem[]>;
   updateFeedback(input: FeedbackUpdateRecord): Promise<FeedbackItem>;

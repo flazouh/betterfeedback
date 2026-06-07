@@ -717,7 +717,8 @@ const requireCurrentUser = async (
 const resolveFeedbackResource = async (
   config: FeedbackServiceConfig,
   feedbackId: string,
-  ctx: RequestContext
+  ctx: RequestContext,
+  options: { includeModerated?: boolean } = {}
 ): Promise<
   | { ok: true; scope: ScopeResolution & { ok: true }; feedback: FeedbackItem; board: Board }
   | Extract<FeedbackServiceFailure, { reason: "scope_resolution_failed" | "feedback_not_found" | "board_not_found" }>
@@ -728,7 +729,7 @@ const resolveFeedbackResource = async (
     return { ok: false, reason: "scope_resolution_failed", detail: scope };
   }
 
-  const feedback = await config.repository.getFeedbackById(feedbackId, scope.scope);
+  const feedback = await config.repository.getFeedbackById(feedbackId, scope.scope, options);
 
   if (!feedback) {
     return { ok: false, reason: "feedback_not_found" };
@@ -886,7 +887,7 @@ export const changeFeedbackStatus = async (
   input: ChangeFeedbackStatusInput,
   ctx: RequestContext = {}
 ): Promise<ModerateFeedbackResult> => {
-  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx, { includeModerated: true });
 
   if (!resolved.ok) {
     return resolved;
@@ -953,7 +954,7 @@ export const moderateFeedback = async (
   input: ModerateFeedbackInput,
   ctx: RequestContext = {}
 ): Promise<ModerateFeedbackResult> => {
-  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx, { includeModerated: true });
 
   if (!resolved.ok) {
     return resolved;
@@ -1001,13 +1002,15 @@ export const markFeedbackDuplicate = async (
   input: MarkFeedbackDuplicateInput,
   ctx: RequestContext = {}
 ): Promise<ModerateFeedbackResult> => {
-  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx, { includeModerated: true });
 
   if (!resolved.ok) {
     return resolved;
   }
 
-  const duplicateOf = await config.repository.getFeedbackById(input.duplicateOfId, resolved.scope.scope);
+  const duplicateOf = await config.repository.getFeedbackById(input.duplicateOfId, resolved.scope.scope, {
+    includeModerated: true
+  });
 
   if (!duplicateOf) {
     return { ok: false, reason: "merge_target_not_found" };
@@ -1044,13 +1047,15 @@ export const mergeFeedback = async (
   input: MergeFeedbackInput,
   ctx: RequestContext = {}
 ): Promise<ModerateFeedbackResult> => {
-  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx, { includeModerated: true });
 
   if (!resolved.ok) {
     return resolved;
   }
 
-  const target = await config.repository.getFeedbackById(input.targetFeedbackId, resolved.scope.scope);
+  const target = await config.repository.getFeedbackById(input.targetFeedbackId, resolved.scope.scope, {
+    includeModerated: true
+  });
 
   if (!target) {
     return { ok: false, reason: "merge_target_not_found" };

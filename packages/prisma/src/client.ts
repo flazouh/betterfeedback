@@ -480,11 +480,11 @@ export const createPrismaBetterFeedbackRepository = (
     return mapFeedback(row);
   },
 
-  async getFeedbackById(id, scope) {
+  async getFeedbackById(id, scope, getOptions) {
     const row = await prisma.betterFeedbackFeedback.findFirst({
       where: {
         id,
-        visibility: "visible",
+        ...(getOptions?.includeModerated ? {} : { visibility: "visible" }),
         scope: scopeWhere(scope ?? undefined, options.scopeJsonEquals)
       },
       include: { _count: { select: { comments: true } } }
@@ -531,7 +531,6 @@ export const createPrismaBetterFeedbackRepository = (
     const existingRow = await prisma.betterFeedbackFeedback.findFirst({
       where: {
         id: input.feedbackId,
-        visibility: "visible",
         scope: scopeWhere(input.scope, options.scopeJsonEquals)
       },
       include: { _count: { select: { comments: true } } }

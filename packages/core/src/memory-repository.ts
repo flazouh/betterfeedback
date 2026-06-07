@@ -122,9 +122,18 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
     return this.data.statuses.find((status) => status.id === id) ?? null;
   }
 
-  async getFeedbackById(id: string, scope?: ScopeRef | null): Promise<FeedbackItem | null> {
+  async getFeedbackById(
+    id: string,
+    scope?: ScopeRef | null,
+    options: { includeModerated?: boolean } = {}
+  ): Promise<FeedbackItem | null> {
     const normalizedScope = scope ?? undefined;
-    const item = this.data.feedback.find((feedback) => feedback.id === id && sameScope(feedback.scope, normalizedScope));
+    const item = this.data.feedback.find(
+      (feedback) =>
+        feedback.id === id &&
+        (options.includeModerated || feedback.visibility === "visible") &&
+        sameScope(feedback.scope, normalizedScope)
+    );
     return item ? this.#withResponseState(item, { scope: normalizedScope }) : null;
   }
 
