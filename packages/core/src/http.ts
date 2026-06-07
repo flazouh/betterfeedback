@@ -77,7 +77,11 @@ export const MarkFeedbackDuplicateBodySchema = Schema.Struct({
 
 export const MergeFeedbackBodySchema = Schema.Struct({
   feedbackId: Schema.NonEmptyString,
-  targetFeedbackId: Schema.NonEmptyString
+  targetFeedbackId: Schema.NonEmptyString,
+  sourceState: Schema.optional(Schema.Literal("soft_delete", "hide", "lock", "leave_visible")),
+  votes: Schema.optional(Schema.Literal("leave", "copy", "move")),
+  comments: Schema.optional(Schema.Literal("leave", "copy", "move")),
+  attachments: Schema.optional(Schema.Literal("leave", "copy", "move"))
 });
 
 export const SetNotificationPreferenceBodySchema = Schema.Struct({
@@ -198,6 +202,8 @@ const messageForFailure = (failure: FeedbackServiceFailure): string => {
       return "The requested feedback status was not found.";
     case "merge_target_not_found":
       return "The requested merge or duplicate target was not found.";
+    case "invalid_merge_policy":
+      return "This BetterFeedback merge policy is not supported by the current repository adapter.";
     case "current_user_required":
       return "Sign in before voting on feedback.";
     case "permission_denied":
@@ -251,6 +257,15 @@ export const mapFeedbackFailure = (failure: FeedbackServiceFailure): BetterFeedb
       ok: false,
       state: "auth_required",
       message: messageForFailure(failure)
+    };
+  }
+
+  if (failure.reason === "invalid_merge_policy") {
+    return {
+      ok: false,
+      state: "invalid_request",
+      message: messageForFailure(failure),
+      detail: failure.detail
     };
   }
 
@@ -442,7 +457,14 @@ export const decodeMergeFeedbackInput = (value: unknown): MergeFeedbackInput | B
     return createInvalidRequest(String(decoded.left));
   }
 
-  return decoded.right;
+  return {
+    feedbackId: decoded.right.feedbackId,
+    targetFeedbackId: decoded.right.targetFeedbackId,
+    ...(decoded.right.sourceState !== undefined ? { sourceState: decoded.right.sourceState } : {}),
+    ...(decoded.right.votes !== undefined ? { votes: decoded.right.votes } : {}),
+    ...(decoded.right.comments !== undefined ? { comments: decoded.right.comments } : {}),
+    ...(decoded.right.attachments !== undefined ? { attachments: decoded.right.attachments } : {})
+  };
 };
 
 export const decodeSetNotificationPreferenceInput = (

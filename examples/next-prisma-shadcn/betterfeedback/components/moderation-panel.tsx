@@ -10,13 +10,37 @@ const statuses = [
   { id: "status_planned", label: "Planned" }
 ];
 
+type MergeDraft = {
+  sourceState: "soft_delete" | "hide" | "lock" | "leave_visible";
+  votes: "leave";
+  comments: "leave";
+  attachments: "leave";
+};
+
+const defaultMergeDraft: MergeDraft = {
+  sourceState: "soft_delete",
+  votes: "leave",
+  comments: "leave",
+  attachments: "leave"
+};
+
 export const BetterFeedbackModerationPanel = () => {
   const state = useBetterFeedback({ moderation: true });
   const [targets, setTargets] = useState<Record<string, string>>({});
+  const [mergeDrafts, setMergeDrafts] = useState<Record<string, MergeDraft>>({});
   const visibleFeedback = useMemo(
     () => state.feedback.filter((item) => item.visibility !== "deleted"),
     [state.feedback]
   );
+  const updateMergeDraft = (feedbackId: string, draft: Partial<MergeDraft>) => {
+    setMergeDrafts((current) => ({
+      ...current,
+      [feedbackId]: {
+        ...(current[feedbackId] ?? defaultMergeDraft),
+        ...draft
+      }
+    }));
+  };
 
   return (
     <Card className="admin-panel">
@@ -50,6 +74,7 @@ export const BetterFeedbackModerationPanel = () => {
           <div className="admin-panel__list">
             {visibleFeedback.map((item) => {
               const targetId = targets[item.id] ?? "";
+              const mergeDraft = mergeDrafts[item.id] ?? defaultMergeDraft;
               const targetOptions = visibleFeedback.filter((candidate) => candidate.id !== item.id);
 
               return (
@@ -97,6 +122,70 @@ export const BetterFeedbackModerationPanel = () => {
                         ))}
                       </select>
                     </label>
+
+                    <div className="admin-item__merge-grid" aria-label={`Merge choices for ${item.title}`}>
+                      <label>
+                        <span>Source after merge</span>
+                        <select
+                          value={mergeDraft.sourceState}
+                          onChange={(event) =>
+                            updateMergeDraft(item.id, {
+                              sourceState: event.currentTarget.value as MergeDraft["sourceState"]
+                            })
+                          }
+                        >
+                          <option value="soft_delete">Soft delete source</option>
+                          <option value="hide">Hide source</option>
+                          <option value="lock">Lock source</option>
+                          <option value="leave_visible">Leave visible</option>
+                        </select>
+                      </label>
+
+                      <label>
+                        <span>Votes</span>
+                        <select value={mergeDraft.votes} onChange={() => updateMergeDraft(item.id, { votes: "leave" })}>
+                          <option value="leave">Leave in place</option>
+                          <option value="copy" disabled>
+                            Copy when adapter supports it
+                          </option>
+                          <option value="move" disabled>
+                            Move when adapter supports it
+                          </option>
+                        </select>
+                      </label>
+
+                      <label>
+                        <span>Comments</span>
+                        <select
+                          value={mergeDraft.comments}
+                          onChange={() => updateMergeDraft(item.id, { comments: "leave" })}
+                        >
+                          <option value="leave">Leave in place</option>
+                          <option value="copy" disabled>
+                            Copy when adapter supports it
+                          </option>
+                          <option value="move" disabled>
+                            Move when adapter supports it
+                          </option>
+                        </select>
+                      </label>
+
+                      <label>
+                        <span>Attachments</span>
+                        <select
+                          value={mergeDraft.attachments}
+                          onChange={() => updateMergeDraft(item.id, { attachments: "leave" })}
+                        >
+                          <option value="leave">Leave in place</option>
+                          <option value="copy" disabled>
+                            Copy when adapter supports it
+                          </option>
+                          <option value="move" disabled>
+                            Move when adapter supports it
+                          </option>
+                        </select>
+                      </label>
+                    </div>
 
                     <div className="admin-item__button-row">
                       <Button
@@ -181,7 +270,11 @@ export const BetterFeedbackModerationPanel = () => {
                           targetId
                             ? void state.merge({
                                 feedbackId: item.id,
-                                targetFeedbackId: targetId
+                                targetFeedbackId: targetId,
+                                sourceState: mergeDraft.sourceState,
+                                votes: mergeDraft.votes,
+                                comments: mergeDraft.comments,
+                                attachments: mergeDraft.attachments
                               })
                             : undefined
                         }

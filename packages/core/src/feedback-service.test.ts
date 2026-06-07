@@ -659,7 +659,18 @@ test("moderates feedback status visibility lock duplicate and merge with activit
   });
   const merged = await mergeFeedback(config, {
     feedbackId: source.feedback.id,
-    targetFeedbackId: target.feedback.id
+    targetFeedbackId: target.feedback.id,
+    sourceState: "soft_delete",
+    votes: "leave",
+    comments: "leave",
+    attachments: "leave"
+  });
+  const unsupportedMerge = await mergeFeedback(config, {
+    feedbackId: target.feedback.id,
+    targetFeedbackId: source.feedback.id,
+    votes: "move",
+    comments: "leave",
+    attachments: "leave"
   });
 
   expect(statusChanged).toMatchObject({ ok: true, feedback: { statusId: "status_planned" } });
@@ -677,11 +688,23 @@ test("moderates feedback status visibility lock duplicate and merge with activit
     ok: true,
     feedback: { mergedIntoId: target.feedback.id, visibility: "deleted" }
   });
+  expect(unsupportedMerge).toEqual({
+    ok: false,
+    reason: "invalid_merge_policy",
+    detail: { votes: "move", comments: "leave", attachments: "leave" }
+  });
   expect(repository.data.activity.map((event) => event.name)).toContain("feedback.status_changed");
   expect(repository.data.activity.map((event) => event.name)).toContain("feedback.hidden");
   expect(repository.data.activity.map((event) => event.name)).toContain("feedback.locked");
   expect(repository.data.activity.map((event) => event.name)).toContain("feedback.duplicate_marked");
   expect(repository.data.activity.map((event) => event.name)).toContain("feedback.merged");
+  expect(repository.data.activity.find((event) => event.name === "feedback.merged")?.metadata).toEqual({
+    targetFeedbackId: target.feedback.id,
+    sourceState: "soft_delete",
+    votes: "leave",
+    comments: "leave",
+    attachments: "leave"
+  });
 });
 
 test("sends status-change notification to the feedback author without blocking moderation", async () => {

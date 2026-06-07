@@ -333,6 +333,35 @@ test("decodes and maps moderation responses", () => {
     feedbackId: "feedback_1",
     targetFeedbackId: "feedback_2"
   });
+  expect(
+    decodeMergeFeedbackInput({
+      feedbackId: "feedback_1",
+      targetFeedbackId: "feedback_2",
+      sourceState: "hide",
+      votes: "leave",
+      comments: "leave",
+      attachments: "leave"
+    })
+  ).toEqual({
+    feedbackId: "feedback_1",
+    targetFeedbackId: "feedback_2",
+    sourceState: "hide",
+    votes: "leave",
+    comments: "leave",
+    attachments: "leave"
+  });
+  expect(
+    mapFeedbackFailure({
+      ok: false,
+      reason: "invalid_merge_policy",
+      detail: { votes: "move", comments: "leave", attachments: "leave" }
+    })
+  ).toEqual({
+    ok: false,
+    state: "invalid_request",
+    message: "This BetterFeedback merge policy is not supported by the current repository adapter.",
+    detail: { votes: "move", comments: "leave", attachments: "leave" }
+  });
 
   const feedback = {
     id: "feedback_1",

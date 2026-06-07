@@ -48,6 +48,15 @@ export type FeedbackServiceFailure =
   | { ok: false; reason: "rate_limited"; detail: Extract<RateLimitDecision, { allow: false }> }
   | { ok: false; reason: "status_not_found" }
   | { ok: false; reason: "merge_target_not_found" }
+  | {
+      ok: false;
+      reason: "invalid_merge_policy";
+      detail: {
+        votes: MergeFeedbackInput["votes"];
+        comments: MergeFeedbackInput["comments"];
+        attachments: MergeFeedbackInput["attachments"];
+      };
+    }
   | { ok: false; reason: "scope_resolution_failed"; detail: ScopeResolution }
   | { ok: false; reason: "permission_denied"; detail: PermissionEvaluation };
 
@@ -153,6 +162,7 @@ export type ModerateFeedbackResult =
           | "board_not_found"
           | "status_not_found"
           | "merge_target_not_found"
+          | "invalid_merge_policy"
           | "current_user_required"
           | "scope_resolution_failed"
           | "permission_denied";
@@ -1012,17 +1022,39 @@ export const mergeFeedback = async (
     return allowed;
   }
 
+  const votes = input.votes ?? "leave";
+  const comments = input.comments ?? "leave";
+  const attachments = input.attachments ?? "leave";
+
+  if (votes !== "leave" || comments !== "leave" || attachments !== "leave") {
+    return {
+      ok: false,
+      reason: "invalid_merge_policy",
+      detail: {
+        votes,
+        comments,
+        attachments
+      }
+    };
+  }
+
+  const sourceState = input.sourceState ?? "soft_delete";
+  const now = new Date().toISOString();
   const nextFeedback = await config.repository.updateFeedback({
     feedbackId: resolved.feedback.id,
     mergedIntoId: target.id,
-    visibility: "deleted",
+    ...(sourceState === "soft_delete" ? { visibility: "deleted" as const } : {}),
+    ...(sourceState === "hide" ? { visibility: "hidden" as const } : {}),
+    ...(sourceState === "lock" ? { lockedAt: now } : {}),
     ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
   });
 
   await recordFeedbackActivity(config, "feedback.merged", allowed.user, resolved.feedback, nextFeedback, resolved.scope, {
     targetFeedbackId: target.id,
-    movedVotes: false,
-    movedComments: false
+    sourceState,
+    votes,
+    comments,
+    attachments
   });
   const mergeNotification = {
     event: "feedback.merged" as const,

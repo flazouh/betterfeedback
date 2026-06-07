@@ -176,9 +176,17 @@ export type MarkFeedbackDuplicateInput = {
   duplicateOfId: string;
 };
 
+export type MergeSourceState = "soft_delete" | "hide" | "lock" | "leave_visible";
+
+export type MergeDataPolicy = "leave" | "copy" | "move";
+
 export type MergeFeedbackInput = {
   feedbackId: string;
   targetFeedbackId: string;
+  sourceState?: MergeSourceState;
+  votes?: MergeDataPolicy;
+  comments?: MergeDataPolicy;
+  attachments?: MergeDataPolicy;
 };
 
 export type SetNotificationPreferenceInput = {

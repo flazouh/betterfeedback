@@ -11,6 +11,8 @@ import type {
   FeedbackItem,
   FeedbackListPayload,
   FeedbackModerationPayload,
+  MergeDataPolicy,
+  MergeSourceState,
   ModerateFeedbackAction,
   NotificationPreferencePayload,
   FeedbackVotePayload,
@@ -68,6 +70,10 @@ export type BetterFeedbackDuplicateRequest = {
 export type BetterFeedbackMergeRequest = {
   feedbackId: string;
   targetFeedbackId: string;
+  sourceState?: MergeSourceState;
+  votes?: MergeDataPolicy;
+  comments?: MergeDataPolicy;
+  attachments?: MergeDataPolicy;
 };
 
 export type BetterFeedbackNotificationPreferenceRequest = {

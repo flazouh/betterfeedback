@@ -219,7 +219,16 @@ test("client lists and creates feedback through the configured endpoint", async 
     ok: true,
     data: { feedback: { id: "feedback_1", duplicateOfId: "feedback_2" } }
   });
-  await expect(client.merge({ feedbackId: "feedback_1", targetFeedbackId: "feedback_2" })).resolves.toMatchObject({
+  await expect(
+    client.merge({
+      feedbackId: "feedback_1",
+      targetFeedbackId: "feedback_2",
+      sourceState: "soft_delete",
+      votes: "leave",
+      comments: "leave",
+      attachments: "leave"
+    })
+  ).resolves.toMatchObject({
     ok: true,
     data: { feedback: { id: "feedback_1", targetFeedbackId: "feedback_2" } }
   });
@@ -284,7 +293,16 @@ test("client lists and creates feedback through the configured endpoint", async 
   expect(calls[8]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", statusId: "status_planned" }));
   expect(calls[9]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", action: "hide" }));
   expect(calls[10]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" }));
-  expect(calls[11]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", targetFeedbackId: "feedback_2" }));
+  expect(calls[11]?.init?.body).toBe(
+    JSON.stringify({
+      feedbackId: "feedback_1",
+      targetFeedbackId: "feedback_2",
+      sourceState: "soft_delete",
+      votes: "leave",
+      comments: "leave",
+      attachments: "leave"
+    })
+  );
   expect(calls[12]?.init?.body).toBe(
     JSON.stringify({
       notificationPreference: true,

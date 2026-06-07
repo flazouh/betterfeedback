@@ -598,6 +598,12 @@ code {
   gap: 8px;
 }
 
+.admin-item__merge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .admin-item__controls label span {
   color: var(--muted-foreground);
   font-size: 12px;
@@ -627,6 +633,7 @@ code {
 
   .intro,
   .workspace,
+  .admin-item__merge-grid,
   .admin-item {
     grid-template-columns: 1fr;
   }
