@@ -53,6 +53,13 @@ test("warns when generated setup glue is still stubbed", () => {
 
   expect(checks).toContainEqual({
     status: "warn",
+    label: "shadcn UI",
+    message: "components.json not found",
+    detail: "BetterFeedback will use the Godmode/Luminar fallback widget until local shadcn primitives are wired.",
+    fix: "Add shadcn/ui or adapt betterfeedback/components/feedback-widget.tsx to your existing component system."
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
     label: "Current user",
     message: "current-user adapter is still the generated stub",
     detail: "betterfeedback/current-user.ts",
@@ -71,6 +78,102 @@ test("warns when generated setup glue is still stubbed", () => {
     message: "repository adapter is still the generated stub",
     detail: "betterfeedback/repository.ts",
     fix: "Replace the stub with createPrismaBetterFeedbackRepository(prisma)."
+  });
+});
+
+test("detects Godmode-shaped shadcn UI configuration", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeFileSync(
+    join(cwd, "components.json"),
+    JSON.stringify({
+      style: "new-york",
+      rsc: false,
+      tsx: true,
+      tailwind: {
+        css: "src/styles/app.css",
+        cssVariables: true
+      },
+      aliases: {
+        components: "@/components",
+        utils: "@/lib/utils",
+        ui: "@/components/ui"
+      }
+    })
+  );
+  writeInitialManifest({ cwd });
+
+  const checks = runDoctorChecks(cwd);
+
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "shadcn UI",
+    message: "components.json detected",
+    detail: "style: new-york"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "shadcn style",
+    message: "new-york style detected"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "shadcn CSS",
+    message: "Tailwind CSS entry detected",
+    detail: "src/styles/app.css"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "shadcn tokens",
+    message: "CSS variables enabled"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "shadcn aliases",
+    message: "component aliases detected",
+    detail: "@/components/ui, @/components, @/lib/utils"
+  });
+});
+
+test("warns when shadcn config cannot prove local UI fit", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeFileSync(
+    join(cwd, "components.json"),
+    JSON.stringify({
+      style: "default",
+      tailwind: {},
+      aliases: {}
+    })
+  );
+  writeInitialManifest({ cwd });
+
+  const checks = runDoctorChecks(cwd);
+
+  expect(checks).toContainEqual({
+    status: "warn",
+    label: "shadcn style",
+    message: "shadcn style is not new-york",
+    detail: "default",
+    fix: "BetterFeedback can still work, but compare generated UI against your local shadcn style before shipping."
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
+    label: "shadcn CSS",
+    message: "Tailwind CSS entry is missing from components.json",
+    fix: "Set tailwind.css so an agent can place BetterFeedback styles beside the app's shadcn tokens."
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
+    label: "shadcn tokens",
+    message: "CSS variables are not enabled",
+    fix: "Enable shadcn CSS variables or adapt the BetterFeedback widget to hardcoded local tokens."
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
+    label: "shadcn aliases",
+    message: "component aliases are incomplete",
+    fix: "Complete components.json aliases so generated UI can import local Button, Card, Badge, and cn utilities."
   });
 });
 

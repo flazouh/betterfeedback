@@ -32,9 +32,11 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
     "export const PATCH = handlers.PATCH"
   );
-  expect(readFileSync(join(cwd, ".betterfeedback/prompts/ui-component.md"), "utf8")).toContain(
-    "BetterFeedbackWidget"
-  );
+  const uiPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/ui-component.md"), "utf8");
+  expect(uiPrompt).toContain("BetterFeedbackWidget");
+  expect(uiPrompt).toContain("components.json");
+  expect(uiPrompt).toContain("Button, Card, Badge");
+  expect(uiPrompt).toContain("Godmode/Luminar fallback starter");
 
   const manifest = readManifest(cwd);
   expect(manifest.ok).toBe(true);

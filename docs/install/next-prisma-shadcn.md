@@ -123,4 +123,10 @@ bunx betterfeedback@latest doctor
 
 Doctor should pass file/schema checks and warn while app-specific glue is still stubbed. Warnings are expected until current user, permissions, scope, and repository glue are wired.
 
+For shadcn installs, doctor also inspects `components.json`. It checks whether local shadcn config
+is present, whether the style is `new-york`, whether Tailwind CSS and CSS variables are configured,
+and whether component aliases are complete enough for an agent to import local primitives. If
+`components.json` is missing, BetterFeedback falls back to the Godmode/Luminar starter widget until
+the app owns a local UI implementation.
+
 Production-facing installs should not ignore failed checks.

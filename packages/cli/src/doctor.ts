@@ -9,6 +9,19 @@ type PackageJson = {
   workspaces?: unknown;
 };
 
+type ComponentsJson = {
+  style?: unknown;
+  tailwind?: {
+    css?: unknown;
+    cssVariables?: unknown;
+  };
+  aliases?: {
+    ui?: unknown;
+    components?: unknown;
+    utils?: unknown;
+  };
+};
+
 const readPackageJson = (cwd: string): PackageJson | null => {
   const path = join(cwd, "package.json");
   if (!existsSync(path)) return null;
@@ -22,6 +35,107 @@ const readIfExists = (cwd: string, path: string): string | null => {
   const absolutePath = join(cwd, path);
   if (!existsSync(absolutePath)) return null;
   return readFileSync(absolutePath, "utf8");
+};
+
+const readComponentsJson = (cwd: string): ComponentsJson | null => {
+  const body = readIfExists(cwd, "components.json");
+  if (!body) return null;
+  return JSON.parse(body) as ComponentsJson;
+};
+
+const shadcnChecks = (cwd: string): CheckResult[] => {
+  const components = readComponentsJson(cwd);
+
+  if (!components) {
+    return [
+      {
+        status: "warn",
+        label: "shadcn UI",
+        message: "components.json not found",
+        detail: "BetterFeedback will use the Godmode/Luminar fallback widget until local shadcn primitives are wired.",
+        fix: "Add shadcn/ui or adapt betterfeedback/components/feedback-widget.tsx to your existing component system."
+      }
+    ];
+  }
+
+  const checks: CheckResult[] = [
+    {
+      status: "pass",
+      label: "shadcn UI",
+      message: "components.json detected",
+      detail: `style: ${typeof components.style === "string" ? components.style : "unknown"}`
+    }
+  ];
+
+  if (components.style === "new-york") {
+    checks.push({
+      status: "pass",
+      label: "shadcn style",
+      message: "new-york style detected"
+    });
+  } else {
+    checks.push({
+      status: "warn",
+      label: "shadcn style",
+      message: "shadcn style is not new-york",
+      detail: typeof components.style === "string" ? components.style : "missing style",
+      fix: "BetterFeedback can still work, but compare generated UI against your local shadcn style before shipping."
+    });
+  }
+
+  if (typeof components.tailwind?.css === "string" && components.tailwind.css.length > 0) {
+    checks.push({
+      status: "pass",
+      label: "shadcn CSS",
+      message: "Tailwind CSS entry detected",
+      detail: components.tailwind.css
+    });
+  } else {
+    checks.push({
+      status: "warn",
+      label: "shadcn CSS",
+      message: "Tailwind CSS entry is missing from components.json",
+      fix: "Set tailwind.css so an agent can place BetterFeedback styles beside the app's shadcn tokens."
+    });
+  }
+
+  if (components.tailwind?.cssVariables === true) {
+    checks.push({
+      status: "pass",
+      label: "shadcn tokens",
+      message: "CSS variables enabled"
+    });
+  } else {
+    checks.push({
+      status: "warn",
+      label: "shadcn tokens",
+      message: "CSS variables are not enabled",
+      fix: "Enable shadcn CSS variables or adapt the BetterFeedback widget to hardcoded local tokens."
+    });
+  }
+
+  const aliases = components.aliases;
+  if (
+    typeof aliases?.ui === "string" &&
+    typeof aliases.components === "string" &&
+    typeof aliases.utils === "string"
+  ) {
+    checks.push({
+      status: "pass",
+      label: "shadcn aliases",
+      message: "component aliases detected",
+      detail: `${aliases.ui}, ${aliases.components}, ${aliases.utils}`
+    });
+  } else {
+    checks.push({
+      status: "warn",
+      label: "shadcn aliases",
+      message: "component aliases are incomplete",
+      fix: "Complete components.json aliases so generated UI can import local Button, Card, Badge, and cn utilities."
+    });
+  }
+
+  return checks;
 };
 
 const checkFileContains = (
@@ -188,6 +302,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
     }
 
     checks.push(
+      ...shadcnChecks(cwd),
       checkStub(
         cwd,
         "betterfeedback/current-user.ts",
