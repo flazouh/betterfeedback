@@ -305,6 +305,98 @@ const checkStub = (
   };
 };
 
+const referencesIdentifier = (body: string | null, identifier: string): boolean =>
+  Boolean(body?.includes(identifier));
+
+const storageIsConfigured = (body: string): boolean =>
+  body.includes("createUpload") || /export\s+const\s+storage\s*:\s*StorageAdapter\s*=/.test(body);
+
+const attachmentValidationIsConfigured = (body: string): boolean =>
+  body.includes("allowedContentTypes") &&
+  body.includes("maxByteSize") &&
+  body.includes("maxPerFeedback") &&
+  !body.includes("attachments: AttachmentValidationConfig | undefined = undefined");
+
+const hasUnsafePublicStorageHint = (body: string): boolean =>
+  /public-read|acl:\s*["']public|permanent public|publicUrl|NEXT_PUBLIC_.*BUCKET/i.test(body);
+
+const attachmentSetupChecks = (cwd: string): CheckResult[] => {
+  const config = readIfExists(cwd, "betterfeedback/config.ts");
+  const storage = readIfExists(cwd, "betterfeedback/storage.ts");
+
+  if (!storage) {
+    return [
+      {
+        status: "warn",
+        label: "Attachments",
+        message: "attachment storage glue is missing",
+        detail: "betterfeedback/storage.ts",
+        fix: "Run betterfeedback upgrade --apply, then review betterfeedback/storage.ts before enabling uploads."
+      }
+    ];
+  }
+
+  const configReferencesStorage = referencesIdentifier(config, "storage");
+  const configReferencesAttachments = referencesIdentifier(config, "attachments");
+  const hasStorage = storageIsConfigured(storage);
+  const hasValidation = attachmentValidationIsConfigured(storage);
+
+  if (!hasStorage && !hasValidation) {
+    return [
+      {
+        status: "pass",
+        label: "Attachments",
+        message: "attachments are disabled",
+        detail: "Enable both storage and attachments validation in betterfeedback/storage.ts when uploads are needed."
+      }
+    ];
+  }
+
+  if (hasStorage !== hasValidation) {
+    return [
+      {
+        status: "fail",
+        label: "Attachments",
+        message: "attachment setup is partial",
+        detail: hasStorage ? "storage configured without attachment validation" : "attachment validation configured without storage",
+        fix: "Configure both storage and attachments validation, or set both exports to undefined to keep uploads disabled."
+      }
+    ];
+  }
+
+  if (!configReferencesStorage || !configReferencesAttachments) {
+    return [
+      {
+        status: "fail",
+        label: "Attachments",
+        message: "attachment config is not wired into BetterFeedback",
+        detail: "betterfeedback/config.ts",
+        fix: "Import storage and attachments from betterfeedback/storage.ts and pass both to betterFeedbackConfig."
+      }
+    ];
+  }
+
+  if (hasUnsafePublicStorageHint(storage)) {
+    return [
+      {
+        status: "warn",
+        label: "Attachments",
+        message: "attachment storage may expose public URLs",
+        detail: "betterfeedback/storage.ts",
+        fix: "Use permission-gated or expiring signed URLs for private, internal, or scoped feedback attachments."
+      }
+    ];
+  }
+
+  return [
+    {
+      status: "pass",
+      label: "Attachments",
+      message: "attachment storage and validation appear configured"
+    }
+  ];
+};
+
 export const runDoctorChecks = (cwd: string): CheckResult[] => {
   const pkg = readPackageJson(cwd);
 
@@ -424,6 +516,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
         "rate-limit adapter is still permissive",
         "Wire host-owned rate limits for feedback.create, feedback.vote, feedback.comment, and attachment.upload."
       ),
+      ...attachmentSetupChecks(cwd),
       checkStub(
         cwd,
         "betterfeedback/notifications.ts",

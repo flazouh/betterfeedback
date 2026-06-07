@@ -102,6 +102,10 @@ const promptFiles = [
     purpose: "Wire host-owned rate limits for BetterFeedback write actions."
   },
   {
+    path: ".betterfeedback/prompts/storage-adapter.md",
+    purpose: "Wire optional host-owned attachment storage and validation."
+  },
+  {
     path: ".betterfeedback/prompts/notification-adapter.md",
     purpose: "Wire optional notification delivery for BetterFeedback events."
   },
@@ -129,6 +133,7 @@ import { can } from "./permissions";
 import { rateLimit } from "./rate-limit";
 import { repository } from "./repository";
 import { resolveScope } from "./scope";
+import { attachments, storage } from "./storage";
 
 export const betterFeedbackConfig = {
   mode: "single-scope",
@@ -138,8 +143,20 @@ export const betterFeedbackConfig = {
   notificationRecipients,
   permissions: can,
   rateLimit,
-  scope: resolveScope
+  scope: resolveScope,
+  storage,
+  attachments
 } as const;
+`
+  },
+  {
+    path: "betterfeedback/storage.ts",
+    kind: "storage-adapter",
+    body: `import type { AttachmentValidationConfig, StorageAdapter } from "@betterfeedback/core";
+
+// Attachments are disabled until both exports are replaced with host-owned implementations.
+export const storage: StorageAdapter | undefined = undefined;
+export const attachments: AttachmentValidationConfig | undefined = undefined;
 `
   },
   {
@@ -393,6 +410,28 @@ Constraints:
 - Do not put secrets or provider credentials in generated BetterFeedback files unless that is already the app convention.
 `;
 
+const storagePromptBody = (): string => `# BetterFeedback Storage Setup Prompt
+
+Wire optional BetterFeedback attachments into this app's existing storage provider.
+
+Agent task:
+
+1. Replace \`betterfeedback/storage.ts\` with a host-owned \`StorageAdapter\`.
+2. Keep uploads disabled unless both \`storage\` and \`attachments\` are configured.
+3. Configure \`attachments.allowedContentTypes\`, \`attachments.maxByteSize\`, and \`attachments.maxPerFeedback\` for this product.
+4. Return signed upload/download URLs or otherwise permission-gated URLs from the host storage layer.
+5. Use \`input.user\`, \`input.ctx\`, object keys, scope-aware feedback ids, and host permission rules when creating or reading files.
+6. Add a small request-level test proving disallowed MIME types, oversized files, and over-limit attachment counts return \`invalid_request\` before storage is called.
+7. Rerun \`betterfeedback doctor\`.
+
+Constraints:
+
+- Keep buckets, CDN policy, credentials, object keys, and retention rules app-owned.
+- Do not expose private or internal attachments through permanent public URLs.
+- Do not store file bytes in BetterFeedback tables; BetterFeedback stores metadata only.
+- Treat the generated file as app-owned after setup and preserve local edits during upgrades.
+`;
+
 const notificationPromptBody = (): string => `# BetterFeedback Notification Setup Prompt
 
 Wire BetterFeedback events into this app's notification pipeline.
@@ -426,6 +465,10 @@ const promptBody = (purpose: string): string => {
 
   if (purpose.includes("rate limits")) {
     return rateLimitPromptBody();
+  }
+
+  if (purpose.includes("attachment storage")) {
+    return storagePromptBody();
   }
 
   if (purpose.includes("notification")) {

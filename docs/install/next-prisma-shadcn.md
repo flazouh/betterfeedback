@@ -25,6 +25,7 @@ This creates:
 - `.betterfeedback/prompts/current-user-adapter.md`
 - `.betterfeedback/prompts/permission-adapter.md`
 - `.betterfeedback/prompts/rate-limit-adapter.md`
+- `.betterfeedback/prompts/storage-adapter.md`
 - `.betterfeedback/prompts/notification-adapter.md`
 - `.betterfeedback/prompts/scope-resolver.md`
 - `.betterfeedback/prompts/route-handler.md`
@@ -39,6 +40,7 @@ This creates:
 - `betterfeedback/rate-limit.ts`
 - `betterfeedback/repository.ts`
 - `betterfeedback/route-handlers.ts`
+- `betterfeedback/storage.ts`
 - `betterfeedback/components/feedback-widget.tsx`
 - `betterfeedback/scope.ts`
 
@@ -78,6 +80,7 @@ The generated prompts cover:
 - current-user lookup
 - capability-based permissions
 - tenant/workspace/project scope
+- optional attachment storage and validation
 - Next.js route handler glue
 - app-owned UI placement
 - doctor-driven fixes

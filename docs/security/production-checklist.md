@@ -12,6 +12,7 @@ Run this before exposing BetterFeedback write surfaces to real users.
 - Prisma schema and migration artifacts have been reviewed before applying.
 - Route handlers run on the Node.js runtime for database-backed installs.
 - Public/authenticated write surfaces have host rate limits or abuse controls.
+- Attachment uploads are either disabled or have host-owned storage, explicit validation config, and permission-gated or expiring access URLs.
 
 ## Strongly Recommended
 
@@ -27,7 +28,6 @@ Run this before exposing BetterFeedback write surfaces to real users.
 
 ## Not Yet Automated By Doctor
 
-- Storage safety for future attachments.
 - Unsubscribe/manage-link behavior for enabled email notifications.
 - UI fit against the host design system.
 - GitHub issue linking or background agent permissions.

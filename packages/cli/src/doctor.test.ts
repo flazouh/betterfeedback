@@ -101,6 +101,12 @@ test("warns when generated setup glue is still stubbed", () => {
     fix: "Wire host-owned rate limits for feedback.create, feedback.vote, feedback.comment, and attachment.upload."
   });
   expect(checks).toContainEqual({
+    status: "pass",
+    label: "Attachments",
+    message: "attachments are disabled",
+    detail: "Enable both storage and attachments validation in betterfeedback/storage.ts when uploads are needed."
+  });
+  expect(checks).toContainEqual({
     status: "warn",
     label: "Notifications",
     message: "notification adapter is still disabled",
@@ -299,6 +305,87 @@ test("passes generated route ui schema and migration checks", () => {
     status: "pass",
     label: "Migration",
     message: "Postgres migration artifact uses manifest prefix"
+  });
+});
+
+test("fails when attachment storage is configured without validation", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/storage.ts"),
+    `import type { StorageAdapter } from "@betterfeedback/core";
+export const storage: StorageAdapter = {
+  async createUpload() { return { objectKey: "key", uploadUrl: "https://storage.test/upload" }; },
+  async getDownloadUrl() { return { url: "https://storage.test/download" }; },
+  async deleteObject() {}
+};
+export const attachments = undefined;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Attachments",
+    message: "attachment setup is partial",
+    detail: "storage configured without attachment validation",
+    fix: "Configure both storage and attachments validation, or set both exports to undefined to keep uploads disabled."
+  });
+});
+
+test("passes when attachment storage and validation are configured", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/storage.ts"),
+    `import type { AttachmentValidationConfig, StorageAdapter } from "@betterfeedback/core";
+export const storage: StorageAdapter = {
+  async createUpload() { return { objectKey: "key", uploadUrl: "https://storage.test/upload" }; },
+  async getDownloadUrl() { return { url: "https://storage.test/download", expiresAt: new Date().toISOString() }; },
+  async deleteObject() {}
+};
+export const attachments: AttachmentValidationConfig = {
+  allowedContentTypes: ["image/png"],
+  maxByteSize: 1048576,
+  maxPerFeedback: 3
+};
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "pass",
+    label: "Attachments",
+    message: "attachment storage and validation appear configured"
+  });
+});
+
+test("warns when attachment storage hints at public URLs", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/storage.ts"),
+    `import type { AttachmentValidationConfig, StorageAdapter } from "@betterfeedback/core";
+export const storage: StorageAdapter = {
+  async createUpload() { return { objectKey: "key", uploadUrl: "https://cdn.test/public/upload" }; },
+  async getDownloadUrl() { return { url: publicUrl("key") }; },
+  async deleteObject() {}
+};
+export const attachments: AttachmentValidationConfig = {
+  allowedContentTypes: ["image/png"],
+  maxByteSize: 1048576,
+  maxPerFeedback: 3
+};
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "warn",
+    label: "Attachments",
+    message: "attachment storage may expose public URLs",
+    detail: "betterfeedback/storage.ts",
+    fix: "Use permission-gated or expiring signed URLs for private, internal, or scoped feedback attachments."
   });
 });
 

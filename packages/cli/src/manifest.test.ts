@@ -20,10 +20,12 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(existsSync(join(cwd, ".betterfeedback/prompts/current-user-adapter.md"))).toBe(true);
   expect(existsSync(join(cwd, ".betterfeedback/prompts/notification-adapter.md"))).toBe(true);
   expect(existsSync(join(cwd, ".betterfeedback/prompts/rate-limit-adapter.md"))).toBe(true);
+  expect(existsSync(join(cwd, ".betterfeedback/prompts/storage-adapter.md"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/current-user.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/notifications.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/permissions.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/rate-limit.ts"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/storage.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/repository.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"))).toBe(true);
@@ -37,8 +39,12 @@ test("writes an initial manifest and setup prompts", async () => {
     "export const PATCH = handlers.PATCH"
   );
   expect(readFileSync(join(cwd, "betterfeedback/config.ts"), "utf8")).toContain("rateLimit");
+  expect(readFileSync(join(cwd, "betterfeedback/config.ts"), "utf8")).toContain("attachments");
   expect(readFileSync(join(cwd, ".betterfeedback/prompts/rate-limit-adapter.md"), "utf8")).toContain(
     "feedback.create"
+  );
+  expect(readFileSync(join(cwd, ".betterfeedback/prompts/storage-adapter.md"), "utf8")).toContain(
+    "allowedContentTypes"
   );
   expect(readFileSync(join(cwd, ".betterfeedback/prompts/notification-adapter.md"), "utf8")).toContain(
     "createResendNotificationAdapter"
@@ -57,6 +63,7 @@ test("writes an initial manifest and setup prompts", async () => {
     expect(manifest.manifest.features).toContain("prisma");
     expect(manifest.manifest.prompts.length).toBeGreaterThan(0);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/permissions.ts" && file.owner === "app")).toBe(true);
+    expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/storage.ts" && file.kind === "storage-adapter")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/route-handlers.ts" && file.kind === "next-route-handlers")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/feedback-widget.tsx" && file.kind === "react-feedback-widget")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === ".betterfeedback/prisma/schema.prisma" && file.kind === "prisma-schema")).toBe(true);

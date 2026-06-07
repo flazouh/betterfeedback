@@ -15,7 +15,7 @@ BetterFeedback does not send your users to a separate portal. It installs review
 - Prisma repository adapter for boards, statuses, feedback, votes, comments, attachments, and activity.
 - React client, hook, and starter widget for feedback, voting, clear vote, comments, comment counts, headless attachment calls, and headless moderation calls.
 - CLI commands: `init`, `doctor`, `status`, additive `upgrade` / `upgrade --apply`, and dry-run `uninstall`, with terminal handoff prompts for coding agents.
-- Generated setup prompts for the app-specific auth, permissions, rate-limit, notification, scope, route, and UI glue a coding agent should finish.
+- Generated setup prompts for the app-specific auth, permissions, rate-limit, storage, notification, scope, route, and UI glue a coding agent should finish.
 - Runnable React headless demo with seeded feedback, downvotes, and comments.
 - Runnable Next.js proof app with user feedback and moderator triage surfaces.
 
@@ -35,12 +35,14 @@ bunx betterfeedback@latest doctor
 - `betterfeedback/config.ts`
 - `betterfeedback/current-user.ts`
 - `betterfeedback/permissions.ts`
+- `betterfeedback/rate-limit.ts`
 - `betterfeedback/repository.ts`
 - `betterfeedback/route-handlers.ts`
+- `betterfeedback/storage.ts`
 - `betterfeedback/components/feedback-widget.tsx`
 - `betterfeedback/scope.ts`
 
-Then give the prompt files to your coding agent, wire the host app's current user, permissions, scope, Prisma client, and UI placement, and rerun `doctor`.
+Then give the prompt files to your coding agent, wire the host app's current user, permissions, scope, Prisma client, optional storage, and UI placement, and rerun `doctor`.
 
 See [docs/install/next-prisma-shadcn.md](docs/install/next-prisma-shadcn.md).
 
