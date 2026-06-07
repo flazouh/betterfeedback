@@ -82,6 +82,7 @@ type FeedbackDelegate = Delegate<PrismaFeedbackRow> & {
 
 type VoteDelegate = {
   upsert(args: unknown): Promise<unknown>;
+  deleteMany(args: unknown): Promise<unknown>;
   findMany(args: unknown): Promise<{ value: 1 | -1 }[]>;
 };
 
@@ -292,26 +293,35 @@ export const createPrismaBetterFeedbackRepository = (
 
   async setVote(input: VoteSetRecord) {
     const run = async (tx: BetterFeedbackPrismaClient): Promise<FeedbackItem> => {
-      await tx.betterFeedbackVote.upsert({
-        where: {
-          feedbackId_voterId: {
+      if (input.value === null) {
+        await tx.betterFeedbackVote.deleteMany({
+          where: {
             feedbackId: input.feedbackId,
             voterId: input.voterId
           }
-        },
-        create: {
-          feedbackId: input.feedbackId,
-          voterId: input.voterId,
-          value: input.value,
-          ...(input.voter ? { voterSnapshot: input.voter } : {}),
-          ...(input.scope ? { scope: input.scope } : {})
-        },
-        update: {
-          value: input.value,
-          ...(input.voter ? { voterSnapshot: input.voter } : {}),
-          ...(input.scope ? { scope: input.scope } : {})
-        }
-      });
+        });
+      } else {
+        await tx.betterFeedbackVote.upsert({
+          where: {
+            feedbackId_voterId: {
+              feedbackId: input.feedbackId,
+              voterId: input.voterId
+            }
+          },
+          create: {
+            feedbackId: input.feedbackId,
+            voterId: input.voterId,
+            value: input.value,
+            ...(input.voter ? { voterSnapshot: input.voter } : {}),
+            ...(input.scope ? { scope: input.scope } : {})
+          },
+          update: {
+            value: input.value,
+            ...(input.voter ? { voterSnapshot: input.voter } : {}),
+            ...(input.scope ? { scope: input.scope } : {})
+          }
+        });
+      }
 
       const votes = await tx.betterFeedbackVote.findMany({
         where: { feedbackId: input.feedbackId }

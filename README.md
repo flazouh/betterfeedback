@@ -9,11 +9,11 @@ BetterFeedback does not send your users to a separate portal. It installs review
 ## What Works Now
 
 - Bun monorepo with package builds, tests, and publint gates.
-- Core service for feedback creation, scoped listing, upvotes, downvotes, comments, activity, permission checks, and fail-closed scope resolution.
+- Core service for feedback creation, scoped listing, upvotes, downvotes, clear vote, comments, activity, permission checks, and fail-closed scope resolution.
 - Next.js App Router route factory with `GET`, `POST`, `PUT`, and `PATCH` handlers.
 - Prisma/Postgres schema and migration generators with app-owned SQL artifacts.
 - Prisma repository adapter for boards, statuses, feedback, votes, comments, and activity.
-- React client, hook, and starter widget for feedback, voting, and comments.
+- React client, hook, and starter widget for feedback, voting, clear vote, and comments.
 - CLI commands: `init`, `doctor`, `status`, and additive `upgrade` / `upgrade --apply`.
 - Generated setup prompts for the app-specific glue a coding agent should finish.
 - Runnable React headless demo with seeded feedback, downvotes, and comments.

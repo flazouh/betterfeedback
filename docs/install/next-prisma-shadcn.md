@@ -94,7 +94,7 @@ Handlers:
 - `GET /api/betterfeedback/feedback?feedbackId=...` lists comments.
 - `POST /api/betterfeedback/feedback` creates feedback.
 - `PUT /api/betterfeedback/feedback` creates a comment.
-- `PATCH /api/betterfeedback/feedback` upvotes or downvotes.
+- `PATCH /api/betterfeedback/feedback` upvotes, downvotes, or clears the current user's vote with `value: null`.
 
 ## 5. Render The Widget
 

@@ -123,6 +123,19 @@ const styles = {
     gap: 4,
     alignItems: "center"
   },
+  clearVoteButton: {
+    gridColumn: "1 / -1",
+    border: "1px solid #d5dde5",
+    borderRadius: 5,
+    background: "#ffffff",
+    color: "#65717e",
+    minHeight: 24,
+    padding: 0,
+    cursor: "pointer",
+    font: "inherit",
+    fontSize: 12,
+    lineHeight: 1
+  },
   voteButton: {
     border: "1px solid #cbd4dd",
     borderRadius: 5,
@@ -315,6 +328,14 @@ export const FeedbackWidget = ({
                   style={styles.voteButton}
                 >
                   -
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Clear vote for ${item.title}`}
+                  onClick={() => void state.vote({ feedbackId: item.id, value: null })}
+                  style={styles.clearVoteButton}
+                >
+                  Clear
                 </button>
               </div>
               <div>

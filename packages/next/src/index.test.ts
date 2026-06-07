@@ -97,11 +97,22 @@ test("PATCH votes on feedback through the core service", async () => {
       body: JSON.stringify({ feedbackId, value: -1 })
     })
   );
+  const clearedResponse = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({ feedbackId, value: null })
+    })
+  );
 
   expect(response.status).toBe(200);
   expect(await json(response)).toMatchObject({
     ok: true,
     data: { feedback: { id: feedbackId, downvotes: 1, score: -1 } }
+  });
+  expect(clearedResponse.status).toBe(200);
+  expect(await json(clearedResponse)).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, downvotes: 0, score: 0 } }
   });
 });
 

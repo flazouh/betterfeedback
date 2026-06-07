@@ -267,7 +267,7 @@ export const voteFeedback = async (
     feedbackId: feedback.id,
     voterId: user.id,
     value: input.value,
-    voter: snapshotUser(user),
+    ...(input.value === null ? {} : { voter: snapshotUser(user) }),
     ...(scope.scope ? { scope: scope.scope } : {})
   });
 

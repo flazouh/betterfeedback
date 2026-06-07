@@ -180,6 +180,18 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
 
         return {};
       },
+      async deleteMany(args) {
+        const where = (args as { where: { feedbackId: string; voterId: string } }).where;
+        const index = votes.findIndex(
+          (vote) => vote.feedbackId === where.feedbackId && vote.voterId === where.voterId
+        );
+
+        if (index >= 0) {
+          votes.splice(index, 1);
+        }
+
+        return {};
+      },
       async findMany(args) {
         const where = (args as { where: { feedbackId: string } }).where;
         return votes.filter((vote) => vote.feedbackId === where.feedbackId);
@@ -315,6 +327,7 @@ test("persists votes through the Prisma repository contract", async () => {
 
   const upvoted = await voteFeedback(config, { feedbackId: created.feedback.id, value: 1 });
   const downvoted = await voteFeedback(config, { feedbackId: created.feedback.id, value: -1 });
+  const cleared = await voteFeedback(config, { feedbackId: created.feedback.id, value: null });
 
   expect(upvoted).toMatchObject({
     ok: true,
@@ -324,7 +337,11 @@ test("persists votes through the Prisma repository contract", async () => {
     ok: true,
     feedback: { upvotes: 0, downvotes: 1, score: -1 }
   });
-  expect(prisma.votes).toEqual([{ feedbackId: "feedback_1", voterId: "user_1", value: -1 }]);
+  expect(cleared).toMatchObject({
+    ok: true,
+    feedback: { upvotes: 0, downvotes: 0, score: 0 }
+  });
+  expect(prisma.votes).toEqual([]);
 });
 
 test("persists comments through the Prisma repository contract", async () => {

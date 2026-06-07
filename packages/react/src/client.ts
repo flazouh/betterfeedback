@@ -28,7 +28,7 @@ export type BetterFeedbackCreateRequest = {
 
 export type BetterFeedbackVoteRequest = {
   feedbackId: string;
-  value: VoteValue;
+  value: VoteValue | null;
 };
 
 export type BetterFeedbackCommentRequest = {

@@ -147,7 +147,11 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
     );
     const timestamp = now();
 
-    if (existing) {
+    if (input.value === null) {
+      this.data.votes = this.data.votes.filter(
+        (vote) => !(vote.feedbackId === input.feedbackId && vote.voterId === input.voterId)
+      );
+    } else if (existing) {
       existing.value = input.value;
       existing.updatedAt = timestamp;
       if (input.voter) {

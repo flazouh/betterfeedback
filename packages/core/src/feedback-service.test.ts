@@ -219,6 +219,13 @@ test("votes on feedback with upvote and downvote counts", async () => {
     ok: true,
     feedback: { upvotes: 0, downvotes: 1, score: -1 }
   });
+
+  const cleared = await voteFeedback(config, { feedbackId: created.feedback.id, value: null });
+
+  expect(cleared).toMatchObject({
+    ok: true,
+    feedback: { upvotes: 0, downvotes: 0, score: 0 }
+  });
 });
 
 test("fails closed when voting permission is denied", async () => {

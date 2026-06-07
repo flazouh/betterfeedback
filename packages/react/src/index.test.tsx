@@ -89,6 +89,10 @@ test("client lists and creates feedback through the configured endpoint", async 
     ok: true,
     data: { feedback: { id: "feedback_1" } }
   });
+  await expect(client.vote({ feedbackId: "feedback_1", value: null })).resolves.toMatchObject({
+    ok: true,
+    data: { feedback: { id: "feedback_1" } }
+  });
   await expect(client.comment({ feedbackId: "feedback_1", body: "Exactly this" })).resolves.toMatchObject({
     ok: true,
     data: { comment: { id: "comment_1" } }
@@ -102,12 +106,14 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback", "GET"],
     ["/custom-feedback", "POST"],
     ["/custom-feedback", "PATCH"],
+    ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PUT"],
     ["/custom-feedback?feedbackId=feedback_1", "GET"]
   ]);
   expect(calls[1]?.init?.body).toBe(JSON.stringify({ title: "Add GitHub issue linking" }));
   expect(calls[2]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: -1 }));
-  expect(calls[3]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
+  expect(calls[3]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: null }));
+  expect(calls[4]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
 });
 
 test("client returns invalid_request for malformed API JSON", async () => {

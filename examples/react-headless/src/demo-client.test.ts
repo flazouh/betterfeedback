@@ -9,6 +9,9 @@ test("demo client submits and lists feedback through local route handlers", asyn
   const voted = created.ok
     ? await demoClient.vote({ feedbackId: created.data.feedback.id, value: -1 })
     : created;
+  const clearedVote = created.ok
+    ? await demoClient.vote({ feedbackId: created.data.feedback.id, value: null })
+    : created;
   const commented = created.ok
     ? await demoClient.comment({
         feedbackId: created.data.feedback.id,
@@ -34,6 +37,10 @@ test("demo client submits and lists feedback through local route handlers", asyn
   expect(voted).toMatchObject({
     ok: true,
     data: { feedback: { downvotes: 1, score: -1 } }
+  });
+  expect(clearedVote).toMatchObject({
+    ok: true,
+    data: { feedback: { downvotes: 0, score: 0 } }
   });
   expect(commented).toMatchObject({
     ok: true,

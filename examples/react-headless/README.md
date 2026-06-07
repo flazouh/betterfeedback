@@ -6,6 +6,7 @@ It shows the current working product loop:
 
 - seeded feedback
 - upvotes and downvotes
+- clear vote
 - comments
 - scoped in-memory data
 - host-user snapshots
@@ -18,7 +19,7 @@ Run it:
 bun run --filter @betterfeedback/example-react-headless dev
 ```
 
-Then open the printed local URL. You can submit new feedback, vote an item up or down, and add comments without a backend server because the demo bridges the client to the Next route factory in memory.
+Then open the printed local URL. You can submit new feedback, vote an item up or down, clear your vote, and add comments without a backend server because the demo bridges the client to the Next route factory in memory.
 
 The screenshot-worthy story this demo should communicate:
 
@@ -27,4 +28,3 @@ Users report bugs and requests inside the product.
 The app owns the feedback code, route glue, schema path, permissions, scope, and data.
 GitHub linking and background agents are the next layer on top of the same activity trail.
 ```
-

@@ -90,7 +90,7 @@ export type ListFeedbackInput = {
 
 export type VoteFeedbackInput = {
   feedbackId: string;
-  value: VoteValue;
+  value: VoteValue | null;
 };
 
 export type CreateCommentInput = {

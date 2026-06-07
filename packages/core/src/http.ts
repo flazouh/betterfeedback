@@ -25,7 +25,7 @@ export const CreateFeedbackBodySchema = Schema.Struct({
 
 export const VoteFeedbackBodySchema = Schema.Struct({
   feedbackId: Schema.NonEmptyString,
-  value: Schema.Literal(1, -1)
+  value: Schema.NullOr(Schema.Literal(1, -1))
 });
 
 export const CreateCommentBodySchema = Schema.Struct({

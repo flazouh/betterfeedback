@@ -104,6 +104,10 @@ test("decodes vote feedback input", () => {
     feedbackId: "feedback_1",
     value: -1
   });
+  expect(decodeVoteFeedbackInput({ feedbackId: "feedback_1", value: null })).toEqual({
+    feedbackId: "feedback_1",
+    value: null
+  });
   expect(decodeVoteFeedbackInput({ feedbackId: "feedback_1", value: 0 })).toMatchObject({
     ok: false,
     state: "invalid_request"

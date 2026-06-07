@@ -19,7 +19,7 @@ export type FeedbackListQuery = {
 export type VoteSetRecord = {
   feedbackId: string;
   voterId: string;
-  value: VoteValue;
+  value: VoteValue | null;
   voter?: VoteRecord["voter"];
   scope?: ScopeRef;
 };
