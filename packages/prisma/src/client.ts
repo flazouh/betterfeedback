@@ -5,6 +5,7 @@ import type {
   AttachmentRecord,
   BetterFeedbackRepository,
   Board,
+  BoardListQuery,
   CommentCreateRecord,
   CommentListQuery,
   CommentRecord,
@@ -125,6 +126,10 @@ type Delegate<T> = {
   findFirst(args: unknown): Promise<T | null>;
 };
 
+type BoardDelegate = Delegate<PrismaBoardRow> & {
+  findMany(args: unknown): Promise<PrismaBoardRow[]>;
+};
+
 type FeedbackDelegate = Delegate<PrismaFeedbackRow> & {
   create(args: unknown): Promise<PrismaFeedbackRow>;
   findMany(args: unknown): Promise<PrismaFeedbackRow[]>;
@@ -154,7 +159,7 @@ type NotificationPreferenceDelegate = Delegate<PrismaNotificationPreferenceRow> 
 };
 
 export type BetterFeedbackPrismaClient = {
-  betterFeedbackBoard: Delegate<PrismaBoardRow>;
+  betterFeedbackBoard: BoardDelegate;
   betterFeedbackStatus: Delegate<PrismaStatusRow>;
   betterFeedbackFeedback: FeedbackDelegate;
   betterFeedbackVote: VoteDelegate;
@@ -401,6 +406,17 @@ export const createPrismaBetterFeedbackRepository = (
   prisma: BetterFeedbackPrismaClient,
   options: PrismaBetterFeedbackRepositoryOptions = {}
 ): BetterFeedbackRepository => ({
+  async listBoards(query: BoardListQuery = {}) {
+    const rows = await prisma.betterFeedbackBoard.findMany({
+      where: {
+        ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
+      },
+      orderBy: [{ createdAt: "desc" }]
+    });
+
+    return rows.map(mapBoard);
+  },
+
   async getBoardBySlug(slug, scope) {
     const row = await prisma.betterFeedbackBoard.findFirst({
       where: {

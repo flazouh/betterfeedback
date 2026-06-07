@@ -10,7 +10,9 @@ import type {
   CreateFeedbackInput,
   FeedbackItem,
   GetAttachmentAccessInput,
+  GetBoardInput,
   ListAttachmentsInput,
+  ListBoardsInput,
   ListCommentsInput,
   ListFeedbackInput,
   MarkFeedbackDuplicateInput,
@@ -50,6 +52,14 @@ export type FeedbackServiceFailure =
   | { ok: false; reason: "permission_denied"; detail: PermissionEvaluation };
 
 export type CreateFeedbackResult = { ok: true; feedback: FeedbackItem } | FeedbackServiceFailure;
+
+export type ListBoardsResult =
+  | { ok: true; boards: Board[] }
+  | Extract<FeedbackServiceFailure, { reason: "scope_resolution_failed" }>;
+
+export type GetBoardResult =
+  | { ok: true; board: Board }
+  | Extract<FeedbackServiceFailure, { reason: "board_not_found" | "scope_resolution_failed" | "permission_denied" }>;
 
 export type ListFeedbackResult =
   | { ok: true; feedback: FeedbackItem[] }
@@ -457,6 +467,69 @@ export const createFeedback = async (
   );
 
   return { ok: true, feedback };
+};
+
+export const listBoards = async (
+  config: FeedbackServiceConfig,
+  _input: ListBoardsInput = {},
+  ctx: RequestContext = {}
+): Promise<ListBoardsResult> => {
+  const scope = await resolveScope(config.mode, config.scope, ctx);
+
+  if (!scope.ok) {
+    return { ok: false, reason: "scope_resolution_failed", detail: scope };
+  }
+
+  const user = await config.currentUser(ctx);
+  const boards = await config.repository.listBoards(scope.scope ? { scope: scope.scope } : {});
+  const allowedBoards = await Promise.all(
+    boards.map(async (board) => {
+      const permission = await evaluatePermission(
+        config.permissions,
+        user,
+        "board.view",
+        resourceForBoard(board, scope.scope),
+        { ...ctx, scope: scope.scope }
+      );
+
+      return permission.allow ? board : null;
+    })
+  );
+
+  return { ok: true, boards: allowedBoards.filter((board): board is Board => board !== null) };
+};
+
+export const getBoard = async (
+  config: FeedbackServiceConfig,
+  input: GetBoardInput,
+  ctx: RequestContext = {}
+): Promise<GetBoardResult> => {
+  const scope = await resolveScope(config.mode, config.scope, ctx);
+
+  if (!scope.ok) {
+    return { ok: false, reason: "scope_resolution_failed", detail: scope };
+  }
+
+  const board = await config.repository.getBoardBySlug(input.boardSlug, scope.scope);
+
+  if (!board) {
+    return { ok: false, reason: "board_not_found" };
+  }
+
+  const user = await config.currentUser(ctx);
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "board.view",
+    resourceForBoard(board, scope.scope),
+    { ...ctx, scope: scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  return { ok: true, board };
 };
 
 export const listFeedback = async (

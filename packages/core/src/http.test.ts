@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import {
   createAuthRequired,
+  createGetBoardInput,
+  createListBoardsInput,
   decodeCreateAttachmentInput,
   decodeChangeFeedbackStatusInput,
   decodeCreateCommentInput,
@@ -14,7 +16,9 @@ import {
   mapCreateCommentResult,
   mapCreateFeedbackResult,
   mapFeedbackFailure,
+  mapGetBoardResult,
   mapGetAttachmentAccessResult,
+  mapListBoardsResult,
   mapListAttachmentsResult,
   mapListCommentsResult,
   mapModerateFeedbackResult,
@@ -113,6 +117,31 @@ test("maps successful create feedback results", () => {
         title: "Roadmap view"
       }
     }
+  });
+});
+
+test("creates and maps board list/detail responses", () => {
+  const board = {
+    id: "board_1",
+    slug: "feedback",
+    name: "Feedback",
+    visibility: "authenticated" as const,
+    submissionMode: "public_post" as const,
+    votingMode: "upvote_downvote" as const,
+    defaultStatusId: "status_1",
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  };
+
+  expect(createListBoardsInput()).toEqual({});
+  expect(createGetBoardInput("feedback")).toEqual({ boardSlug: "feedback" });
+  expect(mapListBoardsResult({ ok: true, boards: [board] })).toMatchObject({
+    ok: true,
+    data: { boards: [{ id: "board_1", slug: "feedback" }] }
+  });
+  expect(mapGetBoardResult({ ok: true, board })).toMatchObject({
+    ok: true,
+    data: { board: { id: "board_1", slug: "feedback" } }
   });
 });
 

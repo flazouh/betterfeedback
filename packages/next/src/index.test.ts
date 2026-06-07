@@ -80,6 +80,23 @@ test("GET lists feedback through the core service", async () => {
   });
 });
 
+test("GET lists and gets boards through the core service", async () => {
+  const handlers = createBetterFeedbackRouteHandlers(createConfig());
+  const listResponse = await handlers.GET(new Request("https://app.test/api/betterfeedback/feedback?boards=1"));
+  const getResponse = await handlers.GET(new Request("https://app.test/api/betterfeedback/feedback?boardSlug=feedback"));
+
+  expect(listResponse.status).toBe(200);
+  expect(await json(listResponse)).toMatchObject({
+    ok: true,
+    data: { boards: [{ id: "board_default", slug: "feedback" }] }
+  });
+  expect(getResponse.status).toBe(200);
+  expect(await json(getResponse)).toMatchObject({
+    ok: true,
+    data: { board: { id: "board_default", slug: "feedback" } }
+  });
+});
+
 test("PATCH votes on feedback through the core service", async () => {
   const config = createConfig();
   const handlers = createBetterFeedbackRouteHandlers(config);

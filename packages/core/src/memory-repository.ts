@@ -13,6 +13,7 @@ import type {
   AttachmentListQuery,
   BetterFeedbackData,
   BetterFeedbackRepository,
+  BoardListQuery,
   CommentCreateRecord,
   CommentListQuery,
   FeedbackCreateRecord,
@@ -89,6 +90,10 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
     this.#commentSequence = data.comments.length;
     this.#attachmentSequence = data.attachments.length;
     this.#notificationPreferenceSequence = data.notificationPreferences.length;
+  }
+
+  async listBoards(query: BoardListQuery = {}): Promise<Board[]> {
+    return this.data.boards.filter((board) => sameScope(board.scope, query.scope));
   }
 
   async getBoardBySlug(slug: string, scope?: ScopeRef | null): Promise<Board | null> {

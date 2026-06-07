@@ -5,8 +5,10 @@ import {
   createComment,
   createFeedback,
   createGetAttachmentAccessInput,
+  createGetBoardInput,
   createInvalidRequest,
   createListAttachmentsInput,
+  createListBoardsInput,
   createListCommentsInput,
   createListFeedbackInput,
   decodeCreateAttachmentInput,
@@ -18,15 +20,19 @@ import {
   decodeModerateFeedbackInput,
   decodeSetNotificationPreferenceInput,
   decodeVoteFeedbackInput,
+  getBoard,
   getAttachmentAccess,
   listAttachments,
+  listBoards,
   listComments,
   listFeedback,
   markFeedbackDuplicate,
   mapCreateAttachmentResult,
   mapCreateCommentResult,
   mapCreateFeedbackResult,
+  mapGetBoardResult,
   mapGetAttachmentAccessResult,
+  mapListBoardsResult,
   mapListAttachmentsResult,
   mapListCommentsResult,
   mapListFeedbackResult,
@@ -39,6 +45,8 @@ import {
   voteFeedback,
   type BetterFeedbackApiResponse,
   type BetterFeedbackApiError,
+  type BoardListPayload,
+  type BoardPayload,
   type FeedbackCommentPayload,
   type FeedbackCommentsPayload,
   type FeedbackAttachmentPayload,
@@ -165,8 +173,20 @@ export const createBetterFeedbackRouteHandlers = (
       const url = new URL(request.url);
       const feedbackId = url.searchParams.get("feedbackId");
       const attachmentId = url.searchParams.get("attachmentId");
+      const boardParam = url.searchParams.get("boardSlug");
+      const wantsBoards = url.searchParams.get("boards") === "1";
       const includeModerated = url.searchParams.get("moderation") === "1";
       const wantsAttachments = url.searchParams.get("attachments") === "1";
+
+      if (wantsBoards) {
+        const result = await listBoards(config, createListBoardsInput(), ctx);
+        return jsonResponse<BoardListPayload>(mapListBoardsResult(result));
+      }
+
+      if (boardParam) {
+        const result = await getBoard(config, createGetBoardInput(boardParam), ctx);
+        return jsonResponse<BoardPayload>(mapGetBoardResult(result));
+      }
 
       if (attachmentId) {
         const result = await getAttachmentAccess(config, createGetAttachmentAccessInput(attachmentId), ctx);

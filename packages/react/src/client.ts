@@ -1,6 +1,8 @@
 import type {
   BetterFeedbackApiError,
   BetterFeedbackApiResponse,
+  BoardListPayload,
+  BoardPayload,
   FeedbackAttachmentPayload,
   FeedbackAttachmentsPayload,
   FeedbackCommentPayload,
@@ -76,6 +78,8 @@ export type BetterFeedbackNotificationPreferenceRequest = {
 };
 
 export type BetterFeedbackClient = {
+  listBoards(): Promise<BetterFeedbackApiResponse<BoardListPayload>>;
+  getBoard(boardSlug: string): Promise<BetterFeedbackApiResponse<BoardPayload>>;
   list(options?: { moderation?: boolean }): Promise<BetterFeedbackApiResponse<FeedbackListPayload>>;
   create(input: BetterFeedbackCreateRequest): Promise<BetterFeedbackApiResponse<FeedbackCreatePayload>>;
   vote(input: BetterFeedbackVoteRequest): Promise<BetterFeedbackApiResponse<FeedbackVotePayload>>;
@@ -115,6 +119,25 @@ export const createBetterFeedbackClient = (
   const fetcher = options.fetch ?? globalThis.fetch.bind(globalThis);
 
   return {
+    async listBoards() {
+      return parseJson<BoardListPayload>(
+        await fetcher(`${endpoint}?boards=1`, {
+          method: "GET",
+          headers: { accept: "application/json" }
+        })
+      );
+    },
+
+    async getBoard(boardSlug) {
+      const url = `${endpoint}?boardSlug=${encodeURIComponent(boardSlug)}`;
+      return parseJson<BoardPayload>(
+        await fetcher(url, {
+          method: "GET",
+          headers: { accept: "application/json" }
+        })
+      );
+    },
+
     async list(listOptions) {
       const url = listOptions?.moderation ? `${endpoint}?moderation=1` : endpoint;
       return parseJson<FeedbackListPayload>(

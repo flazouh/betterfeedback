@@ -119,6 +119,12 @@ export type CreateFeedbackInput = {
   description?: string | null;
 };
 
+export type ListBoardsInput = Record<string, never>;
+
+export type GetBoardInput = {
+  boardSlug: string;
+};
+
 export type ListFeedbackInput = {
   boardSlug: string;
   includeModerated?: boolean;

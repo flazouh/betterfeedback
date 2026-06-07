@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import type {
   AttachmentRecord,
+  Board,
   ChangeFeedbackStatusInput,
   CommentRecord,
   CreateAttachmentInput,
@@ -8,7 +9,9 @@ import type {
   CreateFeedbackInput,
   FeedbackItem,
   GetAttachmentAccessInput,
+  GetBoardInput,
   ListAttachmentsInput,
+  ListBoardsInput,
   ListCommentsInput,
   ListFeedbackInput,
   MarkFeedbackDuplicateInput,
@@ -23,8 +26,10 @@ import type {
   CreateCommentResult,
   CreateFeedbackResult,
   FeedbackServiceFailure,
+  GetBoardResult,
   GetAttachmentAccessResult,
   ListAttachmentsResult,
+  ListBoardsResult,
   ListCommentsResult,
   ListFeedbackResult,
   ModerateFeedbackResult,
@@ -124,6 +129,14 @@ export type BetterFeedbackApiResponse<T> = BetterFeedbackApiSuccess<T> | BetterF
 
 export type FeedbackListPayload = {
   feedback: FeedbackItem[];
+};
+
+export type BoardListPayload = {
+  boards: Board[];
+};
+
+export type BoardPayload = {
+  board: Board;
 };
 
 export type FeedbackCreatePayload = {
@@ -276,6 +289,16 @@ export const mapListFeedbackResult = (
 ): BetterFeedbackApiResponse<FeedbackListPayload> =>
   result.ok ? { ok: true, data: { feedback: result.feedback } } : mapFeedbackFailure(result);
 
+export const mapListBoardsResult = (
+  result: ListBoardsResult
+): BetterFeedbackApiResponse<BoardListPayload> =>
+  result.ok ? { ok: true, data: { boards: result.boards } } : mapFeedbackFailure(result);
+
+export const mapGetBoardResult = (
+  result: GetBoardResult
+): BetterFeedbackApiResponse<BoardPayload> =>
+  result.ok ? { ok: true, data: { board: result.board } } : mapFeedbackFailure(result);
+
 export const mapVoteFeedbackResult = (
   result: VoteFeedbackResult
 ): BetterFeedbackApiResponse<FeedbackVotePayload> =>
@@ -337,6 +360,10 @@ export const createListFeedbackInput = (boardSlug: string, includeModerated = fa
   boardSlug,
   ...(includeModerated ? { includeModerated: true } : {})
 });
+
+export const createListBoardsInput = (): ListBoardsInput => ({});
+
+export const createGetBoardInput = (boardSlug: string): GetBoardInput => ({ boardSlug });
 
 export const decodeVoteFeedbackInput = (value: unknown): VoteFeedbackInput | BetterFeedbackApiError => {
   const decoded = Schema.decodeUnknownEither(VoteFeedbackBodySchema)(value);

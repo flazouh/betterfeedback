@@ -113,6 +113,10 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
     notificationPreferences,
     votes,
     betterFeedbackBoard: {
+      async findMany(args) {
+        const where = (args as { where: { scope: unknown } }).where;
+        return boards.filter((board) => equalJson(board.scope, where.scope));
+      },
       async findFirst(args) {
         const where = (args as { where: { id?: string; slug?: string; scope: unknown } }).where;
         return (
@@ -491,6 +495,20 @@ test("persists feedback through the Prisma repository contract", async () => {
   });
   expect(listed.feedback.map((item) => item.title)).toEqual(["Link GitHub issues from feedback"]);
   expect(prisma.activity).toHaveLength(1);
+});
+
+test("lists boards through the Prisma repository contract", async () => {
+  const prisma = createFakePrisma();
+  const repository = createPrismaBetterFeedbackRepository(prisma);
+  const boards = await repository.listBoards({ scope: { type: "team", id: "team_a" } });
+
+  expect(boards).toMatchObject([
+    {
+      id: "board_1",
+      slug: "feedback",
+      scope: { type: "team", id: "team_a" }
+    }
+  ]);
 });
 
 test("persists votes through the Prisma repository contract", async () => {

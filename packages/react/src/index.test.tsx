@@ -125,6 +125,36 @@ test("client lists and creates feedback through the configured endpoint", async 
                     }
                   ]
                 }
+              : String(input).includes("boards=1")
+              ? {
+                  boards: [
+                    {
+                      id: "board_1",
+                      slug: "feedback",
+                      name: "Feedback",
+                      visibility: "authenticated",
+                      submissionMode: "public_post",
+                      votingMode: "upvote_downvote",
+                      defaultStatusId: "status_1",
+                      createdAt: "2026-06-07T00:00:00.000Z",
+                      updatedAt: "2026-06-07T00:00:00.000Z"
+                    }
+                  ]
+                }
+              : String(input).includes("boardSlug=")
+              ? {
+                  board: {
+                    id: "board_1",
+                    slug: "feedback",
+                    name: "Feedback",
+                    visibility: "authenticated",
+                    submissionMode: "public_post",
+                    votingMode: "upvote_downvote",
+                    defaultStatusId: "status_1",
+                    createdAt: "2026-06-07T00:00:00.000Z",
+                    updatedAt: "2026-06-07T00:00:00.000Z"
+                  }
+                }
               : String(input).includes("feedbackId=")
               ? {
                   comments: [
@@ -145,6 +175,14 @@ test("client lists and creates feedback through the configured endpoint", async 
     }
   });
 
+  await expect(client.listBoards()).resolves.toMatchObject({
+    ok: true,
+    data: { boards: [{ id: "board_1", slug: "feedback" }] }
+  });
+  await expect(client.getBoard("feedback")).resolves.toMatchObject({
+    ok: true,
+    data: { board: { id: "board_1", slug: "feedback" } }
+  });
   await expect(client.list()).resolves.toMatchObject({
     ok: true,
     data: { feedback: [{ id: "feedback_1" }] }
@@ -216,6 +254,8 @@ test("client lists and creates feedback through the configured endpoint", async 
   });
 
   expect(calls.map((call) => [call.input, call.init?.method])).toEqual([
+    ["/custom-feedback?boards=1", "GET"],
+    ["/custom-feedback?boardSlug=feedback", "GET"],
     ["/custom-feedback", "GET"],
     ["/custom-feedback?moderation=1", "GET"],
     ["/custom-feedback", "POST"],
@@ -232,14 +272,14 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback?feedbackId=feedback_1&attachments=1", "GET"],
     ["/custom-feedback?attachmentId=attachment_1", "GET"]
   ]);
-  expect(calls[2]?.init?.body).toBe(JSON.stringify({ title: "Add GitHub issue linking" }));
-  expect(calls[3]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: -1 }));
-  expect(calls[4]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: null }));
-  expect(calls[5]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", statusId: "status_planned" }));
-  expect(calls[6]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", action: "hide" }));
-  expect(calls[7]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" }));
-  expect(calls[8]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", targetFeedbackId: "feedback_2" }));
-  expect(calls[9]?.init?.body).toBe(
+  expect(calls[4]?.init?.body).toBe(JSON.stringify({ title: "Add GitHub issue linking" }));
+  expect(calls[5]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: -1 }));
+  expect(calls[6]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: null }));
+  expect(calls[7]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", statusId: "status_planned" }));
+  expect(calls[8]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", action: "hide" }));
+  expect(calls[9]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" }));
+  expect(calls[10]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", targetFeedbackId: "feedback_2" }));
+  expect(calls[11]?.init?.body).toBe(
     JSON.stringify({
       notificationPreference: true,
       feedbackId: "feedback_1",
@@ -247,8 +287,8 @@ test("client lists and creates feedback through the configured endpoint", async 
       enabled: false
     })
   );
-  expect(calls[10]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
-  expect(calls[12]?.init?.body).toBe(
+  expect(calls[12]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
+  expect(calls[14]?.init?.body).toBe(
     JSON.stringify({
       feedbackId: "feedback_1",
       fileName: "bug.png",
@@ -281,6 +321,27 @@ test("sorts feedback by score and recency for display", () => {
 
 test("renders the starter widget shell", () => {
   const client = {
+    async listBoards() {
+      return { ok: true as const, data: { boards: [] } };
+    },
+    async getBoard() {
+      return {
+        ok: true as const,
+        data: {
+          board: {
+            id: "board_1",
+            slug: "feedback",
+            name: "Feedback",
+            visibility: "authenticated" as const,
+            submissionMode: "public_post" as const,
+            votingMode: "upvote_downvote" as const,
+            defaultStatusId: "status_1",
+            createdAt: "2026-06-07T00:00:00.000Z",
+            updatedAt: "2026-06-07T00:00:00.000Z"
+          }
+        }
+      };
+    },
     async list() {
       return { ok: true as const, data: { feedback: [] } };
     },

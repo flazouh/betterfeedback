@@ -5,7 +5,9 @@ import {
   createComment,
   createFeedback,
   getAttachmentAccess,
+  getBoard,
   listAttachments,
+  listBoards,
   listComments,
   listFeedback,
   markFeedbackDuplicate,
@@ -278,6 +280,39 @@ test("lists feedback after checking board view permission", async () => {
   if (!result.ok) return;
 
   expect(result.feedback.map((item) => item.title)).toEqual(["Add downvotes", "Add screenshots"]);
+});
+
+test("lists and gets boards after checking board view permission", async () => {
+  const createdAt = "2026-06-07T00:00:00.000Z";
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.boards.push({
+    id: "board_private",
+    slug: "private",
+    name: "Private",
+    visibility: "private",
+    submissionMode: "private_report",
+    votingMode: "disabled",
+    defaultStatusId: "status_new",
+    createdAt,
+    updatedAt: createdAt
+  });
+  const config = createConfig({
+    repository,
+    permissions: async (_user, _action, resource) =>
+      resource.boardId === "board_private" ? { allow: false, reason: "private" } : { allow: true }
+  });
+
+  const listed = await listBoards(config);
+  const board = await getBoard(config, { boardSlug: "feedback" });
+  const denied = await getBoard(config, { boardSlug: "private" });
+
+  expect(listed).toMatchObject({
+    ok: true,
+    boards: [{ id: "board_default", slug: "feedback" }]
+  });
+  expect(listed.ok && listed.boards.map((item) => item.slug)).toEqual(["feedback"]);
+  expect(board).toMatchObject({ ok: true, board: { id: "board_default", slug: "feedback" } });
+  expect(denied).toMatchObject({ ok: false, reason: "permission_denied" });
 });
 
 test("scoped feedback is isolated by resolved scope", async () => {
