@@ -1,17 +1,37 @@
 # Next.js + Prisma + shadcn Example
 
-This directory is reserved for the full generated Next.js + Prisma + shadcn proof app.
+Runnable first proof path for a BetterFeedback install inside a Next.js App Router app.
 
-The current executable demo is [../react-headless](../react-headless), which exercises the working route/client/core loop in memory with seeded feedback, votes, downvotes, and comments.
+This example includes the generated app-owned install surface:
 
-For the intended production install path, see [../../docs/install/next-prisma-shadcn.md](../../docs/install/next-prisma-shadcn.md).
+- `.betterfeedback/manifest.json`
+- `.betterfeedback/prompts/*.md`
+- `.betterfeedback/prisma/schema.prisma`
+- `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql`
+- `betterfeedback/*` adapter, route, scope, and UI files
+- `app/api/betterfeedback/feedback/route.ts`
+- `components.json` with shadcn `new-york` settings
 
-Target stack for this example:
+The runtime uses an in-memory repository seeded with feedback so the app can run without a Postgres
+service. The Prisma schema and migration artifacts are still present because they are the app-owned
+database handoff for production installs.
 
-- Next.js App Router
-- Prisma
-- Postgres
-- React
-- shadcn-style generated UI
-- host-owned auth, permissions, scope, storage, and rate-limit adapters
+Run it:
 
+```bash
+bun run --filter @betterfeedback/example-next-prisma-shadcn dev
+```
+
+Check the install:
+
+```bash
+bun run --filter @betterfeedback/example-next-prisma-shadcn doctor
+```
+
+Build it:
+
+```bash
+bun run --filter @betterfeedback/example-next-prisma-shadcn build
+```
+
+For the full production install path, see [../../docs/install/next-prisma-shadcn.md](../../docs/install/next-prisma-shadcn.md).

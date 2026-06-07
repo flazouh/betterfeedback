@@ -25,6 +25,12 @@ test("detects package-level project features", () => {
 
   const checks = runDoctorChecks(cwd);
   expect(checks).toContainEqual({ status: "pass", label: "Project", message: "package.json found" });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Workspace",
+    message: "single-package app detected",
+    detail: "No workspace config found; BetterFeedback supports single-package apps."
+  });
   expect(checks).toContainEqual({ status: "pass", label: "TypeScript", message: "TypeScript dependency detected" });
   expect(checks).toContainEqual({ status: "pass", label: "Effect", message: "Effect dependency detected", detail: "BetterFeedback uses Effect internally; host apps do not need Effect for plain async adapters." });
 });

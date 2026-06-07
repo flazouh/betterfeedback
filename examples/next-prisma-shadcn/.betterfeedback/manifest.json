@@ -1,0 +1,91 @@
+{
+  "version": "0.0.0",
+  "installedAt": "2026-06-07T19:55:01.421Z",
+  "updatedAt": "2026-06-07T19:55:01.421Z",
+  "schemaPrefix": "betterfeedback_",
+  "mode": "single-scope",
+  "features": [
+    "cli",
+    "doctor",
+    "prompts",
+    "prisma"
+  ],
+  "generatedFiles": [
+    {
+      "path": ".betterfeedback/manifest.json",
+      "owner": "betterfeedback",
+      "kind": "manifest"
+    },
+    {
+      "path": "betterfeedback/config.ts",
+      "owner": "app",
+      "kind": "config"
+    },
+    {
+      "path": "betterfeedback/current-user.ts",
+      "owner": "app",
+      "kind": "current-user-adapter"
+    },
+    {
+      "path": "betterfeedback/permissions.ts",
+      "owner": "app",
+      "kind": "permission-adapter"
+    },
+    {
+      "path": "betterfeedback/repository.ts",
+      "owner": "app",
+      "kind": "repository-adapter"
+    },
+    {
+      "path": "betterfeedback/route-handlers.ts",
+      "owner": "app",
+      "kind": "next-route-handlers"
+    },
+    {
+      "path": "betterfeedback/components/feedback-widget.tsx",
+      "owner": "app",
+      "kind": "react-feedback-widget"
+    },
+    {
+      "path": "betterfeedback/scope.ts",
+      "owner": "app",
+      "kind": "scope-resolver"
+    },
+    {
+      "path": ".betterfeedback/prisma/schema.prisma",
+      "owner": "app",
+      "kind": "prisma-schema"
+    },
+    {
+      "path": ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql",
+      "owner": "app",
+      "kind": "postgres-migration"
+    }
+  ],
+  "prompts": [
+    {
+      "path": ".betterfeedback/prompts/current-user-adapter.md",
+      "purpose": "Wire the host app current-user adapter."
+    },
+    {
+      "path": ".betterfeedback/prompts/permission-adapter.md",
+      "purpose": "Wire the host app capability-based permission adapter."
+    },
+    {
+      "path": ".betterfeedback/prompts/scope-resolver.md",
+      "purpose": "Wire scope resolution for scoped installs."
+    },
+    {
+      "path": ".betterfeedback/prompts/route-handler.md",
+      "purpose": "Wire Next.js App Router handlers to the host app Prisma client."
+    },
+    {
+      "path": ".betterfeedback/prompts/ui-component.md",
+      "purpose": "Place the app-owned BetterFeedback UI component in the host app."
+    },
+    {
+      "path": ".betterfeedback/prompts/doctor-fixes.md",
+      "purpose": "Resolve doctor warnings and failures."
+    }
+  ]
+}

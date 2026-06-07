@@ -1,0 +1,28 @@
+{
+  "name": "@betterfeedback/example-next-prisma-shadcn",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --webpack --hostname 127.0.0.1",
+    "build": "next build --webpack",
+    "start": "next start --hostname 127.0.0.1",
+    "doctor": "bun ../../packages/cli/src/index.ts doctor . --no-color"
+  },
+  "dependencies": {
+    "@betterfeedback/core": "workspace:*",
+    "@betterfeedback/next": "workspace:*",
+    "@betterfeedback/prisma": "workspace:*",
+    "@betterfeedback/react": "workspace:*",
+    "effect": "^3.21.3",
+    "next": "^16.0.7",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.2",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.9.3"
+  }
+}

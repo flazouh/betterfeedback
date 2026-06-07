@@ -1,0 +1,47 @@
+import { expect, test } from "bun:test";
+import { GET, PATCH, POST, PUT } from "../betterfeedback/route-handlers";
+
+const request = (method: string, body?: unknown): Request =>
+  new Request("http://betterfeedback.test/api/betterfeedback/feedback", {
+    method,
+    ...(body === undefined
+      ? {}
+      : {
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body)
+        })
+  });
+
+test("Next example route handlers create vote and comment on feedback", async () => {
+  const created = await POST(
+    request("POST", {
+      title: "Example route smoke test",
+      description: "Proves the Next example route glue is executable."
+    })
+  );
+  const createdBody = await created.json();
+
+  expect(created.status).toBe(200);
+  expect(createdBody.ok).toBe(true);
+
+  const feedbackId = createdBody.data.feedback.id;
+  const voted = await PATCH(request("PATCH", { feedbackId, value: 1 }));
+  const votedBody = await voted.json();
+
+  expect(voted.status).toBe(200);
+  expect(votedBody.ok).toBe(true);
+  expect(votedBody.data.feedback.upvotes).toBe(1);
+
+  const commented = await PUT(request("PUT", { feedbackId, body: "Confirmed in the example smoke test." }));
+  const commentedBody = await commented.json();
+
+  expect(commented.status).toBe(200);
+  expect(commentedBody.ok).toBe(true);
+
+  const listed = await GET(request("GET"));
+  const listedBody = await listed.json();
+
+  expect(listed.status).toBe(200);
+  expect(listedBody.ok).toBe(true);
+  expect(listedBody.data.feedback.some((item: { id: string }) => item.id === feedbackId)).toBe(true);
+});

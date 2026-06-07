@@ -1,0 +1,56 @@
+import {
+  createDefaultBetterFeedbackData,
+  InMemoryBetterFeedbackRepository,
+  type BetterFeedbackRepository
+} from "@betterfeedback/core";
+
+declare global {
+  var betterFeedbackExampleRepository: BetterFeedbackRepository | undefined;
+}
+
+const createSeededRepository = (): BetterFeedbackRepository => {
+  const data = createDefaultBetterFeedbackData("2026-06-07T00:00:00.000Z");
+  data.feedback.push({
+    id: "feedback_seed_1",
+    boardId: "board_default",
+    statusId: "status_new",
+    title: "Link in-app reports to GitHub issues",
+    description: "When enough users upvote a bug, create a draft issue with the activity trail attached.",
+    author: {
+      id: "customer-1",
+      displayName: "Avery Chen",
+      email: "avery@example.com",
+      imageUrl: null
+    },
+    visibility: "visible",
+    upvotes: 4,
+    downvotes: 1,
+    score: 3,
+    commentCount: 1,
+    createdAt: "2026-06-07T09:00:00.000Z",
+    updatedAt: "2026-06-07T09:20:00.000Z"
+  });
+  data.comments.push({
+    id: "comment_seed_1",
+    feedbackId: "feedback_seed_1",
+    body: "This is exactly the handoff a background agent should be able to pick up.",
+    author: {
+      id: "demo-founder",
+      displayName: "Demo Founder",
+      email: "founder@example.com",
+      imageUrl: null
+    },
+    visibility: "visible",
+    createdAt: "2026-06-07T09:20:00.000Z",
+    updatedAt: "2026-06-07T09:20:00.000Z"
+  });
+
+  return new InMemoryBetterFeedbackRepository(data);
+};
+
+export const repository: BetterFeedbackRepository =
+  globalThis.betterFeedbackExampleRepository ?? createSeededRepository();
+
+if (!globalThis.betterFeedbackExampleRepository) {
+  globalThis.betterFeedbackExampleRepository = repository;
+}

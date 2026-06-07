@@ -327,10 +327,10 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
         message: "workspace config detected"
       }
     : {
-        status: "warn",
+        status: "pass",
         label: "Workspace",
-        message: "no workspace config detected",
-        detail: "Single-package apps are supported; monorepos get richer detection later."
+        message: "single-package app detected",
+        detail: "No workspace config found; BetterFeedback supports single-package apps."
       };
 
   const typescriptCheck: CheckResult = hasDependency(pkg, "typescript")
