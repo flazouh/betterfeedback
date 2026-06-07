@@ -144,8 +144,8 @@ export const betterFeedbackConfig = {
   permissions: can,
   rateLimit,
   scope: resolveScope,
-  storage,
-  attachments
+  ...(storage ? { storage } : {}),
+  ...(attachments ? { attachments } : {})
 } as const;
 `
   },

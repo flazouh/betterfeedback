@@ -1,7 +1,7 @@
 {
   "version": "0.0.0",
   "installedAt": "2026-06-07T19:55:01.421Z",
-  "updatedAt": "2026-06-07T19:55:01.421Z",
+  "updatedAt": "2026-06-07T23:56:15.683Z",
   "schemaPrefix": "betterfeedback_",
   "mode": "single-scope",
   "features": [
@@ -19,47 +19,74 @@
     {
       "path": "betterfeedback/config.ts",
       "owner": "app",
-      "kind": "config"
+      "kind": "config",
+      "hash": "sha256:80bcef6d2bcf709d356b9e23df42a1f82b735e1c92b326661926eaefbafd4e1f"
     },
     {
       "path": "betterfeedback/current-user.ts",
       "owner": "app",
-      "kind": "current-user-adapter"
+      "kind": "current-user-adapter",
+      "hash": "sha256:ff438109a6073cb83e03f674120250d40c70c0672c8dd6beeb8a43364b659f8e"
     },
     {
       "path": "betterfeedback/permissions.ts",
       "owner": "app",
-      "kind": "permission-adapter"
+      "kind": "permission-adapter",
+      "hash": "sha256:e70112364eb553e5b6889aa140df9016c6f88c2acbc65af8856fda00280375c7"
     },
     {
       "path": "betterfeedback/repository.ts",
       "owner": "app",
-      "kind": "repository-adapter"
+      "kind": "repository-adapter",
+      "hash": "sha256:062311d129694a31958df81c79c7c426420a75adb5d5cc022b745de820e6c179"
     },
     {
       "path": "betterfeedback/route-handlers.ts",
       "owner": "app",
-      "kind": "next-route-handlers"
+      "kind": "next-route-handlers",
+      "hash": "sha256:df1c27198e72c125978bf1d28960e3fa3c36d86141a1fc00c12848055651c691"
     },
     {
       "path": "betterfeedback/components/feedback-widget.tsx",
       "owner": "app",
-      "kind": "react-feedback-widget"
+      "kind": "react-feedback-widget",
+      "hash": "sha256:7ad9bf188fd53fed3a197b9c746b591ad3858d8ecf2ce85ccfa5e388ac44f5c3"
     },
     {
       "path": "betterfeedback/scope.ts",
       "owner": "app",
-      "kind": "scope-resolver"
+      "kind": "scope-resolver",
+      "hash": "sha256:f654612a70350e5ec333626b38eb8bec0e2923c88227256515e7857ddbe57a90"
     },
     {
       "path": ".betterfeedback/prisma/schema.prisma",
       "owner": "app",
-      "kind": "prisma-schema"
+      "kind": "prisma-schema",
+      "hash": "sha256:54f33436e7bba7ede6d69a204b054a7cac817407dccf0098b7a524f228763e4d"
     },
     {
       "path": ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql",
       "owner": "app",
-      "kind": "postgres-migration"
+      "kind": "postgres-migration",
+      "hash": "sha256:a448169e8bad522d37f4a86cd02886aae8d18553208519adeebb5a3587a2fee8"
+    },
+    {
+      "path": "betterfeedback/storage.ts",
+      "owner": "app",
+      "kind": "storage-adapter",
+      "hash": "sha256:29f209ebf9ca4c0e19fc74af2b7b3a649f4266428029c3f8efeb95257fd3c239"
+    },
+    {
+      "path": "betterfeedback/notifications.ts",
+      "owner": "app",
+      "kind": "notification-adapter",
+      "hash": "sha256:ee739c8a05f8f028e81c05c65cf0d5b3cb8f778e178945c7576dfc433e135706"
+    },
+    {
+      "path": "betterfeedback/rate-limit.ts",
+      "owner": "app",
+      "kind": "rate-limit-adapter",
+      "hash": "sha256:5ebb1e8d147a03f03e15e069fe72b8b122716934e130c7487dac763073efbe95"
     }
   ],
   "prompts": [
@@ -74,6 +101,18 @@
     {
       "path": ".betterfeedback/prompts/scope-resolver.md",
       "purpose": "Wire scope resolution for scoped installs."
+    },
+    {
+      "path": ".betterfeedback/prompts/rate-limit-adapter.md",
+      "purpose": "Wire host-owned rate limits for BetterFeedback write actions."
+    },
+    {
+      "path": ".betterfeedback/prompts/storage-adapter.md",
+      "purpose": "Wire optional host-owned attachment storage and validation."
+    },
+    {
+      "path": ".betterfeedback/prompts/notification-adapter.md",
+      "purpose": "Wire optional notification delivery for BetterFeedback events."
     },
     {
       "path": ".betterfeedback/prompts/route-handler.md",

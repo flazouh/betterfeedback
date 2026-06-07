@@ -305,6 +305,36 @@ const checkStub = (
   };
 };
 
+const rateLimitSetupCheck = (cwd: string): CheckResult => {
+  const checked = checkStub(
+    cwd,
+    "betterfeedback/rate-limit.ts",
+    "Rate limits",
+    "BetterFeedback rate limits are not wired yet",
+    "rate-limit adapter appears customized",
+    "rate-limit adapter is still permissive",
+    "Wire host-owned rate limits for feedback.create, feedback.vote, feedback.comment, and attachment.upload."
+  );
+
+  if (checked.status !== "pass") {
+    return checked;
+  }
+
+  const config = readIfExists(cwd, "betterfeedback/config.ts");
+
+  if (!referencesIdentifier(config, "rateLimit")) {
+    return {
+      status: "fail",
+      label: "Rate limits",
+      message: "rate-limit adapter is not wired into BetterFeedback",
+      detail: "betterfeedback/config.ts",
+      fix: "Import rateLimit from betterfeedback/rate-limit.ts and pass it to betterFeedbackConfig."
+    };
+  }
+
+  return checked;
+};
+
 const referencesIdentifier = (body: string | null, identifier: string): boolean =>
   Boolean(body?.includes(identifier));
 
@@ -507,15 +537,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
         "permission adapter is still fail-closed",
         "Wire capability checks for board.view, feedback.create, feedback.vote, and feedback.comment."
       ),
-      checkStub(
-        cwd,
-        "betterfeedback/rate-limit.ts",
-        "Rate limits",
-        "BetterFeedback rate limits are not wired yet",
-        "rate-limit adapter appears customized",
-        "rate-limit adapter is still permissive",
-        "Wire host-owned rate limits for feedback.create, feedback.vote, feedback.comment, and attachment.upload."
-      ),
+      rateLimitSetupCheck(cwd),
       ...attachmentSetupChecks(cwd),
       checkStub(
         cwd,

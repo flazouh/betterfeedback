@@ -389,6 +389,40 @@ export const attachments: AttachmentValidationConfig = {
   });
 });
 
+test("fails when a customized rate-limit adapter is not wired into config", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/rate-limit.ts"),
+    `import type { RateLimitAdapter } from "@betterfeedback/core";
+export const rateLimit: RateLimitAdapter = async () => ({ allow: true });
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { currentUser } from "./current-user";
+import { can } from "./permissions";
+import { repository } from "./repository";
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository,
+  currentUser,
+  permissions: can
+} as const;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Rate limits",
+    message: "rate-limit adapter is not wired into BetterFeedback",
+    detail: "betterfeedback/config.ts",
+    fix: "Import rateLimit from betterfeedback/rate-limit.ts and pass it to betterFeedbackConfig."
+  });
+});
+
 test("passes customized setup glue checks", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
