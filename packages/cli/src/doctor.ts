@@ -69,6 +69,24 @@ const readIfExists = (cwd: string, path: string): string | null => {
   return readFileSync(absolutePath, "utf8");
 };
 
+const requiredPermissionActions = [
+  "board.view",
+  "feedback.create",
+  "feedback.view",
+  "feedback.vote",
+  "feedback.comment",
+  "feedback.moderate",
+  "feedback.merge",
+  "feedback.delete",
+  "comment.moderate",
+  "attachment.upload",
+  "attachment.read",
+  "attachment.delete",
+  "notification.manage",
+  "export.run",
+  "import.run"
+];
+
 const readComponentsJson = (cwd: string): ComponentsJson | null => {
   const body = readIfExists(cwd, "components.json");
   if (!body) return null;
@@ -608,6 +626,7 @@ const productionRateLimitCheck = (cwd: string): CheckResult => {
 };
 
 const permissionSetupCheck = (cwd: string): CheckResult => {
+  const body = readIfExists(cwd, "betterfeedback/permissions.ts");
   const checked = checkStub(
     cwd,
     "betterfeedback/permissions.ts",
@@ -631,6 +650,19 @@ const permissionSetupCheck = (cwd: string): CheckResult => {
       message: "permission adapter is not wired into BetterFeedback",
       detail: "betterfeedback/config.ts",
       fix: "Import can from betterfeedback/permissions.ts and pass permissions: can to betterFeedbackConfig."
+    };
+  }
+
+  const permissionBody = withoutComments(body ?? "");
+  const missingActions = requiredPermissionActions.filter((action) => !permissionBody.includes(action));
+
+  if (missingActions.length > 0) {
+    return {
+      status: "warn",
+      label: "Permissions",
+      message: "permission adapter may be missing BetterFeedback actions",
+      detail: missingActions.join(", "),
+      fix: "Update betterfeedback/permissions.ts to explicitly allow or deny every current BetterFeedback action."
     };
   }
 

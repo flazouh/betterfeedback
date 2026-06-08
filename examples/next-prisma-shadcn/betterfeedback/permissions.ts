@@ -10,10 +10,13 @@ const allowedActions = new Set([
   "feedback.moderate",
   "feedback.merge",
   "feedback.delete",
+  "comment.moderate",
   "attachment.upload",
   "attachment.read",
   "attachment.delete",
-  "notification.manage"
+  "notification.manage",
+  "export.run",
+  "import.run"
 ]);
 
 export const can: PermissionAdapter = async (user, action, _resource, ctx) => {

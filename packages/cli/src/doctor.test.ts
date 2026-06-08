@@ -199,7 +199,25 @@ test("fails when a customized permission adapter is not wired into config", () =
   writeFileSync(
     join(cwd, "betterfeedback/permissions.ts"),
     `import type { PermissionAdapter } from "@betterfeedback/core";
-export const can: PermissionAdapter = async () => ({ allow: true });
+const allowedActions = new Set([
+  "board.view",
+  "feedback.create",
+  "feedback.view",
+  "feedback.vote",
+  "feedback.comment",
+  "feedback.moderate",
+  "feedback.merge",
+  "feedback.delete",
+  "comment.moderate",
+  "attachment.upload",
+  "attachment.read",
+  "attachment.delete",
+  "notification.manage",
+  "export.run",
+  "import.run"
+]);
+export const can: PermissionAdapter = async (_user, action) =>
+  allowedActions.has(action) ? { allow: true } : { allow: false, reason: "not-configured" };
 `
   );
   writeFileSync(
@@ -234,7 +252,25 @@ test("fails when permission config property is present but does not reference th
   writeFileSync(
     join(cwd, "betterfeedback/permissions.ts"),
     `import type { PermissionAdapter } from "@betterfeedback/core";
-export const can: PermissionAdapter = async () => ({ allow: true });
+const allowedActions = new Set([
+  "board.view",
+  "feedback.create",
+  "feedback.view",
+  "feedback.vote",
+  "feedback.comment",
+  "feedback.moderate",
+  "feedback.merge",
+  "feedback.delete",
+  "comment.moderate",
+  "attachment.upload",
+  "attachment.read",
+  "attachment.delete",
+  "notification.manage",
+  "export.run",
+  "import.run"
+]);
+export const can: PermissionAdapter = async (_user, action) =>
+  allowedActions.has(action) ? { allow: true } : { allow: false, reason: "not-configured" };
 `
   );
   writeFileSync(
@@ -260,6 +296,47 @@ export const betterFeedbackConfig = {
     message: "permission adapter is not wired into BetterFeedback",
     detail: "betterfeedback/config.ts",
     fix: "Import can from betterfeedback/permissions.ts and pass permissions: can to betterFeedbackConfig."
+  });
+});
+
+test("warns when a customized permission adapter omits current actions", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/permissions.ts"),
+    `import type { PermissionAdapter } from "@betterfeedback/core";
+export const can: PermissionAdapter = async (_user, action) => {
+  // import.run
+  if (action === "board.view" || action === "feedback.create") return { allow: true };
+  return { allow: false, reason: "not-configured" };
+};
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { currentUser } from "./current-user";
+import { can } from "./permissions";
+import { repository } from "./repository";
+import { resolveScope } from "./scope";
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository,
+  currentUser,
+  permissions: can,
+  scope: resolveScope
+} as const;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "warn",
+    label: "Permissions",
+    message: "permission adapter may be missing BetterFeedback actions",
+    detail:
+      "feedback.view, feedback.vote, feedback.comment, feedback.moderate, feedback.merge, feedback.delete, comment.moderate, attachment.upload, attachment.read, attachment.delete, notification.manage, export.run, import.run",
+    fix: "Update betterfeedback/permissions.ts to explicitly allow or deny every current BetterFeedback action."
   });
 });
 
@@ -1286,7 +1363,25 @@ export const currentUser: CurrentUserAdapter = async () => ({ id: "user_1" });
   writeFileSync(
     join(cwd, "betterfeedback/permissions.ts"),
     `import type { PermissionAdapter } from "@betterfeedback/core";
-export const can: PermissionAdapter = async () => ({ allow: true });
+const allowedActions = new Set([
+  "board.view",
+  "feedback.create",
+  "feedback.view",
+  "feedback.vote",
+  "feedback.comment",
+  "feedback.moderate",
+  "feedback.merge",
+  "feedback.delete",
+  "comment.moderate",
+  "attachment.upload",
+  "attachment.read",
+  "attachment.delete",
+  "notification.manage",
+  "export.run",
+  "import.run"
+]);
+export const can: PermissionAdapter = async (_user, action) =>
+  allowedActions.has(action) ? { allow: true } : { allow: false, reason: "not-configured" };
 `
   );
   writeFileSync(
