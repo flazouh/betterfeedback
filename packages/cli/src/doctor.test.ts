@@ -1049,6 +1049,47 @@ export const betterFeedbackConfig = {
   });
 });
 
+test("warns when broad write surfaces still use a permissive custom limiter", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/rate-limit.ts"),
+    `import type { RateLimitAdapter } from "@betterfeedback/core";
+export const rateLimit: RateLimitAdapter = async () => ({ allow: true, reason: "observed-only" });
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "warn",
+    label: "Production rate limits",
+    message: "public or authenticated write surfaces need host rate limits",
+    detail: "feedback.create, feedback.vote, feedback.comment, attachment.upload",
+    fix: "Wire betterfeedback/rate-limit.ts to a real limiter before exposing broad write surfaces to production users."
+  });
+});
+
+test("passes production write-surface check when a host limiter is configured", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/rate-limit.ts"),
+    `import type { RateLimitAdapter } from "@betterfeedback/core";
+export const rateLimit: RateLimitAdapter = async (input) => {
+  const allowed = await checkHostLimiter(input.action);
+  return allowed ? { allow: true, reason: "ok" } : { allow: false, retryAfterSeconds: 60, reason: "too-fast" };
+};
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "pass",
+    label: "Production rate limits",
+    message: "host rate limits appear enforced for broad write surfaces"
+  });
+});
+
 test("fails when rate-limit config property is present but does not reference the adapter", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));

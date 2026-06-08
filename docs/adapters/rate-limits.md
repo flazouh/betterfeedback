@@ -37,3 +37,5 @@ Production rules:
 - Use scope and resource context for tenant-aware buckets.
 - Avoid counting permission-denied requests as successful product actions.
 - Fail closed for public or heavily abused surfaces if the host limiter backend cannot be reached.
+- `betterfeedback doctor` warns when public or authenticated write surfaces still appear to use an
+  allow-all limiter.

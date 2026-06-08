@@ -540,6 +540,73 @@ const rateLimitSetupCheck = (cwd: string): CheckResult => {
   return checked;
 };
 
+const hasBroadWriteSurface = (cwd: string): boolean => {
+  const bodies = [
+    "betterfeedback/repository.ts",
+    "prisma/seed.sql",
+    "prisma/schema.prisma",
+    ".betterfeedback/prisma/schema.prisma",
+    ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql"
+  ]
+    .map((path) => readIfExists(cwd, path))
+    .filter((body): body is string => body !== null)
+    .join("\n");
+
+  if (!bodies) return false;
+
+  const hasBroadVisibility =
+    /\bvisibility\s*:\s*["'](?:public|authenticated)["']/.test(bodies) ||
+    /"visibility"\s+text\s+NOT NULL\s+DEFAULT\s+'(?:public|authenticated)'/.test(bodies) ||
+    /visibility\s+String\s+@default\("(?:public|authenticated)"\)/.test(bodies);
+  const hasWriteSubmissionMode =
+    /\bsubmissionMode\s*:\s*["'](?:public_post|moderated_post|private_report)["']/.test(bodies) ||
+    /"submissionMode"\s+text\s+NOT NULL\s+DEFAULT\s+'(?:public_post|moderated_post|private_report)'/.test(bodies) ||
+    /submissionMode\s+String\s+@default\("(?:public_post|moderated_post|private_report)"\)/.test(bodies);
+
+  return hasBroadVisibility && hasWriteSubmissionMode;
+};
+
+const rateLimitAppearsEnforced = (cwd: string): boolean => {
+  const body = readIfExists(cwd, "betterfeedback/rate-limit.ts");
+  const config = readIfExists(cwd, "betterfeedback/config.ts");
+
+  if (!body || !configReferencesAdapter(config, "rateLimit")) {
+    return false;
+  }
+
+  if (body.includes("BetterFeedback rate limits are not wired yet")) {
+    return false;
+  }
+
+  return /allow\s*:\s*false/.test(body) || body.includes("retryAfterSeconds") || body.includes("checkHostLimiter");
+};
+
+const productionRateLimitCheck = (cwd: string): CheckResult => {
+  if (!hasBroadWriteSurface(cwd)) {
+    return {
+      status: "pass",
+      label: "Production rate limits",
+      message: "no public or authenticated write surface detected"
+    };
+  }
+
+  if (rateLimitAppearsEnforced(cwd)) {
+    return {
+      status: "pass",
+      label: "Production rate limits",
+      message: "host rate limits appear enforced for broad write surfaces"
+    };
+  }
+
+  return {
+    status: "warn",
+    label: "Production rate limits",
+    message: "public or authenticated write surfaces need host rate limits",
+    detail: "feedback.create, feedback.vote, feedback.comment, attachment.upload",
+    fix: "Wire betterfeedback/rate-limit.ts to a real limiter before exposing broad write surfaces to production users."
+  };
+};
+
 const permissionSetupCheck = (cwd: string): CheckResult => {
   const checked = checkStub(
     cwd,
@@ -934,6 +1001,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       scopeSetupCheck(cwd, manifest.manifest.mode),
       permissionSetupCheck(cwd),
       rateLimitSetupCheck(cwd),
+      productionRateLimitCheck(cwd),
       ...attachmentSetupChecks(cwd),
       ...notificationSetupChecks(cwd),
       repositorySetupCheck(cwd),

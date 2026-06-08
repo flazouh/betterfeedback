@@ -18,7 +18,7 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     command: "doctor",
     ok: true,
     summary: {
-      pass: 29,
+      pass: 30,
       warn: 0,
       fail: 0
     }
@@ -28,6 +28,11 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     label: "Scope",
     message: "single-scope mode does not require a scope resolver",
     detail: "Scoped installs must replace betterfeedback/scope.ts with a host-owned resolver."
+  });
+  expect(doctorBody.checks).toContainEqual({
+    status: "pass",
+    label: "Production rate limits",
+    message: "host rate limits appear enforced for broad write surfaces"
   });
   expect(
     doctorBody.checks
