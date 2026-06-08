@@ -29,6 +29,7 @@ Fresh installs include a generated React widget plus fallback Godmode-shaped UI 
 
 - `betterfeedback/components/feedback-widget.tsx`
 - `betterfeedback/components/feedback-widget.module.css`
+- `betterfeedback/components/moderation-panel.tsx`
 - `betterfeedback/components/ui/button.tsx`
 - `betterfeedback/components/ui/badge.tsx`
 - `betterfeedback/components/ui/card.tsx`
@@ -102,6 +103,16 @@ import { BetterFeedbackWidget } from "@/betterfeedback/components/feedback-widge
 
 export default function FeedbackPage() {
   return <BetterFeedbackWidget />;
+}
+```
+
+Render the permission-gated moderator queue where admins triage incoming feedback:
+
+```tsx
+import { BetterFeedbackModerationPanel } from "@/betterfeedback/components/moderation-panel";
+
+export default function FeedbackAdminPage() {
+  return <BetterFeedbackModerationPanel />;
 }
 ```
 

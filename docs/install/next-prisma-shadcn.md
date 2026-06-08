@@ -45,6 +45,7 @@ This creates:
 - `betterfeedback/storage.ts`
 - `betterfeedback/components/feedback-widget.tsx`
 - `betterfeedback/components/feedback-widget.module.css`
+- `betterfeedback/components/moderation-panel.tsx`
 - `betterfeedback/components/ui/button.tsx`
 - `betterfeedback/components/ui/badge.tsx`
 - `betterfeedback/components/ui/card.tsx`
@@ -147,6 +148,15 @@ surface. Replace those fallback primitives with local shadcn primitives when the
 has a component system.
 
 Moderator surfaces can use the same endpoint with `?moderation=1` for permission-gated lists that include hidden and deleted feedback.
+Fresh installs include `BetterFeedbackModerationPanel` as an app-owned starting point:
+
+```tsx
+import { BetterFeedbackModerationPanel } from "@/betterfeedback/components/moderation-panel";
+
+export default function FeedbackAdminPage() {
+  return <BetterFeedbackModerationPanel />;
+}
+```
 
 ## 7. Run Doctor
 

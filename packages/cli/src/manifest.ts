@@ -1201,6 +1201,332 @@ export const BetterFeedbackWidget = () => {
 `
   },
   {
+    path: "betterfeedback/components/moderation-panel.tsx",
+    kind: "react-moderation-panel",
+    body: `"use client";
+
+import { useMemo, useState } from "react";
+import { useBetterFeedback } from "@betterfeedback/react";
+import { Button } from "./ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+
+const statuses = [
+  { id: "status_new", label: "Under review" },
+  { id: "status_planned", label: "Planned" },
+  { id: "status_in_progress", label: "In progress" },
+  { id: "status_shipped", label: "Shipped" },
+  { id: "status_closed", label: "Closed" }
+];
+
+type MergeDraft = {
+  sourceState: "soft_delete" | "hide" | "lock" | "leave_visible";
+  votes: "leave";
+  comments: "leave";
+  attachments: "leave";
+};
+
+const defaultMergeDraft: MergeDraft = {
+  sourceState: "soft_delete",
+  votes: "leave",
+  comments: "leave",
+  attachments: "leave"
+};
+
+const stack = {
+  display: "grid",
+  gap: 12
+} as const;
+
+const itemStyle = {
+  display: "grid",
+  gap: 16,
+  borderTop: "1px solid var(--border, #ded8ea)",
+  paddingTop: 16
+} as const;
+
+const controlsStyle = {
+  display: "grid",
+  gap: 12
+} as const;
+
+const rowStyle = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: 8
+} as const;
+
+const mutedStyle = {
+  color: "var(--muted-foreground, #696574)",
+  fontSize: 13
+} as const;
+
+const fieldStyle = {
+  minHeight: 34,
+  border: "1px solid var(--input, #ded8ea)",
+  borderRadius: "calc(var(--radius, 8px) - 4px)",
+  background: "var(--background, #f7f4ff)",
+  color: "var(--foreground, #111113)",
+  padding: "6px 8px"
+} as const;
+
+export const BetterFeedbackModerationPanel = () => {
+  const state = useBetterFeedback({ moderation: true });
+  const [targets, setTargets] = useState<Record<string, string>>({});
+  const [mergeDrafts, setMergeDrafts] = useState<Record<string, MergeDraft>>({});
+  const visibleFeedback = useMemo(
+    () => state.feedback.filter((item) => item.visibility !== "deleted"),
+    [state.feedback]
+  );
+  const updateMergeDraft = (feedbackId: string, draft: Partial<MergeDraft>) => {
+    setMergeDrafts((current) => ({
+      ...current,
+      [feedbackId]: {
+        ...(current[feedbackId] ?? defaultMergeDraft),
+        ...draft
+      }
+    }));
+  };
+
+  return (
+    <Card>
+      <section aria-labelledby="betterfeedback-moderation-title" style={stack}>
+        <CardHeader>
+          <div>
+            <CardTitle id="betterfeedback-moderation-title">Triage queue</CardTitle>
+            <CardDescription>Review status, visibility, duplicates, and merge decisions.</CardDescription>
+          </div>
+          <CardAction>
+            <Button type="button" onClick={() => void state.refresh()}>
+              Refresh
+            </Button>
+          </CardAction>
+        </CardHeader>
+
+        <CardContent style={stack}>
+          {state.error ? (
+            <p style={{ color: "var(--destructive, #b42318)" }} role="alert">
+              {state.error.message}
+            </p>
+          ) : null}
+
+          {state.loading ? <p style={mutedStyle}>Loading moderation queue...</p> : null}
+
+          {!state.loading && visibleFeedback.length === 0 ? (
+            <p style={mutedStyle}>No visible feedback to moderate.</p>
+          ) : null}
+
+          <div style={stack}>
+            {visibleFeedback.map((item) => {
+              const targetId = targets[item.id] ?? "";
+              const mergeDraft = mergeDrafts[item.id] ?? defaultMergeDraft;
+              const targetOptions = visibleFeedback.filter((candidate) => candidate.id !== item.id);
+
+              return (
+                <article key={item.id} style={itemStyle}>
+                  <div style={stack}>
+                    <div style={rowStyle}>
+                      <span>{item.visibility}</span>
+                      {item.lockedAt ? <span>locked</span> : null}
+                      {item.duplicateOfId ? <span>duplicate</span> : null}
+                    </div>
+                    <h3 style={{ margin: 0 }}>{item.title}</h3>
+                    {item.description ? <p style={{ margin: 0 }}>{item.description}</p> : null}
+                    <dl style={{ ...rowStyle, margin: 0 }}>
+                      <div>
+                        <dt style={mutedStyle}>Score</dt>
+                        <dd style={{ margin: 0 }}>{item.score}</dd>
+                      </div>
+                      <div>
+                        <dt style={mutedStyle}>Comments</dt>
+                        <dd style={{ margin: 0 }}>{item.commentCount}</dd>
+                      </div>
+                      <div>
+                        <dt style={mutedStyle}>Status</dt>
+                        <dd style={{ margin: 0 }}>
+                          {statuses.find((status) => status.id === item.statusId)?.label ?? item.statusId}
+                        </dd>
+                      </div>
+                    </dl>
+                    {(state.votesByFeedbackId[item.id] ?? []).length > 0 ? (
+                      <div style={stack} aria-label={"Voters for " + item.title}>
+                        {(state.votesByFeedbackId[item.id] ?? []).map((vote) => (
+                          <span key={vote.id}>
+                            {vote.value === 1 ? "Upvote" : "Downvote"} by{" "}
+                            {vote.voter?.displayName ?? vote.voterId}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p style={mutedStyle}>No votes yet.</p>
+                    )}
+                  </div>
+
+                  <div style={controlsStyle}>
+                    <label style={stack}>
+                      <span>Status</span>
+                      <select
+                        style={fieldStyle}
+                        value={item.statusId}
+                        onChange={(event) =>
+                          void state.changeStatus({
+                            feedbackId: item.id,
+                            statusId: event.currentTarget.value
+                          })
+                        }
+                      >
+                        {statuses.map((status) => (
+                          <option key={status.id} value={status.id}>
+                            {status.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <div style={controlsStyle} aria-label={"Merge choices for " + item.title}>
+                      <label style={stack}>
+                        <span>Source after merge</span>
+                        <select
+                          style={fieldStyle}
+                          value={mergeDraft.sourceState}
+                          onChange={(event) =>
+                            updateMergeDraft(item.id, {
+                              sourceState: event.currentTarget.value as MergeDraft["sourceState"]
+                            })
+                          }
+                        >
+                          <option value="soft_delete">Soft delete source</option>
+                          <option value="hide">Hide source</option>
+                          <option value="lock">Lock source</option>
+                          <option value="leave_visible">Leave visible</option>
+                        </select>
+                      </label>
+
+                      {(["votes", "comments", "attachments"] as const).map((policy) => (
+                        <label key={policy} style={stack}>
+                          <span>{policy[0].toUpperCase() + policy.slice(1)}</span>
+                          <select style={fieldStyle} value={mergeDraft[policy]} onChange={() => updateMergeDraft(item.id, { [policy]: "leave" })}>
+                            <option value="leave">Leave in place</option>
+                            <option value="copy" disabled>
+                              Copy when adapter supports it
+                            </option>
+                            <option value="move" disabled>
+                              Move when adapter supports it
+                            </option>
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+
+                    <div style={rowStyle}>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          void state.moderate({
+                            feedbackId: item.id,
+                            action: item.visibility === "hidden" ? "show" : "hide"
+                          })
+                        }
+                      >
+                        {item.visibility === "hidden" ? "Show" : "Hide"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          void state.moderate({
+                            feedbackId: item.id,
+                            action: item.lockedAt ? "unlock" : "lock"
+                          })
+                        }
+                      >
+                        {item.lockedAt ? "Unlock" : "Lock"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => void state.moderate({ feedbackId: item.id, action: "delete" })}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+
+                    <label style={stack}>
+                      <span>Target</span>
+                      <select
+                        style={fieldStyle}
+                        value={targetId}
+                        onChange={(event) => {
+                          const value = event.currentTarget.value;
+                          setTargets((current) => ({
+                            ...current,
+                            [item.id]: value
+                          }));
+                        }}
+                      >
+                        <option value="">Select feedback</option>
+                        {targetOptions.map((candidate) => (
+                          <option key={candidate.id} value={candidate.id}>
+                            {candidate.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <div style={rowStyle}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!targetId}
+                        onClick={() =>
+                          targetId
+                            ? void state.markDuplicate({
+                                feedbackId: item.id,
+                                duplicateOfId: targetId
+                              })
+                            : undefined
+                        }
+                      >
+                        Mark duplicate
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!targetId}
+                        onClick={() =>
+                          targetId
+                            ? void state.merge({
+                                feedbackId: item.id,
+                                targetFeedbackId: targetId,
+                                sourceState: mergeDraft.sourceState,
+                                votes: mergeDraft.votes,
+                                comments: mergeDraft.comments,
+                                attachments: mergeDraft.attachments
+                              })
+                            : undefined
+                        }
+                      >
+                        Merge
+                      </Button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </CardContent>
+      </section>
+    </Card>
+  );
+};
+`
+  },
+  {
     path: "betterfeedback/scope.ts",
     kind: "scope-resolver",
     body: `import type { ScopeResolver } from "@betterfeedback/core";

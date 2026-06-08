@@ -816,6 +816,15 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       ),
       checkFileContains(
         cwd,
+        "betterfeedback/components/moderation-panel.tsx",
+        "Moderation UI",
+        "BetterFeedbackModerationPanel",
+        "moderation panel wrapper is present",
+        "moderation panel wrapper is missing or edited away",
+        "Restore the app-owned moderation panel or render an equivalent permission-gated component."
+      ),
+      checkFileContains(
+        cwd,
         ".betterfeedback/prisma/schema.prisma",
         "Prisma schema",
         `@@map("${manifest.manifest.schemaPrefix}feedback")`,

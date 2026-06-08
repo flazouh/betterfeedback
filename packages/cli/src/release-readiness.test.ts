@@ -22,6 +22,7 @@ test("quickstart documents the first generated proof path", () => {
   expect(quickstart).toContain("createPrismaBetterFeedbackRepository(prisma)");
   expect(quickstart).toContain("@/betterfeedback/route-handlers");
   expect(quickstart).toContain("BetterFeedbackWidget");
+  expect(quickstart).toContain("BetterFeedbackModerationPanel");
   expect(quickstart).toContain("bunx betterfeedback@latest doctor");
   expect(quickstart).toContain("betterfeedback upgrade --apply");
 });
@@ -32,6 +33,8 @@ test("docs keep generated fallback UI inventory aligned", () => {
   const quickstart = read("docs/install/quickstart.md");
   const manifestSource = read("packages/cli/src/manifest.ts");
   const expected = [
+    "betterfeedback/components/feedback-widget.tsx",
+    "betterfeedback/components/moderation-panel.tsx",
     "betterfeedback/components/ui/button.tsx",
     "betterfeedback/components/ui/badge.tsx",
     "betterfeedback/components/ui/card.tsx",

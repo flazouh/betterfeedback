@@ -566,6 +566,11 @@ test("passes generated route ui schema and migration checks", () => {
   });
   expect(checks).toContainEqual({
     status: "pass",
+    label: "Moderation UI",
+    message: "moderation panel wrapper is present"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
     label: "Prisma schema",
     message: "Prisma schema artifact uses manifest prefix"
   });

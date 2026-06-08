@@ -30,6 +30,7 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/components/feedback-widget.module.css"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/components/ui/button.tsx"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/components/ui/badge.tsx"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/components/ui/card.tsx"))).toBe(true);
@@ -65,6 +66,9 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(uiPrompt).toContain("packages/ui/src/styles/tokens.css");
   expect(uiPrompt).toContain("packages/landing/src/styles.css");
   expect(uiPrompt).toContain("packages/landing/public/fonts/Matter-*.woff2");
+  expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
+    "BetterFeedbackModerationPanel"
+  );
 
   const manifest = readManifest(cwd);
   expect(manifest.ok).toBe(true);
@@ -77,6 +81,7 @@ test("writes an initial manifest and setup prompts", async () => {
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/storage.ts" && file.kind === "storage-adapter")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/route-handlers.ts" && file.kind === "next-route-handlers")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/feedback-widget.tsx" && file.kind === "react-feedback-widget")).toBe(true);
+    expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/moderation-panel.tsx" && file.kind === "react-moderation-panel")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/ui/button.tsx" && file.kind === "godmode-fallback-button")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/ui/badge.tsx" && file.kind === "godmode-fallback-badge")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/ui/card.tsx" && file.kind === "godmode-fallback-card")).toBe(true);

@@ -18,7 +18,7 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     command: "doctor",
     ok: true,
     summary: {
-      pass: 28,
+      pass: 29,
       warn: 0,
       fail: 0
     }
@@ -49,6 +49,7 @@ test("Next example install health and upgrade dry-run stay stable", () => {
   });
   expect(upgradeBody.preserved).toContain("betterfeedback/route-handlers.ts");
   expect(upgradeBody.edited).toContain("betterfeedback/components/feedback-widget.tsx");
+  expect(upgradeBody.edited).toContain("betterfeedback/components/moderation-panel.tsx");
   expect(readFileSync(manifestPath, "utf8")).toBe(manifestBefore);
 });
 

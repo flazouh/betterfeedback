@@ -13,7 +13,7 @@ BetterFeedback does not send your users to a separate portal. It installs review
 - Next.js App Router route factory with `GET`, `POST`, `PUT`, and `PATCH` handlers for feedback, votes, comments, attachments, and moderation.
 - Prisma/Postgres schema and migration generators with app-owned SQL artifacts.
 - Prisma repository adapter for boards, statuses, feedback, votes, comments, attachments, and activity.
-- React client, hook, and starter widget for feedback, voting, clear vote, comments, comment counts, headless attachment calls, and headless moderation calls.
+- React client, hook, starter widget, and generated moderation panel for feedback, voting, clear vote, comments, comment counts, headless attachment calls, and moderator triage.
 - CLI commands: `init`, `doctor`, `status`, additive `upgrade` / `upgrade --apply`, and dry-run `uninstall`, with terminal handoff prompts for coding agents.
 - Generated setup prompts for the app-specific auth, permissions, rate-limit, storage, notification, scope, route, and UI glue a coding agent should finish.
 - Runnable React headless demo with seeded feedback, downvotes, and comments.
@@ -42,6 +42,7 @@ bunx betterfeedback@latest doctor
 - `betterfeedback/storage.ts`
 - `betterfeedback/components/feedback-widget.tsx`
 - `betterfeedback/components/feedback-widget.module.css`
+- `betterfeedback/components/moderation-panel.tsx`
 - `betterfeedback/components/ui/button.tsx`
 - `betterfeedback/components/ui/badge.tsx`
 - `betterfeedback/components/ui/card.tsx`

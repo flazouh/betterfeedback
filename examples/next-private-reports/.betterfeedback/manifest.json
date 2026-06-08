@@ -53,6 +53,12 @@
       "hash": "sha256:7ad9bf188fd53fed3a197b9c746b591ad3858d8ecf2ce85ccfa5e388ac44f5c3"
     },
     {
+      "path": "betterfeedback/components/moderation-panel.tsx",
+      "owner": "app",
+      "kind": "react-moderation-panel",
+      "hash": "sha256:eccaa980466546a78aa6cc955ea8b655050a07d1954cbb9ebcbfd62a2277a24c"
+    },
+    {
       "path": "betterfeedback/scope.ts",
       "owner": "app",
       "kind": "scope-resolver",
