@@ -378,7 +378,7 @@ Agent task:
 2. Render it inside an authenticated product page, settings page, command menu panel, or support drawer.
 3. If \`components.json\` exists, read its shadcn aliases, Tailwind CSS path, style, and CSS-variable mode.
 4. Prefer this app's local shadcn primitives, especially Button, Card, Badge, and the local \`cn\` utility. Match local spacing, typography, colors, radius, focus states, and dark-mode strategy.
-5. If no shadcn setup exists, keep the Godmode fallback starter from \`@betterfeedback/react\`, derived from the canonical Godmode repo root at \`/Users/ace/personal/godmode\`. Use \`packages/extension/components.json\` for shadcn setup, \`packages/ui/src/components/{button,card,badge}.tsx\` for primitive geometry, and \`packages/ui/src/styles/tokens.css\` plus \`packages/extension/src/styles/app.css\` for tokens and font stack until the app has its own component system.
+5. If no shadcn setup exists, keep the Godmode fallback starter from \`@betterfeedback/react\`, derived from the canonical Godmode repo root at \`/Users/ace/personal/godmode\`. Use \`packages/extension/components.json\` for shadcn setup, \`packages/ui/src/components/{button,card,badge}.tsx\` for primitive geometry, \`packages/ui/src/styles/tokens.css\` for tokens, and \`packages/landing/src/styles.css\` plus \`packages/landing/public/fonts/Matter-*.woff2\` for the landing typography until the app has its own component system.
 6. Keep the component app-owned. It may use \`@betterfeedback/react\` headless hooks or the starter \`FeedbackWidget\`, but local edits belong to this app.
 7. Verify the UI can list feedback and submit a new item against \`/api/betterfeedback/feedback\`.
 

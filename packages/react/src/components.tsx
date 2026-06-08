@@ -21,7 +21,7 @@ const styles = {
     background: "var(--card, #fbf9ff)",
     color: "var(--card-foreground, #0d0d0d)",
     fontFamily:
-      'var(--font-sans, "OpenAI Sans", "Sohne", "Matter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif)',
+      'var(--font-sans, "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif)',
     boxShadow: "0 8px 40px rgba(13, 13, 13, 0.08)"
   },
   header: {
@@ -38,7 +38,9 @@ const styles = {
     fontSize: 22,
     lineHeight: 1.25,
     fontWeight: 600,
-    letterSpacing: 0
+    letterSpacing: 0,
+    fontFamily:
+      'var(--font-display, "Matter", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif)'
   },
   description: {
     margin: "6px 0 0",
