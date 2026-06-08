@@ -19,10 +19,10 @@
     "@betterfeedback/core": "workspace:*"
   },
   "devDependencies": {
+    "@betterfeedback/test-utils": "workspace:*",
     "tsdown": "^0.22.2",
     "typescript": "^5.9.3",
     "publint": "^0.3.21",
     "@types/bun": "^1.3.4"
   }
 }
-

@@ -4,6 +4,7 @@ export type RepositoryContractFactory = () => BetterFeedbackRepository | Promise
 
 export type RepositoryContractSuiteOptions = {
   createRepository: RepositoryContractFactory;
+  scope?: ScopeRef | null;
   listActivityEvents?: (repository: BetterFeedbackRepository) => ActivityEvent[] | Promise<ActivityEvent[]>;
 };
 
@@ -26,30 +27,30 @@ export type RepositoryContractScenario = (typeof repositoryContractScenarios)[nu
 export const runRepositoryContractSuite = async (
   options: RepositoryContractSuiteOptions
 ): Promise<RepositoryContractResult> => {
-  await assertDefaultBoardAndStatus(options.createRepository);
-  await assertFeedbackCrudAndScopeIsolation(options.createRepository);
-  await assertVotes(options.createRepository);
-  await assertComments(options.createRepository);
-  await assertAttachments(options.createRepository);
-  await assertNotificationPreferences(options.createRepository);
-  await assertActivity(options.createRepository, options.listActivityEvents);
+  await assertDefaultBoardAndStatus(options);
+  await assertFeedbackCrudAndScopeIsolation(options);
+  await assertVotes(options);
+  await assertComments(options);
+  await assertAttachments(options);
+  await assertNotificationPreferences(options);
+  await assertActivity(options);
 
   return { scenarios: [...repositoryContractScenarios] };
 };
 
-const assertDefaultBoardAndStatus = async (createRepository: RepositoryContractFactory): Promise<void> => {
-  const repository = await createRepository();
-  const boards = await repository.listBoards();
+const assertDefaultBoardAndStatus = async (options: RepositoryContractSuiteOptions): Promise<void> => {
+  const repository = await options.createRepository();
+  const boards = await repository.listBoards(scopeQuery(options));
   assert(boards.length >= 1, "Repository must expose at least one board.");
 
   const board = boards[0]!;
   assert(board.slug.length > 0, "Board slug must be populated.");
   assert(board.defaultStatusId.length > 0, "Board defaultStatusId must be populated.");
 
-  const boardBySlug = await repository.getBoardBySlug(board.slug);
+  const boardBySlug = await repository.getBoardBySlug(board.slug, primaryScope(options));
   assertEqual(boardBySlug?.id, board.id, "getBoardBySlug must return the default board.");
 
-  const boardById = await repository.getBoardById(board.id);
+  const boardById = await repository.getBoardById(board.id, primaryScope(options));
   assertEqual(boardById?.slug, board.slug, "getBoardById must return the default board.");
 
   const defaultStatus = await repository.getDefaultStatus(board.id);
@@ -63,11 +64,11 @@ const assertDefaultBoardAndStatus = async (createRepository: RepositoryContractF
 };
 
 const assertFeedbackCrudAndScopeIsolation = async (
-  createRepository: RepositoryContractFactory
+  options: RepositoryContractSuiteOptions
 ): Promise<void> => {
-  const repository = await createRepository();
-  const { boardId, statusId } = await getDefaultBoardContext(repository);
-  const scope: ScopeRef = { type: "organization", id: "org_contract" };
+  const repository = await options.createRepository();
+  const { boardId, statusId } = await getDefaultBoardContext(repository, options);
+  const scope = primaryScope(options) ?? contractScope;
   const author = user("user_author", "Ada Lovelace");
 
   const created = await repository.createFeedback({
@@ -112,12 +113,14 @@ const assertFeedbackCrudAndScopeIsolation = async (
   assertEqual(updated.metadata?.source, "updated", "updateFeedback must persist metadata replacements.");
 };
 
-const assertVotes = async (createRepository: RepositoryContractFactory): Promise<void> => {
-  const repository = await createRepository();
-  const { boardId, statusId } = await getDefaultBoardContext(repository);
-  const feedback = await repository.createFeedback({ boardId, statusId, title: "Voting contract" });
+const assertVotes = async (options: RepositoryContractSuiteOptions): Promise<void> => {
+  const repository = await options.createRepository();
+  const { boardId, statusId } = await getDefaultBoardContext(repository, options);
+  const scope = primaryScope(options);
+  const feedback = await repository.createFeedback(scoped({ boardId, statusId, title: "Voting contract" }, scope));
 
   const upvoted = await repository.setVote({
+    ...scoped({}, scope),
     feedbackId: feedback.id,
     voterId: "user_one",
     value: 1,
@@ -130,6 +133,7 @@ const assertVotes = async (createRepository: RepositoryContractFactory): Promise
   assertEqual(upvoted.currentUserVote, 1, "setVote must return the acting user's vote.");
 
   const downvoted = await repository.setVote({
+    ...scoped({}, scope),
     feedbackId: feedback.id,
     voterId: "user_two",
     value: -1
@@ -139,10 +143,11 @@ const assertVotes = async (createRepository: RepositoryContractFactory): Promise
   assertEqual(downvoted.downvotes, 1, "setVote must increment downvotes.");
   assertEqual(downvoted.score, 0, "setVote must calculate net score.");
 
-  const votes = await repository.listVotes({ feedbackId: feedback.id });
+  const votes = await repository.listVotes(scoped({ feedbackId: feedback.id }, scope));
   assertEqual(votes.length, 2, "listVotes must return persisted votes.");
 
   const cleared = await repository.setVote({
+    ...scoped({}, scope),
     feedbackId: feedback.id,
     voterId: "user_one",
     value: null
@@ -152,16 +157,18 @@ const assertVotes = async (createRepository: RepositoryContractFactory): Promise
   assertEqual(cleared.downvotes, 1, "setVote with null must keep other votes.");
   assertEqual(cleared.currentUserVote, null, "setVote with null must return null currentUserVote.");
 
-  const listedForUser = await repository.listFeedback({ boardId, voterId: "user_two" });
+  const listedForUser = await repository.listFeedback(scoped({ boardId, voterId: "user_two" }, scope));
   assertEqual(listedForUser[0]?.currentUserVote, -1, "listFeedback must include currentUserVote for voterId.");
 };
 
-const assertComments = async (createRepository: RepositoryContractFactory): Promise<void> => {
-  const repository = await createRepository();
-  const { boardId, statusId } = await getDefaultBoardContext(repository);
-  const feedback = await repository.createFeedback({ boardId, statusId, title: "Comment contract" });
+const assertComments = async (options: RepositoryContractSuiteOptions): Promise<void> => {
+  const repository = await options.createRepository();
+  const { boardId, statusId } = await getDefaultBoardContext(repository, options);
+  const scope = primaryScope(options);
+  const feedback = await repository.createFeedback(scoped({ boardId, statusId, title: "Comment contract" }, scope));
 
   const comment = await repository.createComment({
+    ...scoped({}, scope),
     feedbackId: feedback.id,
     body: "This matters",
     author: user("user_commenter", "Commenter")
@@ -170,30 +177,31 @@ const assertComments = async (createRepository: RepositoryContractFactory): Prom
   assertEqual(comment.visibility, "visible", "createComment must create visible comments.");
   assertEqual(comment.author?.id, "user_commenter", "createComment must persist author snapshots.");
 
-  const visibleComments = await repository.listComments({ feedbackId: feedback.id });
+  const visibleComments = await repository.listComments(scoped({ feedbackId: feedback.id }, scope));
   assertEqual(visibleComments.length, 1, "listComments must include visible comments.");
 
-  await repository.updateComment({ commentId: comment.id, visibility: "hidden" });
+  await repository.updateComment(scoped({ commentId: comment.id, visibility: "hidden" as const }, scope));
 
-  const hiddenFromPublic = await repository.listComments({ feedbackId: feedback.id });
+  const hiddenFromPublic = await repository.listComments(scoped({ feedbackId: feedback.id }, scope));
   assertEqual(hiddenFromPublic.length, 0, "listComments must hide moderated comments by default.");
 
-  const visibleToModerators = await repository.listComments({
-    feedbackId: feedback.id,
-    includeModerated: true
-  });
+  const visibleToModerators = await repository.listComments(
+    scoped({ feedbackId: feedback.id, includeModerated: true }, scope)
+  );
   assertEqual(visibleToModerators.length, 1, "listComments includeModerated must include hidden comments.");
 
-  const refreshedFeedback = await repository.getFeedbackById(feedback.id);
+  const refreshedFeedback = await repository.getFeedbackById(feedback.id, scope);
   assertEqual(refreshedFeedback?.commentCount, 0, "commentCount must count only visible comments.");
 };
 
-const assertAttachments = async (createRepository: RepositoryContractFactory): Promise<void> => {
-  const repository = await createRepository();
-  const { boardId, statusId } = await getDefaultBoardContext(repository);
-  const feedback = await repository.createFeedback({ boardId, statusId, title: "Attachment contract" });
+const assertAttachments = async (options: RepositoryContractSuiteOptions): Promise<void> => {
+  const repository = await options.createRepository();
+  const { boardId, statusId } = await getDefaultBoardContext(repository, options);
+  const scope = primaryScope(options);
+  const feedback = await repository.createFeedback(scoped({ boardId, statusId, title: "Attachment contract" }, scope));
 
   const attachment = await repository.createAttachment({
+    ...scoped({}, scope),
     feedbackId: feedback.id,
     objectKey: "feedback/contract/report.txt",
     fileName: "report.txt",
@@ -206,26 +214,28 @@ const assertAttachments = async (createRepository: RepositoryContractFactory): P
   assertEqual(attachment.visibility, "visible", "createAttachment must create visible attachments.");
   assertEqual(attachment.uploader?.id, "user_uploader", "createAttachment must persist uploader snapshots.");
 
-  const listed = await repository.listAttachments({ feedbackId: feedback.id });
+  const listed = await repository.listAttachments(scoped({ feedbackId: feedback.id }, scope));
   assertEqual(listed.length, 1, "listAttachments must include visible attachments.");
 
-  const found = await repository.getAttachmentById(attachment.id);
+  const found = await repository.getAttachmentById(attachment.id, scope);
   assertEqual(found?.objectKey, attachment.objectKey, "getAttachmentById must return the attachment.");
 
-  const deleted = await repository.deleteAttachment({ attachmentId: attachment.id });
+  const deleted = await repository.deleteAttachment(scoped({ attachmentId: attachment.id }, scope));
   assertEqual(deleted.visibility, "deleted", "deleteAttachment must soft-delete attachments.");
 
-  const afterDelete = await repository.listAttachments({ feedbackId: feedback.id });
+  const afterDelete = await repository.listAttachments(scoped({ feedbackId: feedback.id }, scope));
   assertEqual(afterDelete.length, 0, "listAttachments must hide deleted attachments.");
 };
 
 const assertNotificationPreferences = async (
-  createRepository: RepositoryContractFactory
+  options: RepositoryContractSuiteOptions
 ): Promise<void> => {
-  const repository = await createRepository();
-  const { boardId } = await getDefaultBoardContext(repository);
+  const repository = await options.createRepository();
+  const { boardId } = await getDefaultBoardContext(repository, options);
+  const scope = primaryScope(options);
 
   const created = await repository.setNotificationPreference({
+    ...scoped({}, scope),
     userId: "user_notify",
     channel: "email",
     boardId,
@@ -235,6 +245,7 @@ const assertNotificationPreferences = async (
   assertEqual(created.enabled, true, "setNotificationPreference must persist enabled preferences.");
 
   const updated = await repository.setNotificationPreference({
+    ...scoped({}, scope),
     userId: "user_notify",
     channel: "email",
     boardId,
@@ -245,34 +256,35 @@ const assertNotificationPreferences = async (
   assertEqual(updated.enabled, false, "setNotificationPreference must update enabled state.");
 
   const found = await repository.getNotificationPreference({
+    ...scoped({}, scope),
     userId: "user_notify",
     channel: "email",
     boardId
   });
   assertEqual(found?.enabled, false, "getNotificationPreference must return the upserted preference.");
 
-  const listed = await repository.listNotificationPreferences({ userId: "user_notify" });
+  const listed = await repository.listNotificationPreferences(scoped({ userId: "user_notify" }, scope));
   assertEqual(listed.length, 1, "listNotificationPreferences must filter by user.");
 };
 
-const assertActivity = async (
-  createRepository: RepositoryContractFactory,
-  listActivityEvents?: RepositoryContractSuiteOptions["listActivityEvents"]
-): Promise<void> => {
-  const repository = await createRepository();
-  const event: ActivityEvent = {
-    id: "activity_contract",
-    name: "feedback.created",
-    actor: user("user_actor", "Actor"),
-    resource: { type: "feedback", id: "feedback_contract" },
-    metadata: { contract: true },
-    createdAt: new Date(0).toISOString()
-  };
+const assertActivity = async (options: RepositoryContractSuiteOptions): Promise<void> => {
+  const repository = await options.createRepository();
+  const event: ActivityEvent = scoped(
+    {
+      id: "activity_contract",
+      name: "feedback.created",
+      actor: user("user_actor", "Actor"),
+      resource: { type: "feedback", id: "feedback_contract" },
+      metadata: { contract: true },
+      createdAt: new Date(0).toISOString()
+    },
+    primaryScope(options)
+  );
 
   await repository.recordActivity(event);
 
-  if (listActivityEvents) {
-    const events = await listActivityEvents(repository);
+  if (options.listActivityEvents) {
+    const events = await options.listActivityEvents(repository);
     assert(
       events.some((candidate) => candidate.id === event.id && candidate.name === event.name),
       "recordActivity must persist events when the suite is given a listActivityEvents hook."
@@ -281,9 +293,10 @@ const assertActivity = async (
 };
 
 const getDefaultBoardContext = async (
-  repository: BetterFeedbackRepository
+  repository: BetterFeedbackRepository,
+  options: RepositoryContractSuiteOptions
 ): Promise<{ boardId: string; statusId: string }> => {
-  const board = (await repository.listBoards())[0];
+  const board = (await repository.listBoards(scopeQuery(options)))[0];
   assert(board, "Repository contract scenarios require a default board.");
 
   const status = await repository.getDefaultStatus(board.id);
@@ -294,6 +307,17 @@ const getDefaultBoardContext = async (
     statusId: status.id
   };
 };
+
+const contractScope: ScopeRef = { type: "organization", id: "org_contract" };
+
+const primaryScope = (options: RepositoryContractSuiteOptions): ScopeRef | undefined =>
+  options.scope ?? undefined;
+
+const scopeQuery = (options: RepositoryContractSuiteOptions): { scope?: ScopeRef } =>
+  scoped({}, primaryScope(options));
+
+const scoped = <T extends object>(input: T, scope: ScopeRef | undefined): T & { scope?: ScopeRef } =>
+  scope ? { ...input, scope } : input;
 
 const user = (id: string, name: string): UserSnapshot => ({
   id,

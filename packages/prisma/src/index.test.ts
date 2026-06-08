@@ -20,9 +20,12 @@ import {
   updateFeedbackTriage,
   voteFeedback,
   type ScopeRef,
+  type ActivityEvent,
+  type BetterFeedbackRepository,
   type StorageAccessRequest,
   type StorageUploadRequest
 } from "@betterfeedback/core";
+import { runRepositoryContractSuite } from "@betterfeedback/test-utils";
 import {
   betterFeedbackPrisma,
   createPostgresMigrationSql,
@@ -290,10 +293,12 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         return {};
       },
       async findMany(args) {
-        const where = (args as { where: { feedbackId: string; voterId?: string } }).where;
+        const where = (args as { where: { feedbackId: string; voterId?: string; scope?: unknown } }).where;
         return votes.filter(
           (vote) =>
-            vote.feedbackId === where.feedbackId && (!where.voterId || vote.voterId === where.voterId)
+            vote.feedbackId === where.feedbackId &&
+            (!where.voterId || vote.voterId === where.voterId) &&
+            (where.scope === undefined || equalJson(vote.scope, where.scope))
         );
       }
     },
@@ -499,6 +504,29 @@ test("declares the Prisma adapter as the first proof path", () => {
     adapter: "prisma-postgres",
     status: "first-proof-path"
   });
+});
+
+test("passes the shared repository contract suite", async () => {
+  const scope: ScopeRef = { type: "team", id: "team_a" };
+  const clientsByRepository = new WeakMap<BetterFeedbackRepository, ReturnType<typeof createFakePrisma>>();
+
+  const result = await runRepositoryContractSuite({
+    createRepository: () => {
+      const prisma = createFakePrisma();
+      const repository = createPrismaBetterFeedbackRepository(prisma);
+      clientsByRepository.set(repository, prisma);
+      return repository;
+    },
+    scope,
+    listActivityEvents: (repository) =>
+      clientsByRepository
+        .get(repository)
+        ?.activity.map((entry) => (entry as { data: ActivityEvent }).data) ?? []
+  });
+
+  expect(result.scenarios).toContain("feedback CRUD and scope isolation");
+  expect(result.scenarios).toContain("vote counts and current user vote state");
+  expect(result.scenarios).toContain("attachments and soft deletion");
 });
 
 test("generates app-owned Prisma schema with default and custom prefixes", () => {

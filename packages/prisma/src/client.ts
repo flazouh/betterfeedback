@@ -578,7 +578,8 @@ export const createPrismaBetterFeedbackRepository = (
         const votes = await prisma.betterFeedbackVote.findMany({
           where: {
             feedbackId: item.id,
-            voterId: query.voterId
+            voterId: query.voterId,
+            ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
           }
         });
 
