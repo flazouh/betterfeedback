@@ -467,43 +467,71 @@ const rateLimitSetupCheck = (cwd: string): CheckResult => {
   return checked;
 };
 
-const notificationSetupCheck = (cwd: string): CheckResult => {
+const notificationSetupChecks = (cwd: string): CheckResult[] => {
   const body = readIfExists(cwd, "betterfeedback/notifications.ts");
+  const config = readIfExists(cwd, "betterfeedback/config.ts");
 
   if (!body) {
-    return {
-      status: "fail",
-      label: "Notifications",
-      message: "required generated file is missing",
-      detail: "betterfeedback/notifications.ts",
-      fix: "Restore the missing file or rerun betterfeedback init and review the diff."
-    };
+    return [
+      {
+        status: "fail",
+        label: "Notifications",
+        message: "required generated file is missing",
+        detail: "betterfeedback/notifications.ts",
+        fix: "Restore the missing file or rerun betterfeedback init and review the diff."
+      }
+    ];
   }
 
   if (body.includes("notificationsDisabled") && body.includes("true")) {
-    return {
-      status: "pass",
-      label: "Notifications",
-      message: "notifications are intentionally disabled",
-      detail: "Enable createResendNotificationAdapter(...) or a host notification adapter when email is needed."
-    };
+    return [
+      {
+        status: "pass",
+        label: "Notifications",
+        message: "notifications are intentionally disabled",
+        detail: "Enable createResendNotificationAdapter(...) or a host notification adapter when email is needed."
+      }
+    ];
   }
 
   if (body.includes("BetterFeedback notifications are not wired yet")) {
-    return {
-      status: "warn",
-      label: "Notifications",
-      message: "notification adapter is still disabled",
-      detail: "betterfeedback/notifications.ts",
-      fix: "Wire createResendNotificationAdapter(...) or your host app notification pipeline, or export notificationsDisabled = true when email is intentionally off."
-    };
+    return [
+      {
+        status: "warn",
+        label: "Notifications",
+        message: "notification adapter is still disabled",
+        detail: "betterfeedback/notifications.ts",
+        fix: "Wire createResendNotificationAdapter(...) or your host app notification pipeline, or export notificationsDisabled = true when email is intentionally off."
+      }
+    ];
   }
 
-  return {
-    status: "pass",
-    label: "Notifications",
-    message: "notification adapter appears customized"
-  };
+  const checks: CheckResult[] = [
+    {
+      status: "pass",
+      label: "Notifications",
+      message: "notification adapter appears customized"
+    }
+  ];
+
+  checks.push(
+    referencesIdentifier(config, "notificationPreferences")
+      ? {
+          status: "pass",
+          label: "Notification preferences",
+          message: "notification preference adapter appears wired",
+          detail: "Host-owned unsubscribe/manage routes still need request-level coverage."
+        }
+      : {
+          status: "warn",
+          label: "Notification preferences",
+          message: "enabled notifications are missing preference filtering",
+          detail: "betterfeedback/config.ts",
+          fix: "Add notificationPreferences to betterFeedbackConfig, for example createRepositoryNotificationPreferenceAdapter(repository), before sending production email."
+        }
+  );
+
+  return checks;
 };
 
 const scopeSetupCheck = (cwd: string, mode: "single-scope" | "scoped"): CheckResult => {
@@ -758,7 +786,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       ),
       rateLimitSetupCheck(cwd),
       ...attachmentSetupChecks(cwd),
-      notificationSetupCheck(cwd),
+      ...notificationSetupChecks(cwd),
       checkStub(
         cwd,
         "betterfeedback/repository.ts",

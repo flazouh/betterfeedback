@@ -332,6 +332,64 @@ export const notificationRecipients: NotificationRecipientAdapter = async () => 
   });
 });
 
+test("warns when enabled notifications are missing preference filtering", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/notifications.ts"),
+    `import type { NotificationAdapter } from "@betterfeedback/core";
+export const notifications: NotificationAdapter = { async send() { return { id: "email_1" }; } };
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "warn",
+    label: "Notification preferences",
+    message: "enabled notifications are missing preference filtering",
+    detail: "betterfeedback/config.ts",
+    fix: "Add notificationPreferences to betterFeedbackConfig, for example createRepositoryNotificationPreferenceAdapter(repository), before sending production email."
+  });
+});
+
+test("passes when enabled notifications wire preference filtering", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/notifications.ts"),
+    `import type { NotificationAdapter } from "@betterfeedback/core";
+export const notifications: NotificationAdapter = { async send() { return { id: "email_1" }; } };
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { currentUser } from "./current-user";
+import { notifications } from "./notifications";
+import { can } from "./permissions";
+import { repository } from "./repository";
+
+export const notificationPreferences = async () => ({ allow: true });
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository,
+  currentUser,
+  notifications,
+  notificationPreferences,
+  permissions: can
+} as const;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "pass",
+    label: "Notification preferences",
+    message: "notification preference adapter appears wired",
+    detail: "Host-owned unsubscribe/manage routes still need request-level coverage."
+  });
+});
+
 test("passes customized current-user adapters with conditional signed-out branches", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
@@ -690,6 +748,13 @@ export const repository = createPrismaBetterFeedbackRepository({} as never);
     status: "pass",
     label: "Notifications",
     message: "notification adapter appears customized"
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
+    label: "Notification preferences",
+    message: "enabled notifications are missing preference filtering",
+    detail: "betterfeedback/config.ts",
+    fix: "Add notificationPreferences to betterFeedbackConfig, for example createRepositoryNotificationPreferenceAdapter(repository), before sending production email."
   });
   expect(checks).toContainEqual({
     status: "pass",
