@@ -13,6 +13,8 @@ Run this before exposing BetterFeedback write surfaces to real users.
 - Route handlers run on the Node.js runtime for database-backed installs.
 - Public/authenticated write surfaces have host rate limits or abuse controls.
 - Attachment uploads are either disabled or have host-owned storage, explicit validation config, and permission-gated or expiring access URLs.
+- BetterFeedback writes go through one app-owned service path: route handlers or server actions call the BetterFeedback core service, which calls the host-owned repository. Client components, background jobs, and agents do not write BetterFeedback tables directly.
+- Background jobs or agents that act on feedback use the same current-user, permission, scope, rate-limit, repository, and activity/audit boundaries as request-time code.
 
 ## Strongly Recommended
 
@@ -25,6 +27,26 @@ Run this before exposing BetterFeedback write surfaces to real users.
 - Review `betterfeedback upgrade` output before running `betterfeedback upgrade --apply`.
 - Run `betterfeedback doctor` after every BetterFeedback upgrade.
 - Treat `betterfeedback uninstall` as an inventory for a reviewed removal diff, not as permission to drop feedback data.
+
+## Ownership Boundaries
+
+BetterFeedback installs code and schema into the host app, but the host app remains the production
+owner of the security boundary:
+
+- Auth: the host app resolves the current user and decides whether anonymous access is allowed.
+- Permissions: the host app grants capabilities for each action and resource; missing or malformed
+  decisions deny.
+- Scope: the host app resolves organization, workspace, project, or single-scope context before
+  reads and writes.
+- Storage: the host app owns file bytes, object keys, signed URLs, CDN policy, and deletion.
+- Rate limits: the host app owns limiter storage, keys, quotas, and fail-open/fail-closed policy.
+- Database: BetterFeedback tables are app-owned application tables. Treat BetterFeedback core plus
+  the repository adapter as the single writer, and treat generated SQL as reviewed forward migration
+  artifacts rather than package-owned migrations.
+
+If GitHub issue linking, status sync, or background agents are added later, they should create work
+through this same boundary instead of bypassing permissions, scope, activity, or notification
+preferences.
 
 ## Not Yet Automated By Doctor
 
