@@ -47,9 +47,9 @@ Check the install:
 bun run --filter @betterfeedback/example-next-prisma-shadcn doctor
 ```
 
-A healthy example currently reports two intentional warnings: rate limits are permissive and
-notifications are disabled. Those are the host-owned production glue points this example leaves
-visible.
+A healthy example reports no failures or warnings. Rate limits are wired through the app-owned
+adapter, and notifications are explicitly disabled with `notificationsDisabled = true` so doctor can
+distinguish intentional local policy from unfinished provider glue.
 
 Build it:
 
@@ -66,7 +66,7 @@ bun test examples/next-prisma-shadcn/src/route-smoke.test.ts
 Run the browser proof:
 
 ```bash
-bun run test:browser
+bun run --filter @betterfeedback/example-next-prisma-shadcn test:browser
 ```
 
 For the full production install path, see [../../docs/install/next-prisma-shadcn.md](../../docs/install/next-prisma-shadcn.md).

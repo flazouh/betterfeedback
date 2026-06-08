@@ -91,9 +91,10 @@ Next.js + Prisma + shadcn proof path:
 ```bash
 bun run --filter @betterfeedback/example-next-prisma-shadcn dev
 bun run --filter @betterfeedback/example-next-prisma-shadcn doctor
+bun run --filter @betterfeedback/example-next-prisma-shadcn test:browser
 ```
 
-The Next.js proof app exercises the install surface, user loop, and moderator loop: submit feedback, view scoped feedback, upvote, downvote, clear a vote, comment, see semantic status labels, change status, hide, lock, soft delete, mark duplicates, and merge feedback with explicit policies.
+The Next.js proof app exercises the install surface, user loop, moderator loop, and typed setup failures: submit feedback, view scoped feedback, upvote, downvote, clear a vote, comment, see semantic status labels, change status, hide, lock, soft delete, mark duplicates, merge feedback with explicit policies, and render auth-required, permission-denied, and rate-limited states.
 
 React headless demo:
 
