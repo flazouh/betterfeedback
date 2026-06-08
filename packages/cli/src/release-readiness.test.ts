@@ -61,6 +61,7 @@ test("release checklist maps acceptance examples and external success evidence",
   expect(releaseChecklist).toContain("bun run check");
   expect(releaseChecklist).toContain("bun run check:doctor");
   expect(releaseChecklist).toContain("bun run test:browser:all");
+  expect(releaseChecklist).toContain("avoiding app-user foreign keys");
   expect(releaseChecklist).toContain("example doctor health");
   expect(releaseChecklist).toContain("doctor must fail unsafe public attachment URLs for scoped installs or private report boards");
   expect(privateReportsBrowserSpec).toContain("Get access to private-report.png");

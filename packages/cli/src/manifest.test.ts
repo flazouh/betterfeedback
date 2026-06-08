@@ -75,6 +75,9 @@ test("writes an initial manifest and setup prompts", async () => {
   const currentUserPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/current-user-adapter.md"), "utf8");
   expect(currentUserPrompt).toContain("betterfeedback/current-user.ts");
   expect(currentUserPrompt).toContain("currentUser");
+  expect(currentUserPrompt).toContain("Do not add foreign keys");
+  expect(currentUserPrompt).toContain("host user ids");
+  expect(currentUserPrompt).toContain("not app-user foreign keys");
   expect(currentUserPrompt).toContain("signed-out auth-required");
   expect(currentUserPrompt).toContain("current-user contract checks");
   expect(currentUserPrompt).toContain("snapshot field redaction");

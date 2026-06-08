@@ -2086,13 +2086,14 @@ Agent task:
 2. Keep the exported function named \`currentUser\`.
 3. Return \`null\` for signed-out requests instead of throwing for normal anonymous access.
 4. Return a stable host user id and only the snapshot fields this product intentionally stores: \`displayName\`, \`email\`, \`imageUrl\`, and optional \`customer\` metadata.
-5. Do not query or join BetterFeedback tables to the app's user table; BetterFeedback stores user snapshots and host user ids.
+5. Do not add foreign keys to, query, or join BetterFeedback tables to the app's user table; BetterFeedback stores user snapshots and host user ids.
 6. Add current-user contract checks or fixtures covering signed-in create/list, signed-out auth-required behavior for authenticated boards, and snapshot field redaction.
 7. Rerun \`betterfeedback doctor\`.
 
 Constraints:
 
 - Keep auth host-owned; BetterFeedback must not own sessions, cookies, users, or organizations.
+- Use host user ids as references and snapshots as display history, not app-user foreign keys.
 - Do not leak private customer metadata into snapshots unless the app explicitly needs it.
 - Preserve the app-owned adapter file during future upgrades.
 - Contract checks should prove the adapter returns \`null\` for normal signed-out requests and a stable \`id\` plus intentional snapshot fields for signed-in requests.
