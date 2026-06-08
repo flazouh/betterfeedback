@@ -75,6 +75,29 @@ const readComponentsJson = (cwd: string): ComponentsJson | null => {
   return JSON.parse(body) as ComponentsJson;
 };
 
+const routeExportsName = (body: string, name: string): boolean => {
+  const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const statementBoundary = "(?:^|[;\\n])\\s*";
+  const directExport = new RegExp(`${statementBoundary}export\\s+(?:const|async\\s+function|function)\\s+${escapedName}\\b`);
+
+  if (directExport.test(body)) return true;
+
+  const exportBlocks = body.matchAll(/(?:^|[;\n])\s*export\s*\{([^}]+)\}/g);
+  for (const block of exportBlocks) {
+    const specifiers = block[1]?.split(",").map((specifier) => specifier.trim()) ?? [];
+    if (
+      specifiers.some((specifier) => {
+        const [localName, exportedName = localName] = specifier.split(/\s+as\s+/).map((part) => part.trim());
+        return localName === name || exportedName === name;
+      })
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
 const shadcnChecks = (cwd: string): CheckResult[] => {
   const components = readComponentsJson(cwd);
 
@@ -194,7 +217,7 @@ const nextRouteChecks = (cwd: string): CheckResult[] => {
   }
 
   const requiredExports = ["GET", "POST", "PUT", "PATCH", "runtime"];
-  const missingExports = requiredExports.filter((name) => !found.body.includes(name));
+  const missingExports = requiredExports.filter((name) => !routeExportsName(found.body, name));
 
   if (!found.body.includes("betterfeedback/route-handlers") && !found.body.includes("betterfeedback/route-handlers.ts")) {
     return [
