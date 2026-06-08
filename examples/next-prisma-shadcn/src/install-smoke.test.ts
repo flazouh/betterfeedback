@@ -18,8 +18,8 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     command: "doctor",
     ok: true,
     summary: {
-      pass: 26,
-      warn: 1,
+      pass: 27,
+      warn: 0,
       fail: 0
     }
   });
@@ -27,7 +27,7 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     doctorBody.checks
       .filter((check: { status: string }) => check.status === "warn")
       .map((check: { label: string }) => check.label)
-  ).toEqual(["Notifications"]);
+  ).toEqual([]);
 
   const upgrade = runCli(["bun", "betterfeedback", "upgrade", "--json"], exampleRoot);
   const upgradeBody = parseJson(upgrade.stdout);

@@ -25,6 +25,19 @@ export const notifications = createResendNotificationAdapter({
 
 If `apiKey` is missing, the Resend adapter returns `{ skipped: true, reason: "missing-api-key" }`.
 
+When email is intentionally off, make that explicit so doctor can distinguish a deliberate disabled
+state from unfinished setup:
+
+```ts
+export const notificationsDisabled = true;
+
+export const notifications: NotificationAdapter = {
+  async send() {
+    return { skipped: true, reason: "notifications-disabled" };
+  }
+};
+```
+
 ## Recipient Routing
 
 Provider delivery and recipient selection are separate. Add `notificationRecipients` when the host

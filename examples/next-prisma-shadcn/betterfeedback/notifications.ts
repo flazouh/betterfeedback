@@ -1,8 +1,10 @@
 import type { NotificationAdapter, NotificationRecipientAdapter } from "@betterfeedback/core";
 
+export const notificationsDisabled = true;
+
 export const notifications: NotificationAdapter = {
   async send() {
-    return { skipped: true, reason: "BetterFeedback notifications are not wired yet" };
+    return { skipped: true, reason: "notifications-disabled" };
   }
 };
 

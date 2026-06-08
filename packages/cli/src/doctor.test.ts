@@ -111,7 +111,7 @@ test("warns when generated setup glue is still stubbed", () => {
     label: "Notifications",
     message: "notification adapter is still disabled",
     detail: "betterfeedback/notifications.ts",
-    fix: "Wire createResendNotificationAdapter(...) or your host app notification pipeline."
+    fix: "Wire createResendNotificationAdapter(...) or your host app notification pipeline, or export notificationsDisabled = true when email is intentionally off."
   });
   expect(checks).toContainEqual({
     status: "warn",
@@ -235,6 +235,31 @@ test("passes when BetterFeedback package dependencies are installed", () => {
     label: "Packages",
     message: "BetterFeedback package dependencies detected",
     detail: "@betterfeedback/core, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react"
+  });
+});
+
+test("passes when notifications are explicitly disabled", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/notifications.ts"),
+    `import type { NotificationAdapter, NotificationRecipientAdapter } from "@betterfeedback/core";
+export const notificationsDisabled = true;
+export const notifications: NotificationAdapter = {
+  async send() {
+    return { skipped: true, reason: "notifications-disabled" };
+  }
+};
+export const notificationRecipients: NotificationRecipientAdapter = async () => [];
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "pass",
+    label: "Notifications",
+    message: "notifications are intentionally disabled",
+    detail: "Enable createResendNotificationAdapter(...) or a host notification adapter when email is needed."
   });
 });
 

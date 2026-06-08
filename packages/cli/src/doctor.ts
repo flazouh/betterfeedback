@@ -437,6 +437,45 @@ const rateLimitSetupCheck = (cwd: string): CheckResult => {
   return checked;
 };
 
+const notificationSetupCheck = (cwd: string): CheckResult => {
+  const body = readIfExists(cwd, "betterfeedback/notifications.ts");
+
+  if (!body) {
+    return {
+      status: "fail",
+      label: "Notifications",
+      message: "required generated file is missing",
+      detail: "betterfeedback/notifications.ts",
+      fix: "Restore the missing file or rerun betterfeedback init and review the diff."
+    };
+  }
+
+  if (body.includes("notificationsDisabled") && body.includes("true")) {
+    return {
+      status: "pass",
+      label: "Notifications",
+      message: "notifications are intentionally disabled",
+      detail: "Enable createResendNotificationAdapter(...) or a host notification adapter when email is needed."
+    };
+  }
+
+  if (body.includes("BetterFeedback notifications are not wired yet")) {
+    return {
+      status: "warn",
+      label: "Notifications",
+      message: "notification adapter is still disabled",
+      detail: "betterfeedback/notifications.ts",
+      fix: "Wire createResendNotificationAdapter(...) or your host app notification pipeline, or export notificationsDisabled = true when email is intentionally off."
+    };
+  }
+
+  return {
+    status: "pass",
+    label: "Notifications",
+    message: "notification adapter appears customized"
+  };
+};
+
 const referencesIdentifier = (body: string | null, identifier: string): boolean =>
   Boolean(body?.includes(identifier));
 
@@ -642,15 +681,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       ),
       rateLimitSetupCheck(cwd),
       ...attachmentSetupChecks(cwd),
-      checkStub(
-        cwd,
-        "betterfeedback/notifications.ts",
-        "Notifications",
-        "BetterFeedback notifications are not wired yet",
-        "notification adapter appears customized",
-        "notification adapter is still disabled",
-        "Wire createResendNotificationAdapter(...) or your host app notification pipeline."
-      ),
+      notificationSetupCheck(cwd),
       checkStub(
         cwd,
         "betterfeedback/repository.ts",

@@ -145,7 +145,7 @@ Moderator surfaces can use the same endpoint with `?moderation=1` for permission
 bunx betterfeedback@latest doctor
 ```
 
-Doctor should pass file/schema checks and warn while app-specific glue is still stubbed. Warnings are expected until package dependencies, current user, permissions, rate limits, notifications, scope, repository glue, and the app route are wired.
+Doctor should pass file/schema checks and warn while app-specific glue is still stubbed. Warnings are expected until package dependencies, current user, permissions, rate limits, notifications, scope, repository glue, and the app route are wired. If email is intentionally off, export `notificationsDisabled = true` from `betterfeedback/notifications.ts` so doctor reports a deliberate disabled state instead of unfinished notification glue.
 
 For shadcn installs, doctor also inspects `components.json`. It checks whether local shadcn config
 is present, whether the style is `new-york`, whether Tailwind CSS and CSS variables are configured,
