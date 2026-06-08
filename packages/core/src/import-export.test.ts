@@ -309,9 +309,80 @@ test("dry-run import reports invalid relationships and attachment URL risk witho
     "missing_feedback",
     "missing_feedback",
     "missing_feedback",
-    "attachment_urls_present"
+    "attachment_urls_present",
+    "missing_board"
   ]);
   expect(invalidPayload.data.attachments[0]).toHaveProperty("uploadUrl");
+});
+
+test("dry-run import reports cross-board statuses and cross-scope child records", () => {
+  const payload = exportBetterFeedbackData(data(), { generatedAt: now });
+  const invalidPayload: BetterFeedbackExportPayload = {
+    ...payload,
+    data: {
+      ...payload.data,
+      feedback: [
+        {
+          ...payload.data.feedback[0]!,
+          statusId: "status_b_new"
+        }
+      ],
+      comments: [
+        {
+          ...payload.data.comments[0]!,
+          scope: { type: "workspace", id: "team_b" }
+        }
+      ],
+      votes: [
+        {
+          ...payload.data.votes[0]!,
+          scope: { type: "workspace", id: "team_b" }
+        }
+      ],
+      attachments: [
+        {
+          ...payload.data.attachments[0]!,
+          scope: { type: "workspace", id: "team_b" }
+        }
+      ],
+      notificationPreferences: [
+        {
+          ...payload.data.notificationPreferences[0]!,
+          scope: { type: "workspace", id: "team_b" }
+        }
+      ]
+    }
+  };
+  const report = dryRunImportBetterFeedbackData(invalidPayload);
+
+  expect(report.ok).toBe(false);
+  expect(report.issues).toEqual([
+    expect.objectContaining({
+      level: "error",
+      code: "status_board_mismatch",
+      path: "data.feedback.0.statusId"
+    }),
+    expect.objectContaining({
+      level: "error",
+      code: "scope_mismatch",
+      path: "data.comments.0.scope"
+    }),
+    expect.objectContaining({
+      level: "error",
+      code: "scope_mismatch",
+      path: "data.votes.0.scope"
+    }),
+    expect.objectContaining({
+      level: "error",
+      code: "scope_mismatch",
+      path: "data.attachments.0.scope"
+    }),
+    expect.objectContaining({
+      level: "error",
+      code: "scope_mismatch",
+      path: "data.notificationPreferences.0.scope"
+    })
+  ]);
 });
 
 test("dry-run CSV import validates feedback rows against target boards and statuses", () => {

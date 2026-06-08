@@ -42,6 +42,8 @@ export type ImportDryRunIssue = {
     | "missing_board"
     | "missing_status"
     | "missing_feedback"
+    | "status_board_mismatch"
+    | "scope_mismatch"
     | "attachment_urls_present";
   message: string;
   path?: string;
@@ -302,6 +304,9 @@ const issue = (input: ImportDryRunIssue): ImportDryRunIssue => input;
 
 const csvIssue = (input: CsvImportDryRunIssue): CsvImportDryRunIssue => input;
 
+const scopesConflict = (left: ScopeRef | undefined, right: ScopeRef | undefined): boolean =>
+  Boolean(left && right && !sameScope(left, right));
+
 export const dryRunImportBetterFeedbackData = (
   payload: BetterFeedbackExportPayload,
   existing?: BetterFeedbackData
@@ -362,6 +367,9 @@ export const dryRunImportBetterFeedbackData = (
   const boardIds = new Set(payload.data.boards.map((board) => board.id));
   const statusIds = new Set(payload.data.statuses.map((status) => status.id));
   const feedbackIds = new Set(payload.data.feedback.map((item) => item.id));
+  const boardsById = new Map(payload.data.boards.map((board) => [board.id, board]));
+  const statusesById = new Map(payload.data.statuses.map((status) => [status.id, status]));
+  const feedbackById = new Map(payload.data.feedback.map((item) => [item.id, item]));
 
   payload.data.statuses.forEach((status, index) => {
     if (!boardIds.has(status.boardId)) {
@@ -388,6 +396,9 @@ export const dryRunImportBetterFeedbackData = (
   });
 
   payload.data.feedback.forEach((item, index) => {
+    const board = boardsById.get(item.boardId);
+    const status = statusesById.get(item.statusId);
+
     if (!boardIds.has(item.boardId)) {
       issues.push(
         issue({
@@ -395,6 +406,17 @@ export const dryRunImportBetterFeedbackData = (
           code: "missing_board",
           message: `Feedback '${item.id}' references a missing board.`,
           path: `data.feedback.${index}.boardId`
+        })
+      );
+    }
+
+    if (board && scopesConflict(item.scope, board.scope)) {
+      issues.push(
+        issue({
+          level: "error",
+          code: "scope_mismatch",
+          message: `Feedback '${item.id}' scope does not match its board scope.`,
+          path: `data.feedback.${index}.scope`
         })
       );
     }
@@ -409,9 +431,22 @@ export const dryRunImportBetterFeedbackData = (
         })
       );
     }
+
+    if (status && status.boardId !== item.boardId) {
+      issues.push(
+        issue({
+          level: "error",
+          code: "status_board_mismatch",
+          message: `Feedback '${item.id}' references a status from another board.`,
+          path: `data.feedback.${index}.statusId`
+        })
+      );
+    }
   });
 
   payload.data.comments.forEach((comment, index) => {
+    const feedback = feedbackById.get(comment.feedbackId);
+
     if (!feedbackIds.has(comment.feedbackId)) {
       issues.push(
         issue({
@@ -422,9 +457,22 @@ export const dryRunImportBetterFeedbackData = (
         })
       );
     }
+
+    if (feedback && scopesConflict(comment.scope, feedback.scope)) {
+      issues.push(
+        issue({
+          level: "error",
+          code: "scope_mismatch",
+          message: `Comment '${comment.id}' scope does not match its feedback scope.`,
+          path: `data.comments.${index}.scope`
+        })
+      );
+    }
   });
 
   payload.data.votes.forEach((vote, index) => {
+    const feedback = feedbackById.get(vote.feedbackId);
+
     if (!feedbackIds.has(vote.feedbackId)) {
       issues.push(
         issue({
@@ -435,9 +483,22 @@ export const dryRunImportBetterFeedbackData = (
         })
       );
     }
+
+    if (feedback && scopesConflict(vote.scope, feedback.scope)) {
+      issues.push(
+        issue({
+          level: "error",
+          code: "scope_mismatch",
+          message: `Vote '${vote.id}' scope does not match its feedback scope.`,
+          path: `data.votes.${index}.scope`
+        })
+      );
+    }
   });
 
   payload.data.attachments.forEach((attachment, index) => {
+    const feedback = feedbackById.get(attachment.feedbackId);
+
     if (!feedbackIds.has(attachment.feedbackId)) {
       issues.push(
         issue({
@@ -449,6 +510,17 @@ export const dryRunImportBetterFeedbackData = (
       );
     }
 
+    if (feedback && scopesConflict(attachment.scope, feedback.scope)) {
+      issues.push(
+        issue({
+          level: "error",
+          code: "scope_mismatch",
+          message: `Attachment '${attachment.id}' scope does not match its feedback scope.`,
+          path: `data.attachments.${index}.scope`
+        })
+      );
+    }
+
     if (attachment.uploadUrl || attachment.accessUrl) {
       issues.push(
         issue({
@@ -456,6 +528,55 @@ export const dryRunImportBetterFeedbackData = (
           code: "attachment_urls_present",
           message: `Attachment '${attachment.id}' includes URL data that should only be imported intentionally.`,
           path: `data.attachments.${index}`
+        })
+      );
+    }
+  });
+
+  notificationPreferences.forEach((preference, index) => {
+    const board = preference.boardId ? boardsById.get(preference.boardId) : undefined;
+    const feedback = preference.feedbackId ? feedbackById.get(preference.feedbackId) : undefined;
+
+    if (preference.boardId && !board) {
+      issues.push(
+        issue({
+          level: "error",
+          code: "missing_board",
+          message: `Notification preference '${preference.id}' references a missing board.`,
+          path: `data.notificationPreferences.${index}.boardId`
+        })
+      );
+    }
+
+    if (preference.feedbackId && !feedback) {
+      issues.push(
+        issue({
+          level: "error",
+          code: "missing_feedback",
+          message: `Notification preference '${preference.id}' references missing feedback.`,
+          path: `data.notificationPreferences.${index}.feedbackId`
+        })
+      );
+    }
+
+    if (!feedback && board && scopesConflict(preference.scope, board.scope)) {
+      issues.push(
+        issue({
+          level: "error",
+          code: "scope_mismatch",
+          message: `Notification preference '${preference.id}' scope does not match its board scope.`,
+          path: `data.notificationPreferences.${index}.scope`
+        })
+      );
+    }
+
+    if (feedback && scopesConflict(preference.scope, feedback.scope)) {
+      issues.push(
+        issue({
+          level: "error",
+          code: "scope_mismatch",
+          message: `Notification preference '${preference.id}' scope does not match its feedback scope.`,
+          path: `data.notificationPreferences.${index}.scope`
         })
       );
     }
