@@ -89,3 +89,42 @@ test("event reference documents every core activity event name", () => {
   expect(eventsDoc).toContain("Provider failures must not block feedback writes");
   expect(eventsDoc).toContain("Never write BetterFeedback tables directly from an agent");
 });
+
+test("permissions and scope guide documents runtime contracts", () => {
+  const readme = read("README.md");
+  const guide = read("docs/security/permissions-and-scope.md");
+  const permissionsSource = read("packages/core/src/permissions.ts");
+  const scopeSource = read("packages/core/src/scope.ts");
+  const actionUnion = permissionsSource.match(/export type PermissionAction =([\s\S]*?);/)?.[1] ?? "";
+  const scopeTypeUnion = scopeSource.match(/export type ScopeType =([\s\S]*?);/)?.[1] ?? "";
+  const actions = [...actionUnion.matchAll(/"([^"]+)"/g)].map((match) => match[1]!);
+  const scopeTypes = [...scopeTypeUnion.matchAll(/"([^"]+)"/g)].map((match) => match[1]!);
+
+  expect(readme).toContain("docs/security/permissions-and-scope.md");
+  expect(actions.length).toBeGreaterThan(0);
+  expect(scopeTypes.length).toBeGreaterThan(0);
+
+  for (const action of actions) {
+    expect(guide).toContain(`\`${action}\``);
+  }
+
+  for (const scopeType of scopeTypes) {
+    expect(guide).toContain(`\`${scopeType}\``);
+  }
+
+  for (const reason of [
+    "permission_adapter_missing",
+    "permission_adapter_error",
+    "permission_adapter_timeout",
+    "permission_decision_malformed",
+    "permission_denied",
+    "scope_resolver_missing",
+    "scope_missing",
+    "scope_invalid"
+  ]) {
+    expect(guide).toContain(reason);
+  }
+
+  expect(guide).toContain("denies protected actions");
+  expect(guide).toContain("Do not let agents write BetterFeedback tables directly");
+});

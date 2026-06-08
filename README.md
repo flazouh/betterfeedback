@@ -55,6 +55,7 @@ See [docs/install/next-prisma-shadcn.md](docs/install/next-prisma-shadcn.md).
 See [docs/install/compatibility.md](docs/install/compatibility.md) for generated, tested, and future-compatible support levels.
 
 Privacy defaults are documented in [docs/security/privacy.md](docs/security/privacy.md).
+Permissions and scope safety are documented in [docs/security/permissions-and-scope.md](docs/security/permissions-and-scope.md).
 Import/export behavior is documented in [docs/reference/import-export.md](docs/reference/import-export.md).
 Activity events are documented in [docs/reference/events.md](docs/reference/events.md).
 
