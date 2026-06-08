@@ -46,6 +46,7 @@ This creates:
 - `betterfeedback/components/feedback-widget.tsx`
 - `betterfeedback/components/feedback-widget.module.css`
 - `betterfeedback/components/ui/button.tsx`
+- `betterfeedback/components/ui/badge.tsx`
 - `betterfeedback/components/ui/card.tsx`
 - `betterfeedback/components/ui/godmode-ui.module.css`
 - `betterfeedback/lib/utils.ts`

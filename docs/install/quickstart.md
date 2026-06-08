@@ -1,0 +1,155 @@
+# Quickstart
+
+BetterFeedback is the app-owned feedback loop for AI-shipped apps: install the code, schema,
+routes, adapters, prompts, and UI into your app, then let your app keep ownership of auth,
+permissions, scope, storage, rate limits, database tables, and design.
+
+The first generated-and-tested path is:
+
+- Next.js App Router
+- Prisma
+- Postgres
+- React
+- shadcn-style UI
+- Bun
+
+## 1. Generate The Install
+
+Run this from the host app root:
+
+```bash
+bunx betterfeedback@latest init
+```
+
+This writes a reviewable `.betterfeedback/manifest.json`, agent prompts under
+`.betterfeedback/prompts`, Prisma schema and migration artifacts under `.betterfeedback/prisma`,
+and app-owned setup files under `betterfeedback/`.
+
+Fresh installs include a generated React widget plus fallback Godmode-shaped UI primitives:
+
+- `betterfeedback/components/feedback-widget.tsx`
+- `betterfeedback/components/feedback-widget.module.css`
+- `betterfeedback/components/ui/button.tsx`
+- `betterfeedback/components/ui/badge.tsx`
+- `betterfeedback/components/ui/card.tsx`
+- `betterfeedback/components/ui/godmode-ui.module.css`
+
+If the app already has shadcn/ui, use the app's local primitives and tokens. If not, keep the
+generated fallback primitives until the app has its own component system.
+
+## 2. Install Packages
+
+```bash
+bun add @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react
+```
+
+Add optional packages only when you enable the corresponding adapter. For example, install
+`@betterfeedback/resend` when you wire email notifications through Resend.
+
+## 3. Give The Prompts To Your Agent
+
+The CLI cannot safely infer your auth, permissions, tenancy, Prisma client, storage, email policy,
+or UI placement. Give your coding agent this handoff:
+
+```text
+Use the BetterFeedback prompt files in .betterfeedback/prompts/.
+Wire the generated app-owned BetterFeedback files into this app's existing auth, permissions,
+scope, Prisma client, Next.js route, and UI conventions.
+Do not overwrite app-owned edits.
+Run betterfeedback doctor when finished and fix any failed checks.
+```
+
+The prompt files cover:
+
+- current user adapter
+- capability-based permission adapter
+- scope resolver
+- rate-limit adapter
+- optional storage adapter
+- optional notification adapter
+- Next.js route handler
+- UI placement and design-system fit
+- doctor-driven fixes
+
+## 4. Wire The First Proof Path
+
+Use the host app's real Prisma client:
+
+```ts
+import { createPrismaBetterFeedbackRepository } from "@betterfeedback/prisma";
+import { prisma } from "@/lib/prisma";
+
+export const repository = createPrismaBetterFeedbackRepository(prisma);
+```
+
+Mount the route:
+
+```ts
+export {
+  GET,
+  POST,
+  PUT,
+  PATCH,
+  runtime
+} from "@/betterfeedback/route-handlers";
+```
+
+Render the widget:
+
+```tsx
+import { BetterFeedbackWidget } from "@/betterfeedback/components/feedback-widget";
+
+export default function FeedbackPage() {
+  return <BetterFeedbackWidget />;
+}
+```
+
+Review `.betterfeedback/prisma/schema.prisma` and
+`.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql` before applying database changes
+through the host app's normal migration process.
+
+## 5. Run Doctor
+
+```bash
+bunx betterfeedback@latest doctor
+```
+
+Doctor should be part of setup and every upgrade. Production-facing installs should not ignore
+failed checks. Warnings are expected while generated stubs are still present; finished setup should
+wire real current-user, permissions, scope, repository, rate-limit, route, and intentional
+notification/storage policy.
+
+Use JSON output for agents and CI:
+
+```bash
+bunx betterfeedback@latest doctor --json
+```
+
+## 6. Prove It Locally
+
+The repo includes a runnable first-proof-path example:
+
+```bash
+bun run --filter @betterfeedback/example-next-prisma-shadcn dev
+bun run --filter @betterfeedback/example-next-prisma-shadcn doctor
+bun run --filter @betterfeedback/example-next-prisma-shadcn test:browser
+```
+
+It exercises submit, vote, downvote, clear vote, comment, pending and locked states, notification
+preferences, attachment-disabled errors, moderator status changes, hide/show, lock/unlock, soft
+delete, duplicate marking, and explicit merge.
+
+## Upgrade Rule
+
+Generated files become app-owned. BetterFeedback upgrades are additive: `betterfeedback upgrade`
+previews missing files and edited generated files, while `betterfeedback upgrade --apply` creates
+only missing files and preserves existing edits.
+
+```bash
+bunx betterfeedback@latest upgrade
+bunx betterfeedback@latest upgrade --apply
+bunx betterfeedback@latest doctor
+```
+
+See the detailed first-path guide in `docs/install/next-prisma-shadcn.md` and upgrade guidance in
+`docs/upgrades.md`.

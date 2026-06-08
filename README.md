@@ -41,10 +41,16 @@ bunx betterfeedback@latest doctor
 - `betterfeedback/route-handlers.ts`
 - `betterfeedback/storage.ts`
 - `betterfeedback/components/feedback-widget.tsx`
+- `betterfeedback/components/feedback-widget.module.css`
+- `betterfeedback/components/ui/button.tsx`
+- `betterfeedback/components/ui/badge.tsx`
+- `betterfeedback/components/ui/card.tsx`
+- `betterfeedback/components/ui/godmode-ui.module.css`
 - `betterfeedback/scope.ts`
 
 Then give the prompt files to your coding agent, wire the host app's current user, permissions, scope, Prisma client, optional storage, and UI placement, and rerun `doctor`.
 
+See [docs/install/quickstart.md](docs/install/quickstart.md) for the canonical early-tester flow.
 See [docs/install/next-prisma-shadcn.md](docs/install/next-prisma-shadcn.md).
 
 Privacy defaults are documented in [docs/security/privacy.md](docs/security/privacy.md).
