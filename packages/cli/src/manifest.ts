@@ -732,6 +732,20 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
   grid-column: 1 / -1;
 }
 
+.voteValue {
+  display: grid;
+  place-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+.voteLabel {
+  color: var(--muted-foreground, #696574);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+}
+
 .itemBody {
   gap: 8px;
   min-width: 0;
@@ -830,7 +844,7 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
     body: `"use client";
 
 import { useState, type FormEvent } from "react";
-import { useBetterFeedback } from "@betterfeedback/react";
+import { formatVotePresentation, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import styles from "./feedback-widget.module.css";
@@ -923,31 +937,44 @@ export const BetterFeedbackWidget = () => {
 
           {state.feedback.length > 0 ? (
             <ul className={styles.list}>
-              {state.feedback.map((item) => (
+              {state.feedback.map((item) => {
+                const voteDisplay = formatVotePresentation(
+                  item,
+                  state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId)
+                );
+
+                return (
                 <li className={styles.item} key={item.id}>
                   <div className={styles.score}>
-                    <Button
-                      type="button"
-                      variant={item.currentUserVote === 1 ? "default" : "secondary"}
-                      size="icon-xs"
-                      aria-label={"Upvote " + item.title}
-                      aria-pressed={item.currentUserVote === 1}
-                      onClick={() => void state.vote({ feedbackId: item.id, value: 1 })}
-                    >
-                      +
-                    </Button>
-                    <span aria-label={String(item.score) + " score"}>{item.score}</span>
-                    <Button
-                      type="button"
-                      variant={item.currentUserVote === -1 ? "default" : "secondary"}
-                      size="icon-xs"
-                      aria-label={"Downvote " + item.title}
-                      aria-pressed={item.currentUserVote === -1}
-                      onClick={() => void state.vote({ feedbackId: item.id, value: -1 })}
-                    >
-                      -
-                    </Button>
-                    {item.currentUserVote !== null ? (
+                    {voteDisplay.canUpvote ? (
+                      <Button
+                        type="button"
+                        variant={item.currentUserVote === 1 ? "default" : "secondary"}
+                        size="icon-xs"
+                        aria-label={"Upvote " + item.title}
+                        aria-pressed={item.currentUserVote === 1}
+                        onClick={() => void state.vote({ feedbackId: item.id, value: 1 })}
+                      >
+                        +
+                      </Button>
+                    ) : null}
+                    <span className={styles.voteValue} aria-label={voteDisplay.ariaLabel}>
+                      {voteDisplay.value}
+                      <span className={styles.voteLabel}>{voteDisplay.label}</span>
+                    </span>
+                    {voteDisplay.canDownvote ? (
+                      <Button
+                        type="button"
+                        variant={item.currentUserVote === -1 ? "default" : "secondary"}
+                        size="icon-xs"
+                        aria-label={"Downvote " + item.title}
+                        aria-pressed={item.currentUserVote === -1}
+                        onClick={() => void state.vote({ feedbackId: item.id, value: -1 })}
+                      >
+                        -
+                      </Button>
+                    ) : null}
+                    {voteDisplay.canClearVote ? (
                       <Button
                         type="button"
                         variant="ghost"
@@ -1007,7 +1034,8 @@ export const BetterFeedbackWidget = () => {
                     )}
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           ) : null}
         </CardContent>

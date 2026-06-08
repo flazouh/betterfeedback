@@ -7,6 +7,7 @@ import {
   FeedbackWidget,
   betterFeedbackReact,
   createBetterFeedbackClient,
+  formatVotePresentation,
   sortFeedbackForDisplay
 } from "./index";
 import type { BetterFeedbackApiError, Board, FeedbackItem } from "@betterfeedback/core";
@@ -511,6 +512,41 @@ test("sorts feedback by score and recency for display", () => {
       { ...feedbackItem, id: "top", score: 5, createdAt: "2026-06-02T00:00:00.000Z" }
     ]).map((item: FeedbackItem) => item.id)
   ).toEqual(["top", "newer", "older"]);
+});
+
+test("formats vote presentation from board policy", () => {
+  expect(formatVotePresentation(feedbackItem, { votingMode: "upvote_only", votePresentation: "supporter_count" })).toEqual({
+    presentation: "supporter_count",
+    value: "3",
+    label: "supporters",
+    ariaLabel: "3 supporters",
+    canUpvote: true,
+    canDownvote: false,
+    canClearVote: false
+  });
+  expect(formatVotePresentation(feedbackItem, { votingMode: "upvote_downvote", votePresentation: "separate_counts" })).toMatchObject({
+    value: "3/1",
+    label: "up / down",
+    ariaLabel: "3 upvotes and 1 downvotes",
+    canDownvote: true
+  });
+  expect(
+    formatVotePresentation(
+      { ...feedbackItem, currentUserVote: -1 },
+      { votingMode: "upvote_downvote", votePresentation: "current_user_only" }
+    )
+  ).toMatchObject({
+    value: "Down",
+    label: "your vote",
+    ariaLabel: "Your vote: down",
+    canClearVote: true
+  });
+  expect(formatVotePresentation(feedbackItem, { votingMode: "disabled", votePresentation: "net_score" })).toMatchObject({
+    value: "2",
+    label: "score",
+    canUpvote: false,
+    canDownvote: false
+  });
 });
 
 test("starter widget renders typed load failures", async () => {

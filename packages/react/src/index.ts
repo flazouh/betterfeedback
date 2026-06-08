@@ -10,9 +10,10 @@ export type {
   BetterFeedbackModerationRequest,
   BetterFeedbackNotificationPreferenceRequest,
   BetterFeedbackStatusRequest,
-  BetterFeedbackVoteRequest
+  BetterFeedbackVoteRequest,
+  VotePresentationDisplay
 } from "./client";
-export { createBetterFeedbackClient, sortFeedbackForDisplay } from "./client";
+export { createBetterFeedbackClient, formatVotePresentation, sortFeedbackForDisplay } from "./client";
 export type { FeedbackWidgetProps } from "./components";
 export { FeedbackWidget } from "./components";
 export type { UseBetterFeedbackOptions, UseBetterFeedbackState } from "./hooks";

@@ -1,5 +1,6 @@
 import { useId, useState, type CSSProperties, type ChangeEvent, type FormEvent } from "react";
 import type { BetterFeedbackClient } from "./client";
+import { formatVotePresentation } from "./client";
 import { useBetterFeedback } from "./hooks";
 
 export type FeedbackWidgetProps = {
@@ -429,46 +430,59 @@ export const FeedbackWidget = ({
 
       {state.feedback.length > 0 ? (
         <ul style={styles.list}>
-          {state.feedback.map((item) => (
+          {state.feedback.map((item) => {
+            const voteDisplay = formatVotePresentation(
+              item,
+              state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId)
+            );
+
+            return (
             <li key={item.id} style={styles.item}>
               <div style={styles.voteGroup}>
-                <button
-                  type="button"
-                  aria-label={`Upvote ${item.title}`}
-                  aria-pressed={item.currentUserVote === 1}
-                  onClick={() => void state.vote({ feedbackId: item.id, value: 1 })}
-                  style={
-                    item.currentUserVote === 1
-                      ? { ...styles.voteButton, ...styles.activeVoteButton }
-                      : styles.voteButton
-                  }
-                >
-                  +
-                </button>
-                <span aria-label={`${item.score} score`} style={styles.score}>
-                  {item.score}
+                {voteDisplay.canUpvote ? (
+                  <button
+                    type="button"
+                    aria-label={`Upvote ${item.title}`}
+                    aria-pressed={item.currentUserVote === 1}
+                    onClick={() => void state.vote({ feedbackId: item.id, value: 1 })}
+                    style={
+                      item.currentUserVote === 1
+                        ? { ...styles.voteButton, ...styles.activeVoteButton }
+                        : styles.voteButton
+                    }
+                  >
+                    +
+                  </button>
+                ) : null}
+                <span aria-label={voteDisplay.ariaLabel} style={styles.score}>
+                  {voteDisplay.value}
+                  <span style={styles.commentMeta}>{voteDisplay.label}</span>
                 </span>
-                <button
-                  type="button"
-                  aria-label={`Downvote ${item.title}`}
-                  aria-pressed={item.currentUserVote === -1}
-                  onClick={() => void state.vote({ feedbackId: item.id, value: -1 })}
-                  style={
-                    item.currentUserVote === -1
-                      ? { ...styles.voteButton, ...styles.activeVoteButton }
-                      : styles.voteButton
-                  }
-                >
-                  -
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Clear vote for ${item.title}`}
-                  onClick={() => void state.vote({ feedbackId: item.id, value: null })}
-                  style={styles.clearVoteButton}
-                >
-                  Clear
-                </button>
+                {voteDisplay.canDownvote ? (
+                  <button
+                    type="button"
+                    aria-label={`Downvote ${item.title}`}
+                    aria-pressed={item.currentUserVote === -1}
+                    onClick={() => void state.vote({ feedbackId: item.id, value: -1 })}
+                    style={
+                      item.currentUserVote === -1
+                        ? { ...styles.voteButton, ...styles.activeVoteButton }
+                        : styles.voteButton
+                    }
+                  >
+                    -
+                  </button>
+                ) : null}
+                {voteDisplay.canClearVote ? (
+                  <button
+                    type="button"
+                    aria-label={`Clear vote for ${item.title}`}
+                    onClick={() => void state.vote({ feedbackId: item.id, value: null })}
+                    style={styles.clearVoteButton}
+                  >
+                    Clear
+                  </button>
+                ) : null}
               </div>
               <div>
                 <p style={styles.itemTitle}>{item.title}</p>
@@ -562,7 +576,8 @@ export const FeedbackWidget = ({
                 </form>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       ) : null}
     </section>

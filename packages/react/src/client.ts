@@ -1,6 +1,7 @@
 import type {
   BetterFeedbackApiError,
   BetterFeedbackApiResponse,
+  Board,
   BoardListPayload,
   BoardPayload,
   FeedbackAttachmentPayload,
@@ -16,6 +17,7 @@ import type {
   ModerateFeedbackAction,
   NotificationPreferencePayload,
   FeedbackVotePayload,
+  VotePresentation,
   VoteValue
 } from "@betterfeedback/core";
 
@@ -311,3 +313,73 @@ export const sortFeedbackForDisplay = (feedback: readonly FeedbackItem[]): Feedb
     if (right.score !== left.score) return right.score - left.score;
     return right.createdAt.localeCompare(left.createdAt);
   });
+
+export type VotePresentationDisplay = {
+  presentation: VotePresentation;
+  value: string;
+  label: string;
+  ariaLabel: string;
+  canUpvote: boolean;
+  canDownvote: boolean;
+  canClearVote: boolean;
+};
+
+export const formatVotePresentation = (
+  item: FeedbackItem,
+  board?: Pick<Board, "votePresentation" | "votingMode"> | null
+): VotePresentationDisplay => {
+  const presentation = board?.votePresentation ?? "net_score";
+  const votingMode = board?.votingMode ?? "upvote_downvote";
+  const canUpvote = votingMode !== "disabled";
+  const canDownvote = votingMode === "upvote_downvote";
+  const canClearVote = canUpvote && item.currentUserVote !== null && item.currentUserVote !== undefined;
+
+  if (presentation === "supporter_count") {
+    const label = item.upvotes === 1 ? "supporter" : "supporters";
+    return {
+      presentation,
+      value: String(item.upvotes),
+      label,
+      ariaLabel: `${item.upvotes} ${label}`,
+      canUpvote,
+      canDownvote,
+      canClearVote
+    };
+  }
+
+  if (presentation === "separate_counts") {
+    return {
+      presentation,
+      value: `${item.upvotes}/${item.downvotes}`,
+      label: "up / down",
+      ariaLabel: `${item.upvotes} upvotes and ${item.downvotes} downvotes`,
+      canUpvote,
+      canDownvote,
+      canClearVote
+    };
+  }
+
+  if (presentation === "current_user_only") {
+    const value = item.currentUserVote === 1 ? "Up" : item.currentUserVote === -1 ? "Down" : "None";
+    const label = "your vote";
+    return {
+      presentation,
+      value,
+      label,
+      ariaLabel: `Your vote: ${value.toLowerCase()}`,
+      canUpvote,
+      canDownvote,
+      canClearVote
+    };
+  }
+
+  return {
+    presentation,
+    value: String(item.score),
+    label: "score",
+    ariaLabel: `${item.score} score`,
+    canUpvote,
+    canDownvote,
+    canClearVote
+  };
+};

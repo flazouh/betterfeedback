@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { useBetterFeedback } from "@betterfeedback/react";
+import { formatVotePresentation, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -128,31 +128,44 @@ export const BetterFeedbackWidget = () => {
 
           {state.feedback.length > 0 ? (
             <ul className="feedback-widget__list">
-              {state.feedback.map((item) => (
+              {state.feedback.map((item) => {
+                const voteDisplay = formatVotePresentation(
+                  item,
+                  state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId)
+                );
+
+                return (
                 <li className="feedback-widget__item" key={item.id}>
                   <div className="feedback-widget__score">
-                    <Button
-                      type="button"
-                      variant={item.currentUserVote === 1 ? "default" : "secondary"}
-                      size="icon-xs"
-                      aria-label={`Upvote ${item.title}`}
-                      aria-pressed={item.currentUserVote === 1}
-                      onClick={() => void state.vote({ feedbackId: item.id, value: 1 })}
-                    >
-                      +
-                    </Button>
-                    <span aria-label={`${item.score} score`}>{item.score}</span>
-                    <Button
-                      type="button"
-                      variant={item.currentUserVote === -1 ? "default" : "secondary"}
-                      size="icon-xs"
-                      aria-label={`Downvote ${item.title}`}
-                      aria-pressed={item.currentUserVote === -1}
-                      onClick={() => void state.vote({ feedbackId: item.id, value: -1 })}
-                    >
-                      -
-                    </Button>
-                    {item.currentUserVote !== null ? (
+                    {voteDisplay.canUpvote ? (
+                      <Button
+                        type="button"
+                        variant={item.currentUserVote === 1 ? "default" : "secondary"}
+                        size="icon-xs"
+                        aria-label={`Upvote ${item.title}`}
+                        aria-pressed={item.currentUserVote === 1}
+                        onClick={() => void state.vote({ feedbackId: item.id, value: 1 })}
+                      >
+                        +
+                      </Button>
+                    ) : null}
+                    <span aria-label={voteDisplay.ariaLabel}>
+                      {voteDisplay.value}
+                      <span className="feedback-widget__score-label">{voteDisplay.label}</span>
+                    </span>
+                    {voteDisplay.canDownvote ? (
+                      <Button
+                        type="button"
+                        variant={item.currentUserVote === -1 ? "default" : "secondary"}
+                        size="icon-xs"
+                        aria-label={`Downvote ${item.title}`}
+                        aria-pressed={item.currentUserVote === -1}
+                        onClick={() => void state.vote({ feedbackId: item.id, value: -1 })}
+                      >
+                        -
+                      </Button>
+                    ) : null}
+                    {voteDisplay.canClearVote ? (
                       <Button
                         type="button"
                         variant="ghost"
@@ -262,7 +275,8 @@ export const BetterFeedbackWidget = () => {
                     )}
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           ) : null}
         </CardContent>
