@@ -291,6 +291,7 @@ export const PATCH = handlers.PATCH;
     path: "betterfeedback/components/ui/godmode-ui.module.css",
     kind: "godmode-fallback-ui-styles",
     body: `.button,
+.badge,
 .card {
   --bf-radius: var(--radius, 8px);
   --bf-background: var(--background, #f7f4ff);
@@ -446,6 +447,66 @@ export const PATCH = handlers.PATCH;
   height: 40px;
 }
 
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 4px;
+  width: fit-content;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  font-family: var(--bf-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.333;
+  transition: color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.badge:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bf-ring) 50%, transparent);
+}
+
+.badgeVariant_default {
+  background: var(--bf-primary);
+  color: var(--bf-primary-foreground);
+}
+
+.badgeVariant_secondary {
+  background: var(--bf-secondary);
+  color: var(--bf-secondary-foreground);
+}
+
+.badgeVariant_destructive {
+  background: var(--bf-destructive);
+  color: var(--bf-destructive-foreground);
+}
+
+.badgeVariant_outline {
+  border-color: var(--bf-border);
+  background: transparent;
+  color: var(--bf-foreground);
+}
+
+.badgeVariant_ghost {
+  background: transparent;
+  color: var(--bf-foreground);
+}
+
+.badgeVariant_link {
+  background: transparent;
+  color: var(--bf-primary);
+  text-underline-offset: 4px;
+}
+
+.badgeVariant_link:hover {
+  text-decoration: underline;
+}
+
 .card {
   display: flex;
   flex-direction: column;
@@ -572,6 +633,54 @@ export const Button = ({
     >
       {children}
     </button>
+  );
+};
+`
+  },
+  {
+    path: "betterfeedback/components/ui/badge.tsx",
+    kind: "godmode-fallback-badge",
+    body: `import * as React from "react";
+import { cn } from "../../lib/utils";
+import styles from "./godmode-ui.module.css";
+
+export type BadgeVariant = "default" | "secondary" | "destructive" | "outline" | "ghost" | "link";
+
+export type BadgeProps = React.ComponentProps<"span"> & {
+  variant?: BadgeVariant;
+  asChild?: boolean;
+};
+
+type SlottedChildProps = React.HTMLAttributes<HTMLElement> & {
+  "data-slot"?: string;
+  "data-variant"?: string;
+};
+
+const variantClassByVariant: Record<BadgeVariant, string | undefined> = {
+  default: styles.badgeVariant_default,
+  secondary: styles.badgeVariant_secondary,
+  destructive: styles.badgeVariant_destructive,
+  outline: styles.badgeVariant_outline,
+  ghost: styles.badgeVariant_ghost,
+  link: styles.badgeVariant_link
+};
+
+export const Badge = ({ className, variant = "default", asChild = false, children, ...props }: BadgeProps) => {
+  const badgeClassName = cn(styles.badge, variantClassByVariant[variant], className);
+
+  if (asChild && React.isValidElement<SlottedChildProps>(children)) {
+    return React.cloneElement(children, {
+      ...props,
+      "data-slot": "badge",
+      "data-variant": variant,
+      className: cn(badgeClassName, children.props.className)
+    });
+  }
+
+  return (
+    <span data-slot="badge" data-variant={variant} className={badgeClassName} {...props}>
+      {children}
+    </span>
   );
 };
 `

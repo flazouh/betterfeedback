@@ -31,6 +31,7 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(existsSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/components/feedback-widget.module.css"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/components/ui/button.tsx"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/components/ui/badge.tsx"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/components/ui/card.tsx"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/components/ui/godmode-ui.module.css"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/lib/utils.ts"))).toBe(true);
@@ -77,6 +78,7 @@ test("writes an initial manifest and setup prompts", async () => {
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/route-handlers.ts" && file.kind === "next-route-handlers")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/feedback-widget.tsx" && file.kind === "react-feedback-widget")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/ui/button.tsx" && file.kind === "godmode-fallback-button")).toBe(true);
+    expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/ui/badge.tsx" && file.kind === "godmode-fallback-badge")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/ui/card.tsx" && file.kind === "godmode-fallback-card")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/ui/godmode-ui.module.css" && file.kind === "godmode-fallback-ui-styles")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === ".betterfeedback/prisma/schema.prisma" && file.kind === "prisma-schema")).toBe(true);

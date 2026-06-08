@@ -1,7 +1,7 @@
 {
   "version": "0.0.0",
   "installedAt": "2026-06-07T19:55:01.421Z",
-  "updatedAt": "2026-06-08T01:20:41.010Z",
+  "updatedAt": "2026-06-08T01:36:57.456Z",
   "schemaPrefix": "betterfeedback_",
   "mode": "single-scope",
   "features": [
@@ -117,6 +117,12 @@
       "owner": "app",
       "kind": "react-feedback-widget-styles",
       "hash": "sha256:ab097991dfe40c8f22c903816168bf451897f0f1a8af4e8cc1a4e0a6c0de71cc"
+    },
+    {
+      "path": "betterfeedback/components/ui/badge.tsx",
+      "owner": "app",
+      "kind": "godmode-fallback-badge",
+      "hash": "sha256:2b9d4e4181d41615466655e2f1cb5210ba5cdc0229a04bde52179f6fdf7f9cb3"
     }
   ],
   "prompts": [
