@@ -1,3 +1,11 @@
+/*
+ * Godmode fallback source of truth:
+ * /Users/ace/personal/godmode
+ * - packages/extension/components.json
+ * - packages/ui/src/components/{button,card,badge}.tsx
+ * - packages/ui/src/styles/tokens.css
+ * - packages/landing/src/styles.css
+ */
 .button,
 .badge,
 .card {
@@ -21,6 +29,28 @@
   --bf-ring: var(--ring, #a9c2ff);
   --bf-font-sans: var(--font-sans, "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
   --bf-font-display: var(--font-display, "Matter", "Inter", ui-sans-serif, system-ui, sans-serif);
+}
+
+:global(.dark) .button,
+:global(.dark) .badge,
+:global(.dark) .card {
+  --bf-background: var(--background, #121212);
+  --bf-foreground: var(--foreground, #f8f5ee);
+  --bf-card: var(--card, #161615);
+  --bf-card-foreground: var(--card-foreground, #f8f5ee);
+  --bf-primary: var(--primary, #f8f5ee);
+  --bf-primary-foreground: var(--primary-foreground, #121212);
+  --bf-secondary: var(--secondary, #292928);
+  --bf-secondary-foreground: var(--secondary-foreground, #f8f5ee);
+  --bf-muted: var(--muted, #1e1e1d);
+  --bf-muted-foreground: var(--muted-foreground, #a5a39d);
+  --bf-accent: var(--accent, #292928);
+  --bf-accent-foreground: var(--accent-foreground, #f8f5ee);
+  --bf-destructive: var(--destructive, #f97066);
+  --bf-destructive-foreground: var(--destructive-foreground, #121212);
+  --bf-border: var(--border, #292928);
+  --bf-input: var(--input, #292928);
+  --bf-ring: var(--ring, #a5a39d);
 }
 
 .button {
@@ -224,7 +254,7 @@
   background: var(--bf-card);
   color: var(--bf-card-foreground);
   font-family: var(--bf-font-sans);
-  box-shadow: 0 1px 3px rgba(13, 13, 13, 0.08), 0 1px 2px rgba(13, 13, 13, 0.04);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
 .cardHeader {

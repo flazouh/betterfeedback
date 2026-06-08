@@ -30,6 +30,7 @@ test("docs keep generated fallback UI inventory aligned", () => {
   const readme = read("README.md");
   const install = read("docs/install/next-prisma-shadcn.md");
   const quickstart = read("docs/install/quickstart.md");
+  const manifestSource = read("packages/cli/src/manifest.ts");
   const expected = [
     "betterfeedback/components/ui/button.tsx",
     "betterfeedback/components/ui/badge.tsx",
@@ -44,6 +45,14 @@ test("docs keep generated fallback UI inventory aligned", () => {
   }
 
   expect(install).toContain("/Users/ace/personal/godmode");
+  expect(quickstart).toContain("/Users/ace/personal/godmode");
+  expect(manifestSource).toContain("/Users/ace/personal/godmode");
+  expect(manifestSource).toContain("packages/extension/components.json");
+  expect(manifestSource).toContain("packages/ui/src/components/{button,card,badge}.tsx");
+  expect(manifestSource).toContain("packages/ui/src/styles/tokens.css");
+  expect(manifestSource).toContain("packages/landing/src/styles.css");
+  expect(manifestSource).toContain(":global(.dark) .button");
+  expect(manifestSource).toContain("box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.1)");
   expect(quickstart).toContain("Generated files become app-owned.");
   expect(quickstart).toContain("only missing files and preserves existing edits");
 });

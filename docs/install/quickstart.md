@@ -35,7 +35,8 @@ Fresh installs include a generated React widget plus fallback Godmode-shaped UI 
 - `betterfeedback/components/ui/godmode-ui.module.css`
 
 If the app already has shadcn/ui, use the app's local primitives and tokens. If not, keep the
-generated fallback primitives until the app has its own component system.
+generated fallback primitives until the app has its own component system. The canonical Godmode
+source for those fallback primitives is `/Users/ace/personal/godmode`.
 
 ## 2. Install Packages
 
