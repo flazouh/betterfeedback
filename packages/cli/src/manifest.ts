@@ -1217,14 +1217,22 @@ const schemaFiles = (schemaPrefix: string) =>
     }
   ] as const;
 
-const generatedFilesFor = (schemaPrefix: string) => [...adapterFiles, ...schemaFiles(schemaPrefix)] as const;
+const generatedFilesFor = (schemaPrefix: string, mode: "single-scope" | "scoped" = "single-scope") =>
+  [
+    ...adapterFiles.map((file) =>
+      file.path === "betterfeedback/config.ts"
+        ? { ...file, body: file.body.replace('mode: "single-scope"', `mode: "${mode}"`) }
+        : file
+    ),
+    ...schemaFiles(schemaPrefix)
+  ] as const;
 
 const mergeUnique = <T>(left: readonly T[], right: readonly T[]): T[] => [...new Set([...left, ...right])];
 
 const hashContent = (body: string): string => `sha256:${createHash("sha256").update(body).digest("hex")}`;
 
-const bodyByPathFor = (schemaPrefix: string): Map<string, string> =>
-  new Map(generatedFilesFor(schemaPrefix).map((file) => [file.path, file.body]));
+const bodyByPathFor = (schemaPrefix: string, mode: "single-scope" | "scoped"): Map<string, string> =>
+  new Map(generatedFilesFor(schemaPrefix, mode).map((file) => [file.path, file.body]));
 
 const mergeGeneratedFiles = (
   existing: BetterFeedbackManifest["generatedFiles"],
@@ -1390,13 +1398,16 @@ const readExistingManifest = (cwd: string): BetterFeedbackManifest | null => {
   return Schema.decodeUnknownSync(ManifestSchema)(JSON.parse(readFileSync(path, "utf8")));
 };
 
-const requiredGeneratedFilesFor = (schemaPrefix: string): BetterFeedbackManifest["generatedFiles"] => [
+const requiredGeneratedFilesFor = (
+  schemaPrefix: string,
+  mode: "single-scope" | "scoped" = "single-scope"
+): BetterFeedbackManifest["generatedFiles"] => [
   {
     path: ".betterfeedback/manifest.json",
     owner: "betterfeedback",
     kind: "manifest"
   },
-  ...generatedFilesFor(schemaPrefix).map((file) => ({
+  ...generatedFilesFor(schemaPrefix, mode).map((file) => ({
     path: file.path,
     owner: "app" as const,
     kind: file.kind,
@@ -1411,7 +1422,7 @@ const nextRequiredManifest = (
   ...manifest,
   updatedAt: now,
   features: mergeUnique(manifest.features, ["cli", "doctor", "prompts", "prisma"]),
-  generatedFiles: mergeGeneratedFiles(manifest.generatedFiles, requiredGeneratedFilesFor(manifest.schemaPrefix)),
+  generatedFiles: mergeGeneratedFiles(manifest.generatedFiles, requiredGeneratedFilesFor(manifest.schemaPrefix, manifest.mode)),
   prompts: promptFiles.map((prompt) => ({ ...prompt }))
 });
 
@@ -1441,14 +1452,15 @@ export const writeInitialManifest = (options: InitOptions): InitResult => {
   const created: string[] = [];
   const preserved: string[] = [];
   const schemaPrefix = existing?.schemaPrefix ?? options.schemaPrefix ?? "betterfeedback_";
-  const requiredGeneratedFiles = requiredGeneratedFilesFor(schemaPrefix);
+  const mode = existing?.mode ?? options.mode ?? "single-scope";
+  const requiredGeneratedFiles = requiredGeneratedFilesFor(schemaPrefix, mode);
 
   const manifest: BetterFeedbackManifest = existing ?? {
     version: "0.0.0",
     installedAt: now,
     updatedAt: now,
     schemaPrefix,
-    mode: options.mode ?? "single-scope",
+    mode,
     features: ["cli", "doctor", "prompts", "prisma"],
     generatedFiles: requiredGeneratedFiles,
     prompts: promptFiles.map((prompt) => ({ ...prompt }))
@@ -1477,7 +1489,7 @@ export const writeInitialManifest = (options: InitOptions): InitResult => {
     created.push(prompt.path);
   }
 
-  for (const file of generatedFilesFor(nextManifest.schemaPrefix)) {
+  for (const file of generatedFilesFor(nextManifest.schemaPrefix, nextManifest.mode)) {
     const absolutePath = join(cwd, file.path);
     mkdirSync(dirname(absolutePath), { recursive: true });
     if (existsSync(absolutePath)) {
@@ -1509,13 +1521,13 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
   const wouldCreate: string[] = [];
   const created: string[] = [];
   const edited: string[] = [];
-  const bodyByPath = bodyByPathFor(nextManifest.schemaPrefix);
+  const bodyByPath = bodyByPathFor(nextManifest.schemaPrefix, nextManifest.mode);
   const requiredFiles = [
     ...promptFiles.map((prompt) => ({
       path: prompt.path,
       body: promptBody(prompt.purpose)
     })),
-    ...generatedFilesFor(nextManifest.schemaPrefix).map((file) => ({
+    ...generatedFilesFor(nextManifest.schemaPrefix, nextManifest.mode).map((file) => ({
       path: file.path,
       body: file.body
     }))

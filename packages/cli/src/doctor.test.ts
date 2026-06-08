@@ -94,6 +94,12 @@ test("warns when generated setup glue is still stubbed", () => {
     fix: "Wire capability checks for board.view, feedback.create, feedback.vote, and feedback.comment."
   });
   expect(checks).toContainEqual({
+    status: "pass",
+    label: "Scope",
+    message: "single-scope mode does not require a scope resolver",
+    detail: "Scoped installs must replace betterfeedback/scope.ts with a host-owned resolver."
+  });
+  expect(checks).toContainEqual({
     status: "warn",
     label: "Rate limits",
     message: "rate-limit adapter is still permissive",
@@ -119,6 +125,69 @@ test("warns when generated setup glue is still stubbed", () => {
     message: "repository adapter is still the generated stub",
     detail: "betterfeedback/repository.ts",
     fix: "Replace the stub with createPrismaBetterFeedbackRepository(prisma)."
+  });
+});
+
+test("fails scoped installs that still use the generated null scope resolver", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd, mode: "scoped" });
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Scope",
+    message: "scoped mode still uses the generated null resolver",
+    detail: "betterfeedback/scope.ts",
+    fix: "Return the active organization, workspace, project, team, product, environment, or custom scope from resolveScope."
+  });
+});
+
+test("passes customized scoped resolver setup", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd, mode: "scoped" });
+  writeFileSync(
+    join(cwd, "betterfeedback/scope.ts"),
+    `import type { ScopeResolver } from "@betterfeedback/core";
+export const resolveScope: ScopeResolver = async (ctx) => ({
+  type: "workspace",
+  id: ctx.headers instanceof Headers ? ctx.headers.get("x-workspace-id") ?? "workspace_default" : "workspace_default"
+});
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "pass",
+    label: "Scope",
+    message: "scoped mode resolver appears customized"
+  });
+});
+
+test("fails when the scope resolver is not wired into config", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { currentUser } from "./current-user";
+import { can } from "./permissions";
+import { repository } from "./repository";
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository,
+  currentUser,
+  permissions: can
+} as const;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Scope",
+    message: "scope resolver is not wired into BetterFeedback",
+    detail: "betterfeedback/config.ts",
+    fix: "Import resolveScope from betterfeedback/scope.ts and pass it to betterFeedbackConfig."
   });
 });
 

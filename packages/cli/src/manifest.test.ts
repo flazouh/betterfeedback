@@ -104,6 +104,18 @@ test("writes Prisma artifacts with a custom schema prefix", async () => {
   );
 });
 
+test("writes scoped mode into generated config", async () => {
+  const cwd = await createProject();
+  writeInitialManifest({ cwd, mode: "scoped" });
+
+  const manifest = readManifest(cwd);
+  expect(manifest.ok).toBe(true);
+  if (manifest.ok) {
+    expect(manifest.manifest.mode).toBe("scoped");
+  }
+  expect(readFileSync(join(cwd, "betterfeedback/config.ts"), "utf8")).toContain('mode: "scoped"');
+});
+
 test("init is idempotent and preserves prompt edits", async () => {
   const cwd = await createProject();
   writeInitialManifest({ cwd });

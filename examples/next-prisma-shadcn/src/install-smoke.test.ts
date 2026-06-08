@@ -18,10 +18,16 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     command: "doctor",
     ok: true,
     summary: {
-      pass: 27,
+      pass: 28,
       warn: 0,
       fail: 0
     }
+  });
+  expect(doctorBody.checks).toContainEqual({
+    status: "pass",
+    label: "Scope",
+    message: "single-scope mode does not require a scope resolver",
+    detail: "Scoped installs must replace betterfeedback/scope.ts with a host-owned resolver."
   });
   expect(
     doctorBody.checks

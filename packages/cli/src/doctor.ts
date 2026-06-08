@@ -506,6 +506,60 @@ const notificationSetupCheck = (cwd: string): CheckResult => {
   };
 };
 
+const scopeSetupCheck = (cwd: string, mode: "single-scope" | "scoped"): CheckResult => {
+  const body = readIfExists(cwd, "betterfeedback/scope.ts");
+  const config = readIfExists(cwd, "betterfeedback/config.ts");
+
+  if (!body) {
+    return {
+      status: "fail",
+      label: "Scope",
+      message: "required generated file is missing",
+      detail: "betterfeedback/scope.ts",
+      fix: "Restore the missing file or rerun betterfeedback init and review the diff."
+    };
+  }
+
+  if (!referencesIdentifier(config, "resolveScope")) {
+    return {
+      status: "fail",
+      label: "Scope",
+      message: "scope resolver is not wired into BetterFeedback",
+      detail: "betterfeedback/config.ts",
+      fix: "Import resolveScope from betterfeedback/scope.ts and pass it to betterFeedbackConfig."
+    };
+  }
+
+  if (mode === "single-scope") {
+    return {
+      status: "pass",
+      label: "Scope",
+      message: "single-scope mode does not require a scope resolver",
+      detail: "Scoped installs must replace betterfeedback/scope.ts with a host-owned resolver."
+    };
+  }
+
+  if (
+    body.includes("Single-scope apps may keep returning null.") &&
+    body.includes("Scoped apps should return the active organization/workspace/project.") &&
+    body.includes("return null")
+  ) {
+    return {
+      status: "fail",
+      label: "Scope",
+      message: "scoped mode still uses the generated null resolver",
+      detail: "betterfeedback/scope.ts",
+      fix: "Return the active organization, workspace, project, team, product, environment, or custom scope from resolveScope."
+    };
+  }
+
+  return {
+    status: "pass",
+    label: "Scope",
+    message: "scoped mode resolver appears customized"
+  };
+};
+
 const referencesIdentifier = (body: string | null, identifier: string): boolean =>
   Boolean(body?.includes(identifier));
 
@@ -692,6 +746,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       ...nextRouteChecks(cwd),
       ...prismaSetupChecks(cwd, pkg, manifest.manifest.schemaPrefix),
       currentUserSetupCheck(cwd),
+      scopeSetupCheck(cwd, manifest.manifest.mode),
       checkStub(
         cwd,
         "betterfeedback/permissions.ts",
