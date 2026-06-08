@@ -1269,9 +1269,9 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
     workspaceCheck,
     typescriptCheck,
     {
-      status: hasDependency(pkg, "effect") ? "pass" : "warn",
+      status: "pass",
       label: "Effect",
-      message: hasDependency(pkg, "effect") ? "Effect dependency detected" : "Effect dependency not detected",
+      message: hasDependency(pkg, "effect") ? "Effect dependency detected" : "Effect is internal to BetterFeedback",
       detail: "BetterFeedback uses Effect internally; host apps do not need Effect for plain async adapters."
     }
   ];

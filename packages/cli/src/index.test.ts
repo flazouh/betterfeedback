@@ -433,6 +433,7 @@ test("doctor renders JSON checks", () => {
       promptPath: ".betterfeedback/prompts/route-handler.md"
     })
   );
+  expect((body.checks as Array<{ status: string; label: string; promptPath?: string }>).filter((check) => check.status !== "pass" && !check.promptPath)).toEqual([]);
 });
 
 test("init/status/doctor accept a target directory", () => {

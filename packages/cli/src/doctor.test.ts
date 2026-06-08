@@ -58,6 +58,12 @@ test("warns when generated setup glue is still stubbed", () => {
   const checks = runDoctorChecks(cwd);
 
   expect(checks).toContainEqual({
+    status: "pass",
+    label: "Effect",
+    message: "Effect is internal to BetterFeedback",
+    detail: "BetterFeedback uses Effect internally; host apps do not need Effect for plain async adapters."
+  });
+  expect(checks).toContainEqual({
     status: "warn",
     label: "Packages",
     message: "BetterFeedback package dependencies are missing",
