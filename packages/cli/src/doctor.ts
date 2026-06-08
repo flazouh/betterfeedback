@@ -712,7 +712,7 @@ const configReferencesAdapter = (body: string | null, identifier: string): boole
   const configStart = body.indexOf("betterFeedbackConfig");
   const configBody = configStart >= 0 ? body.slice(configStart) : body;
 
-  return new RegExp(`\\b${identifier}\\s*(?::|,|})`).test(configBody);
+  return new RegExp(`(?:\\b${identifier}\\s*(?:,|})|:\\s*${identifier}\\b)`).test(configBody);
 };
 
 const configReferencesPropertyValue = (body: string | null, property: string, value: string): boolean => {

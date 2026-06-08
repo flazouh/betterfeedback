@@ -975,6 +975,44 @@ export const betterFeedbackConfig = {
   });
 });
 
+test("fails when rate-limit config property is present but does not reference the adapter", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/rate-limit.ts"),
+    `import type { RateLimitAdapter } from "@betterfeedback/core";
+export const rateLimit: RateLimitAdapter = async () => ({ allow: true });
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { currentUser } from "./current-user";
+import { can } from "./permissions";
+import { rateLimit } from "./rate-limit";
+import { repository } from "./repository";
+import { resolveScope } from "./scope";
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository,
+  currentUser,
+  permissions: can,
+  rateLimit: undefined,
+  scope: resolveScope
+} as const;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Rate limits",
+    message: "rate-limit adapter is not wired into BetterFeedback",
+    detail: "betterfeedback/config.ts",
+    fix: "Import rateLimit from betterfeedback/rate-limit.ts and pass it to betterFeedbackConfig."
+  });
+});
+
 test("fails when a customized repository adapter is not wired into config", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
@@ -993,6 +1031,42 @@ import { resolveScope } from "./scope";
 
 export const betterFeedbackConfig = {
   mode: "single-scope",
+  currentUser,
+  permissions: can,
+  scope: resolveScope
+} as const;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Repository",
+    message: "repository adapter is not wired into BetterFeedback",
+    detail: "betterfeedback/config.ts",
+    fix: "Import repository from betterfeedback/repository.ts and pass repository to betterFeedbackConfig."
+  });
+});
+
+test("fails when repository config property is present but does not reference the adapter", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/repository.ts"),
+    `import { createPrismaBetterFeedbackRepository } from "@betterfeedback/prisma";
+export const repository = createPrismaBetterFeedbackRepository({} as never);
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { currentUser } from "./current-user";
+import { can } from "./permissions";
+import { repository } from "./repository";
+import { resolveScope } from "./scope";
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository: undefined,
   currentUser,
   permissions: can,
   scope: resolveScope
