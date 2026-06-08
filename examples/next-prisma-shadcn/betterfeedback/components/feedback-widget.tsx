@@ -9,6 +9,7 @@ export const BetterFeedbackWidget = () => {
   const state = useBetterFeedback();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [commentBodies, setCommentBodies] = useState<Record<string, string>>({});
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -21,6 +22,21 @@ export const BetterFeedbackWidget = () => {
     if (ok) {
       setTitle("");
       setDescription("");
+    }
+  };
+
+  const onCommentSubmit = async (event: FormEvent<HTMLFormElement>, feedbackId: string) => {
+    event.preventDefault();
+    const body = commentBodies[feedbackId]?.trim();
+
+    if (!body) {
+      return;
+    }
+
+    const ok = await state.comment({ feedbackId, body });
+
+    if (ok) {
+      setCommentBodies((current) => ({ ...current, [feedbackId]: "" }));
     }
   };
 
@@ -101,6 +117,33 @@ export const BetterFeedbackWidget = () => {
                       <span>{item.author?.displayName ?? "Anonymous"}</span>
                       <span>{item.commentCount} comments</span>
                     </div>
+
+                    <div className="feedback-widget__comments" aria-label={`Comments for ${item.title}`}>
+                      {(state.commentsByFeedbackId[item.id] ?? []).map((comment) => (
+                        <p className="feedback-widget__comment" key={comment.id}>
+                          <span>{comment.body}</span>
+                          <span>{comment.author?.displayName ?? "Anonymous"}</span>
+                        </p>
+                      ))}
+                    </div>
+
+                    <form
+                      className="feedback-widget__comment-form"
+                      aria-label={`Comment on ${item.title}`}
+                      onSubmit={(event) => void onCommentSubmit(event, item.id)}
+                    >
+                      <input
+                        aria-label={`Comment for ${item.title}`}
+                        value={commentBodies[item.id] ?? ""}
+                        onChange={(event) =>
+                          setCommentBodies((current) => ({ ...current, [item.id]: event.currentTarget.value }))
+                        }
+                        placeholder="Add a comment"
+                      />
+                      <Button type="submit" variant="secondary" size="sm">
+                        Comment
+                      </Button>
+                    </form>
                   </div>
                 </li>
               ))}

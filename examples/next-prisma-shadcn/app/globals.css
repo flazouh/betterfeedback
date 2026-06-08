@@ -317,7 +317,9 @@ h1 {
 .feedback-widget__section,
 .feedback-widget__content,
 .feedback-widget__form,
-.feedback-widget__item-body {
+.feedback-widget__item-body,
+.feedback-widget__comments,
+.feedback-widget__comment-form {
   display: grid;
 }
 
@@ -331,7 +333,8 @@ h1 {
 }
 
 .feedback-widget__form input,
-.feedback-widget__form textarea {
+.feedback-widget__form textarea,
+.feedback-widget__comment-form input {
   width: 100%;
   min-width: 0;
   border: 1px solid var(--input);
@@ -349,7 +352,8 @@ h1 {
 }
 
 .feedback-widget__form input:focus-visible,
-.feedback-widget__form textarea:focus-visible {
+.feedback-widget__form textarea:focus-visible,
+.feedback-widget__comment-form input:focus-visible {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent);
 }
 
@@ -434,6 +438,34 @@ h1 {
   gap: 8px;
   color: var(--muted-foreground);
   font-size: 12px;
+}
+
+.feedback-widget__comments {
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.feedback-widget__comment {
+  display: grid;
+  gap: 2px;
+  border-left: 2px solid var(--border);
+  padding-left: 8px;
+}
+
+.feedback-widget__comment span:first-child {
+  color: var(--foreground);
+}
+
+.feedback-widget__comment span:last-child {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.feedback-widget__comment-form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding-top: 4px;
 }
 
 .rail {

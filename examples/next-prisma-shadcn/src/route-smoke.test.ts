@@ -41,6 +41,10 @@ test("Next example route handlers create vote and comment on feedback", async ()
 
   expect(commented.status).toBe(200);
   expect(commentedBody.ok).toBe(true);
+  expect(commentedBody.data.comment).toMatchObject({
+    feedbackId,
+    body: "Confirmed in the example smoke test."
+  });
   expect(statusChanged.status).toBe(200);
   expect(statusChangedBody).toMatchObject({
     ok: true,
