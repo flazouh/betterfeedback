@@ -116,7 +116,7 @@ const parseSnapshotFields = (value: string | undefined): UserSnapshotField[] | u
 };
 
 const agentCommand = (cwd: string): string =>
-  `Use the BetterFeedback setup prompts in ${cwd}/.betterfeedback/prompts. Wire the host app current user, permission adapter, scope resolver, Prisma repository, Next.js route, and UI placement. Preserve app-owned files, keep adapters fail-closed, then run betterfeedback doctor.`;
+  `Use the BetterFeedback setup prompts in ${cwd}/.betterfeedback/prompts. Wire the host app current user, permission adapter, scope resolver, Prisma repository, Next.js route, user widget, and moderator panel. Preserve app-owned files, keep adapters fail-closed, then run betterfeedback doctor.`;
 
 const help = (colorMode: ColorMode): string => {
   const theme = createTheme(colorMode);

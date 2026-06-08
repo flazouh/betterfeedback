@@ -223,6 +223,7 @@ test("initializes BetterFeedback files", () => {
   expect(result.stdout).toContain("BetterFeedback Init v0.0.0");
   expect(result.stdout).toContain("Copy for your agent");
   expect(result.stdout).toContain("Wire the host app current user");
+  expect(result.stdout).toContain("moderator panel");
   expect(existsSync(join(cwd, ".betterfeedback/manifest.json"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/config.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/notifications.ts"))).toBe(true);

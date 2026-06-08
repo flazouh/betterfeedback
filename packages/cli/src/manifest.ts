@@ -1623,22 +1623,26 @@ Constraints:
 
 const uiPromptBody = (): string => `# BetterFeedback UI Setup Prompt
 
-Place the app-owned BetterFeedback component where users naturally report bugs or suggest improvements.
+Place the app-owned BetterFeedback components where users report bugs and moderators triage them.
 
 Agent task:
 
 1. Import \`BetterFeedbackWidget\` from \`betterfeedback/components/feedback-widget\`.
 2. Render it inside an authenticated product page, settings page, command menu panel, or support drawer.
-3. If \`components.json\` exists, read its shadcn aliases, Tailwind CSS path, style, and CSS-variable mode.
-4. Prefer this app's local shadcn primitives, especially Button, Card, Badge, and the local \`cn\` utility. Match local spacing, typography, colors, radius, focus states, and dark-mode strategy.
-5. If no shadcn setup exists, keep the generated Godmode fallback primitives in \`betterfeedback/components/ui\`. They are derived from the canonical Godmode repo root at \`/Users/ace/personal/godmode\`: use \`packages/extension/components.json\` for shadcn setup, \`packages/ui/src/components/{button,card,badge}.tsx\` for primitive geometry, \`packages/ui/src/styles/tokens.css\` for tokens, and \`packages/landing/src/styles.css\` plus \`packages/landing/public/fonts/Matter-*.woff2\` for the landing typography until the app has its own component system.
-6. Keep the component app-owned. It may use \`@betterfeedback/react\` headless hooks, the generated fallback primitives, or local shadcn primitives, but local edits belong to this app.
-7. Verify the UI can list feedback and submit a new item against \`/api/betterfeedback/feedback\`.
+3. Import \`BetterFeedbackModerationPanel\` from \`betterfeedback/components/moderation-panel\`.
+4. Render it only inside an existing admin, owner, maintainer, or support route whose access is already protected by the host app.
+5. If \`components.json\` exists, read its shadcn aliases, Tailwind CSS path, style, and CSS-variable mode.
+6. Prefer this app's local shadcn primitives, especially Button, Card, Badge, and the local \`cn\` utility. Match local spacing, typography, colors, radius, focus states, and dark-mode strategy.
+7. If no shadcn setup exists, keep the generated Godmode fallback primitives in \`betterfeedback/components/ui\`. They are derived from the canonical Godmode repo root at \`/Users/ace/personal/godmode\`: use \`packages/extension/components.json\` for shadcn setup, \`packages/ui/src/components/{button,card,badge}.tsx\` for primitive geometry, \`packages/ui/src/styles/tokens.css\` for tokens, and \`packages/landing/src/styles.css\` plus \`packages/landing/public/fonts/Matter-*.woff2\` for the landing typography until the app has its own component system.
+8. Keep both components app-owned. They may use \`@betterfeedback/react\` headless hooks, the generated fallback primitives, or local shadcn primitives, but local edits belong to this app.
+9. Verify the user UI can list feedback and submit a new item against \`/api/betterfeedback/feedback\`.
+10. Verify the moderator UI can load with \`?moderation=1\` and perform at least one permission-gated status or visibility action.
 
 Constraints:
 
 - Do not create a marketing landing page.
 - Do not hide auth, permission, or scope failures; render clear product states.
+- Do not expose the moderator panel in a public or regular-user route.
 - Keep text compact and action-oriented.
 - Do not vendor a second design system into the app. Reuse the local one when present.
 `;
