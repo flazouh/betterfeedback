@@ -1213,7 +1213,7 @@ export const BetterFeedbackWidget = () => {
     body: `"use client";
 
 import { useMemo, useState } from "react";
-import { formatFeedbackError, useBetterFeedback } from "@betterfeedback/react";
+import { formatFeedbackError, supportedMergePolicyOptions, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "./ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 
@@ -1419,14 +1419,18 @@ export const BetterFeedbackModerationPanel = () => {
                       {(["votes", "comments", "attachments"] as const).map((policy) => (
                         <label key={policy} style={stack}>
                           <span>{policy[0].toUpperCase() + policy.slice(1)}</span>
-                          <select style={fieldStyle} value={mergeDraft[policy]} onChange={() => updateMergeDraft(item.id, { [policy]: "leave" })}>
-                            <option value="leave">Leave in place</option>
-                            <option value="copy" disabled>
-                              Copy when adapter supports it
-                            </option>
-                            <option value="move" disabled>
-                              Move when adapter supports it
-                            </option>
+                          <select
+                            style={fieldStyle}
+                            value={mergeDraft[policy]}
+                            onChange={(event) =>
+                              updateMergeDraft(item.id, { [policy]: event.currentTarget.value as MergeDraft[typeof policy] })
+                            }
+                          >
+                            {supportedMergePolicyOptions.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
                           </select>
                         </label>
                       ))}

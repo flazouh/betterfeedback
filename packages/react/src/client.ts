@@ -356,6 +356,20 @@ export type FeedbackSubmitState = {
   reason?: string;
 };
 
+export type MergePolicyOption = {
+  value: MergeDataPolicy;
+  label: string;
+  description: string;
+};
+
+export const supportedMergePolicyOptions: readonly MergePolicyOption[] = [
+  {
+    value: "leave",
+    label: "Leave in place",
+    description: "Record the merge without moving or copying votes, comments, or attachments."
+  }
+] as const;
+
 export const formatFeedbackError = (error: BetterFeedbackApiError): FeedbackErrorDisplay => {
   switch (error.state) {
     case "auth_required":

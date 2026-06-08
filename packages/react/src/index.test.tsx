@@ -12,6 +12,7 @@ import {
   formatVotePresentation,
   getFeedbackSubmitState,
   sortFeedbackForDisplay,
+  supportedMergePolicyOptions,
   useBetterFeedback
 } from "./index";
 import type { BetterFeedbackApiError, Board, FeedbackItem } from "@betterfeedback/core";
@@ -676,6 +677,16 @@ test("formats feedback errors and submit states for generated UI", () => {
     label: "Sending...",
     reason: "submitting"
   });
+});
+
+test("declares supported merge policies for admin UI", () => {
+  expect(supportedMergePolicyOptions).toEqual([
+    {
+      value: "leave",
+      label: "Leave in place",
+      description: "Record the merge without moving or copying votes, comments, or attachments."
+    }
+  ]);
 });
 
 test("starter widget renders typed load failures", async () => {

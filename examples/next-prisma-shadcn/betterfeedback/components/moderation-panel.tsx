@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatFeedbackError, useBetterFeedback } from "@betterfeedback/react";
+import { formatFeedbackError, supportedMergePolicyOptions, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -166,14 +166,17 @@ export const BetterFeedbackModerationPanel = () => {
 
                       <label>
                         <span>Votes</span>
-                        <select value={mergeDraft.votes} onChange={() => updateMergeDraft(item.id, { votes: "leave" })}>
-                          <option value="leave">Leave in place</option>
-                          <option value="copy" disabled>
-                            Copy when adapter supports it
-                          </option>
-                          <option value="move" disabled>
-                            Move when adapter supports it
-                          </option>
+                        <select
+                          value={mergeDraft.votes}
+                          onChange={(event) =>
+                            updateMergeDraft(item.id, { votes: event.currentTarget.value as MergeDraft["votes"] })
+                          }
+                        >
+                          {supportedMergePolicyOptions.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
                         </select>
                       </label>
 
@@ -181,15 +184,15 @@ export const BetterFeedbackModerationPanel = () => {
                         <span>Comments</span>
                         <select
                           value={mergeDraft.comments}
-                          onChange={() => updateMergeDraft(item.id, { comments: "leave" })}
+                          onChange={(event) =>
+                            updateMergeDraft(item.id, { comments: event.currentTarget.value as MergeDraft["comments"] })
+                          }
                         >
-                          <option value="leave">Leave in place</option>
-                          <option value="copy" disabled>
-                            Copy when adapter supports it
-                          </option>
-                          <option value="move" disabled>
-                            Move when adapter supports it
-                          </option>
+                          {supportedMergePolicyOptions.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
                         </select>
                       </label>
 
@@ -197,15 +200,15 @@ export const BetterFeedbackModerationPanel = () => {
                         <span>Attachments</span>
                         <select
                           value={mergeDraft.attachments}
-                          onChange={() => updateMergeDraft(item.id, { attachments: "leave" })}
+                          onChange={(event) =>
+                            updateMergeDraft(item.id, { attachments: event.currentTarget.value as MergeDraft["attachments"] })
+                          }
                         >
-                          <option value="leave">Leave in place</option>
-                          <option value="copy" disabled>
-                            Copy when adapter supports it
-                          </option>
-                          <option value="move" disabled>
-                            Move when adapter supports it
-                          </option>
+                          {supportedMergePolicyOptions.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
                         </select>
                       </label>
                     </div>

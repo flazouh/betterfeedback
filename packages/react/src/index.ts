@@ -14,6 +14,7 @@ export type {
   FeedbackVisibilityDisplay,
   FeedbackErrorDisplay,
   FeedbackSubmitState,
+  MergePolicyOption,
   VotePresentationDisplay
 } from "./client";
 export {
@@ -22,6 +23,7 @@ export {
   formatFeedbackVisibility,
   formatVotePresentation,
   getFeedbackSubmitState,
+  supportedMergePolicyOptions,
   sortFeedbackForDisplay
 } from "./client";
 export type { FeedbackWidgetProps } from "./components";
