@@ -49,7 +49,9 @@ Both example doctors should report no failures and no warnings.
 ## Early Tester Evidence
 
 The repo can prove the generated path. The following success criteria require real app evidence and
-must not be claimed until recorded:
+must not be claimed until recorded. Use
+[docs/release-evidence/early-tester-template.md](release-evidence/early-tester-template.md) for each
+real host app install.
 
 | Success criterion | Evidence to record |
 |---|---|

@@ -54,9 +54,11 @@ test("release checklist maps acceptance examples and external success evidence",
   const readme = read("README.md");
   const productionChecklist = read("docs/security/production-checklist.md");
   const releaseChecklist = read("docs/release-checklist.md");
+  const earlyTesterTemplate = read("docs/release-evidence/early-tester-template.md");
   const privateReportsBrowserSpec = read("examples/next-private-reports/tests/private-reports.spec.ts");
 
   expect(readme).toContain("docs/release-checklist.md");
+  expect(readme).toContain("docs/release-evidence/early-tester-template.md");
   expect(productionChecklist).toContain("docs/release-checklist.md");
   expect(releaseChecklist).toContain("bun run check:release");
   expect(releaseChecklist).toContain("bun run check");
@@ -67,6 +69,7 @@ test("release checklist maps acceptance examples and external success evidence",
   expect(releaseChecklist).toContain("status-change activity must record semantic `statusKey`");
   expect(releaseChecklist).toContain("doctor must fail unsafe public attachment URLs for scoped installs or private report boards");
   expect(releaseChecklist).toContain("notification hook payloads must use public snapshot redaction");
+  expect(releaseChecklist).toContain("docs/release-evidence/early-tester-template.md");
   expect(privateReportsBrowserSpec).toContain("Get access to private-report.png");
   expect(privateReportsBrowserSpec).toContain("storage\\.example\\.test\\/download\\/private-reports");
 
@@ -85,6 +88,19 @@ test("release checklist maps acceptance examples and external success evidence",
   }
 
   expect(releaseChecklist).toContain("Do not claim external success criteria until the early tester evidence above exists.");
+
+  for (const requiredField of [
+    "Init-to-visible-board duration",
+    "Founder assistance required",
+    "Final `betterfeedback doctor --json` output path or paste",
+    "Cross-scope denial test command",
+    "Proof that permanent public attachment URLs are not used",
+    "`betterfeedback upgrade --json` output path or paste",
+    "Data-loss check performed",
+    "Counts as installed without founder assistance"
+  ]) {
+    expect(earlyTesterTemplate).toContain(requiredField);
+  }
 });
 
 test("install docs keep the route handler contract aligned", () => {

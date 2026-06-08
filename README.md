@@ -60,6 +60,7 @@ Privacy defaults are documented in [docs/security/privacy.md](docs/security/priv
 Permissions and scope safety are documented in [docs/security/permissions-and-scope.md](docs/security/permissions-and-scope.md).
 Production readiness is documented in [docs/security/production-checklist.md](docs/security/production-checklist.md).
 Release readiness is documented in [docs/release-checklist.md](docs/release-checklist.md).
+Early tester evidence should be recorded with [docs/release-evidence/early-tester-template.md](docs/release-evidence/early-tester-template.md).
 Import/export behavior is documented in [docs/reference/import-export.md](docs/reference/import-export.md).
 Activity events are documented in [docs/reference/events.md](docs/reference/events.md).
 BetterAuth source inspiration is captured in [docs/research/betterauth-source-notes.md](docs/research/betterauth-source-notes.md).
