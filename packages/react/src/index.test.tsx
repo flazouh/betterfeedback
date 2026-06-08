@@ -520,11 +520,18 @@ test("client returns invalid_request for malformed API JSON", async () => {
 
 test("hook loads feedback for the configured board slug", async () => {
   const listCalls: Array<{ boardSlug?: string; moderation?: boolean } | undefined> = [];
+  let renderedStatusName = "";
   const { root } = withDom();
   const client = createClient({
     async list(options) {
       listCalls.push(options);
-      return { ok: true, data: { feedback: [feedbackItem] } };
+      return {
+        ok: true,
+        data: {
+          feedback: [feedbackItem],
+          statuses: [{ id: "status_1", boardId: "board_1", name: "Needs triage", key: "under_review", position: 0, isDefault: true, createdAt: "2026-06-07T00:00:00.000Z", updatedAt: "2026-06-07T00:00:00.000Z" }]
+        }
+      };
     },
     async getBoard(boardSlug) {
       return { ok: true, data: { board: { ...board, slug: boardSlug } } };
@@ -532,11 +539,12 @@ test("hook loads feedback for the configured board slug", async () => {
   });
 
   const HookProbe = () => {
-    useBetterFeedback({
+    const state = useBetterFeedback({
       boardSlug: "bugs",
       moderation: true,
       client
     });
+    renderedStatusName = state.statuses[0]?.name ?? "";
     return null;
   };
 
@@ -546,6 +554,7 @@ test("hook loads feedback for the configured board slug", async () => {
   });
 
   expect(listCalls).toEqual([{ boardSlug: "bugs", moderation: true }]);
+  expect(renderedStatusName).toBe("Needs triage");
 });
 
 test("sorts feedback by score and recency for display", () => {

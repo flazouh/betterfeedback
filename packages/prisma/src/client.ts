@@ -131,6 +131,10 @@ type BoardDelegate = Delegate<PrismaBoardRow> & {
   findMany(args: unknown): Promise<PrismaBoardRow[]>;
 };
 
+type StatusDelegate = Delegate<PrismaStatusRow> & {
+  findMany(args: unknown): Promise<PrismaStatusRow[]>;
+};
+
 type FeedbackDelegate = Delegate<PrismaFeedbackRow> & {
   create(args: unknown): Promise<PrismaFeedbackRow>;
   findMany(args: unknown): Promise<PrismaFeedbackRow[]>;
@@ -161,7 +165,7 @@ type NotificationPreferenceDelegate = Delegate<PrismaNotificationPreferenceRow> 
 
 export type BetterFeedbackPrismaClient = {
   betterFeedbackBoard: BoardDelegate;
-  betterFeedbackStatus: Delegate<PrismaStatusRow>;
+  betterFeedbackStatus: StatusDelegate;
   betterFeedbackFeedback: FeedbackDelegate;
   betterFeedbackVote: VoteDelegate;
   betterFeedbackComment: CommentDelegate;
@@ -458,6 +462,15 @@ export const createPrismaBetterFeedbackRepository = (
     });
 
     return row ? mapStatus(row) : null;
+  },
+
+  async listStatusesByBoard(boardId) {
+    const rows = await prisma.betterFeedbackStatus.findMany({
+      where: { boardId },
+      orderBy: [{ position: "asc" }]
+    });
+
+    return rows.map(mapStatus);
   },
 
   async createFeedback(input: FeedbackCreateRecord) {

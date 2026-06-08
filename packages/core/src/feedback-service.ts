@@ -20,6 +20,7 @@ import type {
   ModerateFeedbackInput,
   NotificationPreferenceRecord,
   SetNotificationPreferenceInput,
+  Status,
   VoteRecord,
   VoteFeedbackInput
 } from "./domain";
@@ -87,7 +88,7 @@ export type GetBoardResult =
     >;
 
 export type ListFeedbackResult =
-  | { ok: true; feedback: FeedbackItem[]; votesByFeedbackId?: Record<string, VoteRecord[]> }
+  | { ok: true; feedback: FeedbackItem[]; statuses?: Status[]; votesByFeedbackId?: Record<string, VoteRecord[]> }
   | Extract<
       FeedbackServiceFailure,
       { reason: "board_not_found" | "current_user_required" | "scope_resolution_failed" | "permission_denied" }
@@ -645,6 +646,7 @@ export const listFeedback = async (
   }
 
   const needsSubmissionModeFiltering = board.submissionMode !== "public_post";
+  const statuses = await config.repository.listStatusesByBoard(board.id);
   const feedback = await config.repository.listFeedback({
     boardId: board.id,
     ...(user ? { voterId: user.id } : {}),
@@ -655,7 +657,8 @@ export const listFeedback = async (
   if (!input.includeModerated) {
     return {
       ok: true,
-      feedback: feedback.filter((item) => shouldListFeedbackForUser(board, item, user))
+      feedback: feedback.filter((item) => shouldListFeedbackForUser(board, item, user)),
+      statuses
     };
   }
 
@@ -674,6 +677,7 @@ export const listFeedback = async (
   return {
     ok: true,
     feedback,
+    statuses,
     votesByFeedbackId
   };
 };

@@ -5,6 +5,7 @@ import type {
   Board,
   CommentRecord,
   FeedbackItem,
+  Status,
   VoteRecord
 } from "@betterfeedback/core";
 import type {
@@ -32,6 +33,7 @@ export type UseBetterFeedbackOptions = BetterFeedbackClientOptions & {
 export type UseBetterFeedbackState = {
   feedback: FeedbackItem[];
   boards: Board[];
+  statuses: Status[];
   currentBoard: Board | null;
   loading: boolean;
   submitting: boolean;
@@ -63,6 +65,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
   );
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [boards, setBoards] = useState<Board[]>([]);
+  const [statuses, setStatuses] = useState<Status[]>([]);
   const [currentBoard, setCurrentBoard] = useState<Board | null>(null);
   const [loading, setLoading] = useState(Boolean(options.autoLoad ?? true));
   const [submitting, setSubmitting] = useState(false);
@@ -124,6 +127,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     if (feedbackResult.ok) {
       const sorted = sortFeedbackForDisplay(feedbackResult.data.feedback);
       setFeedback(sorted);
+      setStatuses(feedbackResult.data.statuses ?? []);
       setVotesByFeedbackId(feedbackResult.data.votesByFeedbackId ?? {});
 
       const nextComments: Record<string, CommentRecord[]> = {};
@@ -382,6 +386,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
   return {
     feedback,
     boards,
+    statuses,
     currentBoard,
     loading,
     submitting,

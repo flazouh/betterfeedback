@@ -131,7 +131,10 @@ test("GET lists feedback for the requested board slug", async () => {
   });
   expect(await json(bugsResponse)).toMatchObject({
     ok: true,
-    data: { feedback: [{ title: "Crash on settings page" }] }
+    data: {
+      feedback: [{ title: "Crash on settings page" }],
+      statuses: [{ id: "status_bugs_new", key: "under_review", name: "New" }]
+    }
   });
   expect(await json(getBoardResponse)).toMatchObject({
     ok: true,

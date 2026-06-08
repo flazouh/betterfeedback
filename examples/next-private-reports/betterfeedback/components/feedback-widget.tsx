@@ -1,17 +1,9 @@
 "use client";
 
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { formatFeedbackVisibility, formatVotePresentation, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
-const statusLabels: Record<string, string> = {
-  status_new: "Under review",
-  status_planned: "Planned",
-  status_in_progress: "In progress",
-  status_shipped: "Shipped",
-  status_closed: "Closed"
-};
 
 export const BetterFeedbackWidget = () => {
   const state = useBetterFeedback();
@@ -21,6 +13,10 @@ export const BetterFeedbackWidget = () => {
   const [emailPreferences, setEmailPreferences] = useState<Record<string, boolean>>({});
   const [savingPreferences, setSavingPreferences] = useState<Record<string, boolean>>({});
   const [savingAttachments, setSavingAttachments] = useState<Record<string, boolean>>({});
+  const statusLabels = useMemo(
+    () => Object.fromEntries(state.statuses.map((status) => [status.id, status.name])),
+    [state.statuses]
+  );
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

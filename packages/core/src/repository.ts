@@ -117,6 +117,7 @@ export type BetterFeedbackRepository = {
   getBoardById(id: string, scope?: ScopeRef | null): Promise<Board | null>;
   getDefaultStatus(boardId: string): Promise<Status | null>;
   getStatusById(id: string): Promise<Status | null>;
+  listStatusesByBoard(boardId: string): Promise<Status[]>;
   getFeedbackById(id: string, scope?: ScopeRef | null, options?: FeedbackGetOptions): Promise<FeedbackItem | null>;
   createFeedback(input: FeedbackCreateRecord): Promise<FeedbackItem>;
   listFeedback(query: FeedbackListQuery): Promise<FeedbackItem[]>;

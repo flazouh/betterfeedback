@@ -123,6 +123,12 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
     return this.data.statuses.find((status) => status.id === id) ?? null;
   }
 
+  async listStatusesByBoard(boardId: string): Promise<Status[]> {
+    return this.data.statuses
+      .filter((status) => status.boardId === boardId)
+      .sort((left, right) => left.position - right.position);
+  }
+
   async getFeedbackById(
     id: string,
     scope?: ScopeRef | null,

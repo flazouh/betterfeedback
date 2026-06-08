@@ -5,7 +5,7 @@ import { useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-const statuses = [
+const fallbackStatuses = [
   { id: "status_new", label: "Under review" },
   { id: "status_planned", label: "Planned" },
   { id: "status_in_progress", label: "In progress" },
@@ -31,6 +31,13 @@ export const BetterFeedbackModerationPanel = () => {
   const state = useBetterFeedback({ moderation: true });
   const [targets, setTargets] = useState<Record<string, string>>({});
   const [mergeDrafts, setMergeDrafts] = useState<Record<string, MergeDraft>>({});
+  const statuses = useMemo(
+    () =>
+      state.statuses.length > 0
+        ? state.statuses.map((status) => ({ id: status.id, label: status.name }))
+        : fallbackStatuses,
+    [state.statuses]
+  );
   const visibleFeedback = useMemo(
     () => state.feedback.filter((item) => item.visibility !== "deleted"),
     [state.feedback]

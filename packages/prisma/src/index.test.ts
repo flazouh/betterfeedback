@@ -133,6 +133,12 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
       }
     },
     betterFeedbackStatus: {
+      async findMany(args) {
+        const where = (args as { where: { boardId?: string } }).where;
+        return statuses
+          .filter((status) => !where.boardId || status.boardId === where.boardId)
+          .sort((left, right) => left.position - right.position);
+      },
       async findFirst(args) {
         const where = (args as { where: { id?: string; boardId?: string; isDefault?: boolean } }).where;
         return (

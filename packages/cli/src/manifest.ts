@@ -240,6 +240,9 @@ export const repository: BetterFeedbackRepository = {
   async getStatusById() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
+  async listStatusesByBoard() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
   async getFeedbackById() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
@@ -993,25 +996,21 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
     kind: "react-feedback-widget",
     body: `"use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { formatFeedbackVisibility, formatVotePresentation, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import styles from "./feedback-widget.module.css";
-
-const statusLabels: Record<string, string> = {
-  status_new: "Under review",
-  status_planned: "Planned",
-  status_in_progress: "In progress",
-  status_shipped: "Shipped",
-  status_closed: "Closed"
-};
 
 export const BetterFeedbackWidget = () => {
   const state = useBetterFeedback();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [commentBodies, setCommentBodies] = useState<Record<string, string>>({});
+  const statusLabels = useMemo(
+    () => Object.fromEntries(state.statuses.map((status) => [status.id, status.name])),
+    [state.statuses]
+  );
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1210,7 +1209,7 @@ import { useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "./ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 
-const statuses = [
+const fallbackStatuses = [
   { id: "status_new", label: "Under review" },
   { id: "status_planned", label: "Planned" },
   { id: "status_in_progress", label: "In progress" },
@@ -1273,6 +1272,13 @@ export const BetterFeedbackModerationPanel = () => {
   const state = useBetterFeedback({ moderation: true });
   const [targets, setTargets] = useState<Record<string, string>>({});
   const [mergeDrafts, setMergeDrafts] = useState<Record<string, MergeDraft>>({});
+  const statuses = useMemo(
+    () =>
+      state.statuses.length > 0
+        ? state.statuses.map((status) => ({ id: status.id, label: status.name }))
+        : fallbackStatuses,
+    [state.statuses]
+  );
   const visibleFeedback = useMemo(
     () => state.feedback.filter((item) => item.visibility !== "deleted"),
     [state.feedback]
