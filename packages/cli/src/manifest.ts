@@ -1834,6 +1834,7 @@ export const BetterFeedbackModerationPanel = () => {
                     <label style={stack}>
                       <span>Target</span>
                       <select
+                        aria-label={"Merge target for " + item.title}
                         style={fieldStyle}
                         value={targetId}
                         onChange={(event) => {
