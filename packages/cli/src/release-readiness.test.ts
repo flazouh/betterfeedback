@@ -219,10 +219,13 @@ test("BetterAuth source notes preserve useful structural inspiration", () => {
   expect(notes).toContain("@betterfeedback/test-utils");
   expect(notes).toContain("Generator API exports");
   expect(notes).toContain("Schema generate/apply split");
+  expect(notes).toContain("Composable feature schema");
+  expect(notes).toContain("additive feature units");
   expect(notes).toContain("Optional peer dependency packages");
   expect(notes).toContain("Config/path discovery");
   expect(notes).toContain("Postmortems for recurring integration traps");
   expect(notes).toContain("Real-app boundary tests");
+  expect(notes).toContain("third-party plugins can wait");
   expect(testUtilsSource).toContain("feedback CRUD and scope isolation");
   expect(testUtilsSource).toContain("vote counts and current user vote state");
   expect(testUtilsSource).toContain("attachments and soft deletion");
