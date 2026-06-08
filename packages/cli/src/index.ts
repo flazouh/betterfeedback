@@ -80,6 +80,18 @@ const resolvePath = (cwd: string, path: string): string => (isAbsolute(path) ? p
 
 const snapshotFieldValues = ["id", "displayName", "email", "imageUrl", "customer"] as const satisfies readonly UserSnapshotField[];
 
+const upgradeSafety = {
+  manifestVersionCheck: "upgrade reads and validates .betterfeedback/manifest.json before planning changes",
+  schemaMigrationPreflight:
+    "upgrade reports generated Prisma schema and migration artifacts but never applies database migrations",
+  forwardOnlyLabel: "generated SQL artifacts are treated as app-owned forward migrations",
+  backupGuidance: "export or back up app-owned BetterFeedback data before applying database changes",
+  failureRecovery:
+    "if an upgrade is interrupted, rerun betterfeedback upgrade, review the git diff, then rerun betterfeedback doctor",
+  dataIntegrity:
+    "run doctor plus app-owned import/export or repository checks before exposing upgraded production write surfaces"
+} as const;
+
 const parseSnapshotFields = (value: string | undefined): UserSnapshotField[] | undefined => {
   if (!value) {
     return undefined;
@@ -437,6 +449,7 @@ ${theme.heading("Next:")} Run ${theme.info("betterfeedback init")} before additi
         preserved: result.preserved,
         edited: result.edited,
         manifestUpdated: result.manifestUpdated,
+        safety: upgradeSafety,
         manifest: result.manifest
       })
     };
@@ -460,6 +473,13 @@ ${additionLines}
 
 ${theme.heading("Edited generated files:")}
 ${editedLines}
+
+${renderBox("Migration safety", [
+  "No database migrations were applied by this command.",
+  "Generated SQL is a forward migration artifact owned by the app.",
+  "Export or back up BetterFeedback data before applying database changes.",
+  "If interrupted, rerun upgrade, review the git diff, then run doctor."
+])}
 
 ${theme.heading("Next:")} ${result.applied ? `Run ${theme.info("betterfeedback doctor")} and review the diff.` : `Run ${theme.info("betterfeedback upgrade --apply")} to create only missing files.`}
 

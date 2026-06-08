@@ -349,6 +349,9 @@ test("upgrade dry-run reports missing additive files without writing", () => {
   expect(result.stdout).toContain("Would create:");
   expect(result.stdout).toContain("betterfeedback/route-handlers.ts");
   expect(result.stdout).toContain("Edited generated files:");
+  expect(result.stdout).toContain("Migration safety");
+  expect(result.stdout).toContain("No database migrations were applied by this command.");
+  expect(result.stdout).toContain("Export or back up BetterFeedback data");
   expect(result.stdout).toContain("Agent handoff");
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(false);
 });
@@ -383,6 +386,10 @@ test("upgrade dry-run renders JSON without writing", () => {
   });
   expect((body.wouldCreate as string[])).toContain("betterfeedback/route-handlers.ts");
   expect(Array.isArray(body.edited)).toBe(true);
+  expect(body.safety).toMatchObject({
+    forwardOnlyLabel: "generated SQL artifacts are treated as app-owned forward migrations",
+    backupGuidance: "export or back up app-owned BetterFeedback data before applying database changes"
+  });
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(false);
 });
 

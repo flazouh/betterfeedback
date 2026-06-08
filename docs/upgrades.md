@@ -17,7 +17,10 @@ betterfeedback uninstall
 
 `upgrade --apply` creates only missing files. Existing files are preserved, including edited prompts, route glue, UI wrappers, adapters, Prisma schema artifacts, and migration artifacts.
 
-Use `--json` when an agent or CI job needs the same result as structured data.
+Every upgrade output includes a migration-safety reminder: BetterFeedback does not apply database
+migrations, generated SQL is an app-owned forward migration artifact, and production teams should
+export or back up BetterFeedback data before applying database changes. Use `--json` when an agent or
+CI job needs the same result as structured data, including the safety guidance.
 
 `uninstall` is a dry-run inventory command for removing BetterFeedback from an app through a reviewed diff. It does not delete files, dependencies, routes, database tables, or data.
 
@@ -31,6 +34,8 @@ Use `--json` when an agent or CI job needs the same result as structured data.
 - With `--apply`, creates only those missing files.
 - Preserves all existing app-owned files.
 - Updates the manifest when required file tracking changes.
+- Emits structured safety guidance covering manifest validation, schema migration preflight,
+  forward-only labels, backup/export guidance, failure recovery, and data-integrity checks.
 
 ## What Upgrade Does Not Do Yet
 
@@ -47,11 +52,16 @@ Those behaviors should remain explicit and reviewable when added.
 
 ```bash
 betterfeedback upgrade
+betterfeedback export --data ./betterfeedback-data.json --out ./betterfeedback-backup.json
 betterfeedback upgrade --apply
 betterfeedback doctor
 ```
 
-Then review the diff in the host app. New generated files should be inspected before exposing production write surfaces.
+Then review the diff in the host app. New generated files should be inspected before exposing production write surfaces. Apply Prisma/database migrations only through the host app's normal reviewed migration process.
+
+If an upgrade is interrupted, rerun `betterfeedback upgrade`, review the git diff, and rerun
+`betterfeedback doctor`. Because `upgrade --apply` only creates missing files and preserves existing
+app-owned files, reruns should converge without silently replacing local edits.
 
 ## Why This Matters
 
