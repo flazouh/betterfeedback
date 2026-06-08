@@ -714,7 +714,7 @@ const currentUserSetupCheck = (cwd: string): CheckResult => {
   };
 };
 
-const repositorySetupCheck = (cwd: string): CheckResult => {
+const repositorySetupChecks = (cwd: string): CheckResult[] => {
   const checked = checkStub(
     cwd,
     "betterfeedback/repository.ts",
@@ -726,22 +726,42 @@ const repositorySetupCheck = (cwd: string): CheckResult => {
   );
 
   if (checked.status !== "pass") {
-    return checked;
+    return [checked];
   }
 
   const config = readIfExists(cwd, "betterfeedback/config.ts");
 
   if (!configReferencesAdapter(config, "repository")) {
-    return {
-      status: "fail",
-      label: "Repository",
-      message: "repository adapter is not wired into BetterFeedback",
-      detail: "betterfeedback/config.ts",
-      fix: "Import repository from betterfeedback/repository.ts and pass repository to betterFeedbackConfig."
-    };
+    return [
+      {
+        status: "fail",
+        label: "Repository",
+        message: "repository adapter is not wired into BetterFeedback",
+        detail: "betterfeedback/config.ts",
+        fix: "Import repository from betterfeedback/repository.ts and pass repository to betterFeedbackConfig."
+      }
+    ];
   }
 
-  return checked;
+  const repositoryBody = readIfExists(cwd, "betterfeedback/repository.ts") ?? "";
+  const repositoryCode = withoutComments(repositoryBody);
+  const usesPrismaAdapter = repositoryCode.includes("createPrismaBetterFeedbackRepository");
+  const supportsMergeData = /\bmergeFeedbackData\b/.test(repositoryCode);
+
+  if (!usesPrismaAdapter && !supportsMergeData) {
+    return [
+      checked,
+      {
+        status: "warn",
+        label: "Repository merge policies",
+        message: "custom repository does not advertise merge data movement",
+        detail: "betterfeedback/repository.ts",
+        fix: "Implement mergeFeedbackData for explicit copy/move merge policies, or document that this app only supports leave-in-place merges."
+      }
+    ];
+  }
+
+  return [checked];
 };
 
 const rateLimitSetupCheck = (cwd: string): CheckResult => {
@@ -1319,7 +1339,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       productionRateLimitCheck(cwd),
       ...attachmentSetupChecks(cwd),
       ...notificationSetupChecks(cwd),
-      repositorySetupCheck(cwd),
+      ...repositorySetupChecks(cwd),
       checkFileContains(
         cwd,
         "betterfeedback/route-handlers.ts",

@@ -1574,6 +1574,51 @@ export const betterFeedbackConfig = {
   });
 });
 
+test("warns when a custom repository omits merge data movement support", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/repository.ts"),
+    `import type { BetterFeedbackRepository } from "@betterfeedback/core";
+export const repository: BetterFeedbackRepository = {
+  async listBoards() { return []; },
+  async getBoardBySlug() { return null; },
+  async getBoardById() { return null; },
+  async getDefaultStatus() { return null; },
+  async getStatusById() { return null; },
+  async listStatusesByBoard() { return []; },
+  async getFeedbackById() { return null; },
+  async createFeedback() { throw new Error("custom"); },
+  async listFeedback() { return []; },
+  async updateFeedback() { throw new Error("custom"); },
+  async setVote() { throw new Error("custom"); },
+  async listVotes() { return []; },
+  async createComment() { throw new Error("custom"); },
+  async listComments() { return []; },
+  async getCommentById() { return null; },
+  async updateComment() { throw new Error("custom"); },
+  async createAttachment() { throw new Error("custom"); },
+  async listAttachments() { return []; },
+  async getAttachmentById() { return null; },
+  async deleteAttachment() { throw new Error("custom"); },
+  async setNotificationPreference() { throw new Error("custom"); },
+  async getNotificationPreference() { return null; },
+  async listNotificationPreferences() { return []; },
+  async recordActivity() {}
+};
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "warn",
+    label: "Repository merge policies",
+    message: "custom repository does not advertise merge data movement",
+    detail: "betterfeedback/repository.ts",
+    fix: "Implement mergeFeedbackData for explicit copy/move merge policies, or document that this app only supports leave-in-place merges."
+  });
+});
+
 test("passes customized setup glue checks", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
