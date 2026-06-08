@@ -1,7 +1,13 @@
 "use client";
 
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { formatFeedbackVisibility, formatVotePresentation, useBetterFeedback } from "@betterfeedback/react";
+import {
+  formatFeedbackError,
+  formatFeedbackVisibility,
+  formatVotePresentation,
+  getFeedbackSubmitState,
+  useBetterFeedback
+} from "@betterfeedback/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -17,6 +23,8 @@ export const BetterFeedbackWidget = () => {
     () => Object.fromEntries(state.statuses.map((status) => [status.id, status.name])),
     [state.statuses]
   );
+  const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
+  const submitState = getFeedbackSubmitState({ submitting: state.submitting, error: state.error });
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -105,14 +113,14 @@ export const BetterFeedbackWidget = () => {
               onChange={(event) => setDescription(event.currentTarget.value)}
               placeholder="What happened, or what should improve?"
             />
-            <Button type="submit" disabled={state.submitting}>
-              {state.submitting ? "Sending..." : "Send feedback"}
+            <Button type="submit" disabled={submitState.disabled}>
+              {submitState.label}
             </Button>
           </form>
 
-          {state.error ? (
+          {errorDisplay ? (
             <p className="feedback-widget__error" role="alert">
-              {state.error.message}
+              {errorDisplay.title}: {errorDisplay.message}
             </p>
           ) : null}
 

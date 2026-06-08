@@ -1,6 +1,11 @@
 import { useId, useState, type CSSProperties, type ChangeEvent, type FormEvent } from "react";
 import type { BetterFeedbackClient } from "./client";
-import { formatFeedbackVisibility, formatVotePresentation } from "./client";
+import {
+  formatFeedbackError,
+  formatFeedbackVisibility,
+  formatVotePresentation,
+  getFeedbackSubmitState
+} from "./client";
 import { useBetterFeedback } from "./hooks";
 
 export type FeedbackWidgetProps = {
@@ -314,6 +319,8 @@ export const FeedbackWidget = ({
     ...(endpoint ? { endpoint } : {}),
     ...(boardSlug ? { boardSlug } : {})
   });
+  const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
+  const submitState = getFeedbackSubmitState({ submitting: state.submitting, error: state.error });
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -411,14 +418,14 @@ export const FeedbackWidget = ({
           placeholder="What happened, or what should improve?"
           style={styles.textarea}
         />
-        <button type="submit" disabled={state.submitting} style={styles.button}>
-          {state.submitting ? "Sending..." : "Send feedback"}
+        <button type="submit" disabled={submitState.disabled} style={styles.button}>
+          {submitState.label}
         </button>
       </form>
 
-      {state.error ? (
+      {errorDisplay ? (
         <p role="alert" style={styles.error}>
-          {state.error.message}
+          {errorDisplay.title}: {errorDisplay.message}
         </p>
       ) : null}
 

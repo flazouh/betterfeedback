@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useBetterFeedback } from "@betterfeedback/react";
+import { formatFeedbackError, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -38,6 +38,7 @@ export const BetterFeedbackModerationPanel = () => {
         : fallbackStatuses,
     [state.statuses]
   );
+  const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
   const visibleFeedback = useMemo(
     () => state.feedback.filter((item) => item.visibility !== "deleted"),
     [state.feedback]
@@ -69,9 +70,9 @@ export const BetterFeedbackModerationPanel = () => {
         </CardHeader>
 
         <CardContent className="admin-panel__content">
-          {state.error ? (
+          {errorDisplay ? (
             <p className="admin-panel__error" role="alert">
-              {state.error.message}
+              {errorDisplay.title}: {errorDisplay.message}
             </p>
           ) : null}
 

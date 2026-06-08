@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import {
   createDefaultBetterFeedbackData,
+  type CsvImportDryRunIssue,
   dryRunImportBetterFeedbackCsv,
   dryRunImportBetterFeedbackData,
   exportBetterFeedbackData,
@@ -821,7 +822,7 @@ const runImport = (
 
       const issueLines = report.issues.length
         ? report.issues
-            .map((item) => {
+            .map((item: CsvImportDryRunIssue) => {
               const marker = item.level === "error" ? theme.error("x") : theme.warning("!");
               const location = item.row ? `row ${item.row}${item.column ? `:${item.column}` : ""}` : item.column ?? "";
               return `  ${marker} ${item.code} ${theme.dim(location)} ${item.message}`;

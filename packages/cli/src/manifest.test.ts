@@ -92,8 +92,17 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
     "state.statuses.map"
   );
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    "getFeedbackSubmitState"
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    "formatFeedbackError"
+  );
   expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
     "state.statuses.length"
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
+    "formatFeedbackError"
   );
 
   const manifest = readManifest(cwd);

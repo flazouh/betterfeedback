@@ -997,7 +997,13 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
     body: `"use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { formatFeedbackVisibility, formatVotePresentation, useBetterFeedback } from "@betterfeedback/react";
+import {
+  formatFeedbackError,
+  formatFeedbackVisibility,
+  formatVotePresentation,
+  getFeedbackSubmitState,
+  useBetterFeedback
+} from "@betterfeedback/react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import styles from "./feedback-widget.module.css";
@@ -1011,6 +1017,8 @@ export const BetterFeedbackWidget = () => {
     () => Object.fromEntries(state.statuses.map((status) => [status.id, status.name])),
     [state.statuses]
   );
+  const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
+  const submitState = getFeedbackSubmitState({ submitting: state.submitting, error: state.error });
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1069,14 +1077,14 @@ export const BetterFeedbackWidget = () => {
               onChange={(event) => setDescription(event.currentTarget.value)}
               placeholder="What happened, or what should improve?"
             />
-            <Button type="submit" disabled={state.submitting}>
-              {state.submitting ? "Sending..." : "Send feedback"}
+            <Button type="submit" disabled={submitState.disabled}>
+              {submitState.label}
             </Button>
           </form>
 
-          {state.error ? (
+          {errorDisplay ? (
             <p className={styles.error} role="alert">
-              {state.error.message}
+              {errorDisplay.title}: {errorDisplay.message}
             </p>
           ) : null}
 
@@ -1205,7 +1213,7 @@ export const BetterFeedbackWidget = () => {
     body: `"use client";
 
 import { useMemo, useState } from "react";
-import { useBetterFeedback } from "@betterfeedback/react";
+import { formatFeedbackError, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "./ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 
@@ -1279,6 +1287,7 @@ export const BetterFeedbackModerationPanel = () => {
         : fallbackStatuses,
     [state.statuses]
   );
+  const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
   const visibleFeedback = useMemo(
     () => state.feedback.filter((item) => item.visibility !== "deleted"),
     [state.feedback]
@@ -1309,9 +1318,9 @@ export const BetterFeedbackModerationPanel = () => {
         </CardHeader>
 
         <CardContent style={stack}>
-          {state.error ? (
+          {errorDisplay ? (
             <p style={{ color: "var(--destructive, #b42318)" }} role="alert">
-              {state.error.message}
+              {errorDisplay.title}: {errorDisplay.message}
             </p>
           ) : null}
 

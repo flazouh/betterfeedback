@@ -343,6 +343,96 @@ export type FeedbackVisibilityDisplay = {
   isPendingModeration: boolean;
 };
 
+export type FeedbackErrorDisplay = {
+  tone: "info" | "warning" | "danger";
+  title: string;
+  message: string;
+  actionLabel?: string;
+};
+
+export type FeedbackSubmitState = {
+  disabled: boolean;
+  label: string;
+  reason?: string;
+};
+
+export const formatFeedbackError = (error: BetterFeedbackApiError): FeedbackErrorDisplay => {
+  switch (error.state) {
+    case "auth_required":
+      return {
+        tone: "info",
+        title: "Sign in required",
+        message: error.message,
+        actionLabel: "Sign in"
+      };
+    case "permission_denied":
+      return {
+        tone: "warning",
+        title: "Permission required",
+        message: error.message,
+        actionLabel: "Ask an admin"
+      };
+    case "scope_required":
+      return {
+        tone: "warning",
+        title: "Workspace required",
+        message: error.message,
+        actionLabel: "Select workspace"
+      };
+    case "storage_required":
+      return {
+        tone: "warning",
+        title: "Storage not configured",
+        message: error.message,
+        actionLabel: "Open storage setup"
+      };
+    case "rate_limited":
+      return {
+        tone: "warning",
+        title: "Slow down",
+        message: error.message
+      };
+    case "invalid_request":
+      return {
+        tone: "danger",
+        title: "Invalid feedback request",
+        message: error.message
+      };
+    default:
+      return {
+        tone: "danger",
+        title: "Feedback unavailable",
+        message: error.message
+      };
+  }
+};
+
+export const getFeedbackSubmitState = (input: {
+  submitting: boolean;
+  error?: BetterFeedbackApiError | null;
+}): FeedbackSubmitState => {
+  if (input.submitting) {
+    return { disabled: true, label: "Sending...", reason: "submitting" };
+  }
+
+  switch (input.error?.state) {
+    case "auth_required":
+      return { disabled: true, label: "Sign in to send", reason: input.error.state };
+    case "permission_denied":
+      return { disabled: true, label: "Permission required", reason: input.error.state };
+    case "scope_required":
+      return { disabled: true, label: "Select a workspace", reason: input.error.state };
+    case "board_not_found":
+      return { disabled: true, label: "Board unavailable", reason: input.error.state };
+    case "default_status_missing":
+      return { disabled: true, label: "Setup incomplete", reason: input.error.state };
+    case "rate_limited":
+      return { disabled: true, label: "Try again later", reason: input.error.state };
+    default:
+      return { disabled: false, label: "Send feedback" };
+  }
+};
+
 export const formatFeedbackVisibility = (
   item: FeedbackItem,
   board?: Pick<Board, "submissionMode"> | null

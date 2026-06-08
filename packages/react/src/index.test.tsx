@@ -7,8 +7,10 @@ import {
   FeedbackWidget,
   betterFeedbackReact,
   createBetterFeedbackClient,
+  formatFeedbackError,
   formatFeedbackVisibility,
   formatVotePresentation,
+  getFeedbackSubmitState,
   sortFeedbackForDisplay,
   useBetterFeedback
 } from "./index";
@@ -620,6 +622,62 @@ test("formats moderated hidden feedback as pending moderation", () => {
   });
 });
 
+test("formats feedback errors and submit states for generated UI", () => {
+  expect(
+    formatFeedbackError({
+      ok: false,
+      state: "auth_required",
+      message: "Sign in before using BetterFeedback."
+    })
+  ).toEqual({
+    tone: "info",
+    title: "Sign in required",
+    message: "Sign in before using BetterFeedback.",
+    actionLabel: "Sign in"
+  });
+  expect(
+    formatFeedbackError({
+      ok: false,
+      state: "storage_required",
+      message: "BetterFeedback storage is not configured for attachments."
+    })
+  ).toEqual({
+    tone: "warning",
+    title: "Storage not configured",
+    message: "BetterFeedback storage is not configured for attachments.",
+    actionLabel: "Open storage setup"
+  });
+  expect(
+    getFeedbackSubmitState({
+      submitting: false,
+      error: {
+        ok: false,
+        state: "permission_denied",
+        message: "You do not have permission to perform this BetterFeedback action."
+      }
+    })
+  ).toEqual({
+    disabled: true,
+    label: "Permission required",
+    reason: "permission_denied"
+  });
+  expect(
+    getFeedbackSubmitState({
+      submitting: false,
+      error: {
+        ok: false,
+        state: "storage_required",
+        message: "BetterFeedback storage is not configured for attachments."
+      }
+    })
+  ).toEqual({ disabled: false, label: "Send feedback" });
+  expect(getFeedbackSubmitState({ submitting: true })).toEqual({
+    disabled: true,
+    label: "Sending...",
+    reason: "submitting"
+  });
+});
+
 test("starter widget renders typed load failures", async () => {
   const cases: BetterFeedbackApiError[] = [
     {
@@ -661,6 +719,33 @@ test("starter widget renders typed load failures", async () => {
     await cleanupDom?.();
     cleanupDom = null;
   }
+});
+
+test("starter widget disables submission for blocking setup states", async () => {
+  const { container, root } = withDom();
+
+  await act(async () => {
+    root.render(
+      <FeedbackWidget
+        client={createClient({
+          async list() {
+            return {
+              ok: false,
+              state: "auth_required",
+              message: "Sign in before using BetterFeedback."
+            };
+          }
+        })}
+      />
+    );
+    await waitForEffects();
+  });
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    "Sign in required: Sign in before using BetterFeedback."
+  );
+  expect(container.querySelector('button[type="submit"]')?.textContent).toBe("Sign in to send");
+  expect(container.querySelector('button[type="submit"]')?.hasAttribute("disabled")).toBe(true);
 });
 
 test("starter widget renders voting-disabled interaction failures", async () => {

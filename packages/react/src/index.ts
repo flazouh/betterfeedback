@@ -12,12 +12,16 @@ export type {
   BetterFeedbackStatusRequest,
   BetterFeedbackVoteRequest,
   FeedbackVisibilityDisplay,
+  FeedbackErrorDisplay,
+  FeedbackSubmitState,
   VotePresentationDisplay
 } from "./client";
 export {
   createBetterFeedbackClient,
+  formatFeedbackError,
   formatFeedbackVisibility,
   formatVotePresentation,
+  getFeedbackSubmitState,
   sortFeedbackForDisplay
 } from "./client";
 export type { FeedbackWidgetProps } from "./components";
