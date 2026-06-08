@@ -4,6 +4,7 @@ import { readManifest } from "./manifest";
 import type { CheckResult } from "./render";
 
 type PackageJson = {
+  scripts?: Record<string, string>;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   workspaces?: unknown;
@@ -227,6 +228,107 @@ const nextRouteChecks = (cwd: string): CheckResult[] => {
       detail: found.path
     }
   ];
+};
+
+const prismaConfigCandidates = ["prisma.config.ts", "prisma.config.mts", "prisma.config.cts", "prisma.config.js"];
+
+const prismaSetupChecks = (cwd: string, pkg: PackageJson, schemaPrefix: string): CheckResult[] => {
+  const checks: CheckResult[] = [];
+  const prismaConfig = prismaConfigCandidates
+    .map((path) => ({ path, body: readIfExists(cwd, path) }))
+    .find((candidate): candidate is { path: string; body: string } => candidate.body !== null);
+  const hostSchema = readIfExists(cwd, "prisma/schema.prisma");
+  const scripts = pkg.scripts ?? {};
+  const requiredScripts = ["db:validate", "db:migrate"];
+  const missingScripts = requiredScripts.filter((name) => typeof scripts[name] !== "string");
+
+  checks.push(
+    hasDependency(pkg, "prisma")
+      ? {
+          status: "pass",
+          label: "Prisma CLI",
+          message: "Prisma CLI dependency detected"
+        }
+      : {
+          status: "warn",
+          label: "Prisma CLI",
+          message: "Prisma CLI dependency not detected",
+          fix: "Add prisma as a dev dependency so generated schema and migration artifacts can be validated locally."
+        }
+  );
+
+  if (!prismaConfig) {
+    checks.push({
+      status: "warn",
+      label: "Prisma config",
+      message: "Prisma config file not found",
+      detail: prismaConfigCandidates.join(", "),
+      fix: "Add prisma.config.ts pointing at prisma/schema.prisma and the app's DATABASE_URL."
+    });
+  } else {
+    const hasSchemaPath = prismaConfig.body.includes("prisma/schema.prisma");
+    const hasDatabaseUrl = prismaConfig.body.includes("DATABASE_URL");
+
+    checks.push(
+      hasSchemaPath && hasDatabaseUrl
+        ? {
+            status: "pass",
+            label: "Prisma config",
+            message: "Prisma config points at schema and DATABASE_URL",
+            detail: prismaConfig.path
+          }
+        : {
+            status: "warn",
+            label: "Prisma config",
+            message: "Prisma config may not point at the BetterFeedback schema path",
+            detail: prismaConfig.path,
+            fix: "Configure Prisma with schema: prisma/schema.prisma and datasource.url from DATABASE_URL."
+          }
+    );
+  }
+
+  if (!hostSchema) {
+    checks.push({
+      status: "warn",
+      label: "Host Prisma schema",
+      message: "host Prisma schema not found",
+      detail: "prisma/schema.prisma",
+      fix: "Merge .betterfeedback/prisma/schema.prisma into the host Prisma schema before running migrations."
+    });
+  } else if (!hostSchema.includes(`@@map("${schemaPrefix}feedback")`)) {
+    checks.push({
+      status: "warn",
+      label: "Host Prisma schema",
+      message: "BetterFeedback models are not merged into the host schema",
+      detail: "prisma/schema.prisma",
+      fix: "Merge the generated BetterFeedback models into prisma/schema.prisma and review table prefixes before migrating."
+    });
+  } else {
+    checks.push({
+      status: "pass",
+      label: "Host Prisma schema",
+      message: "BetterFeedback models detected in host Prisma schema"
+    });
+  }
+
+  checks.push(
+    missingScripts.length === 0
+      ? {
+          status: "pass",
+          label: "Database scripts",
+          message: "Prisma validation and migration scripts detected",
+          detail: requiredScripts.join(", ")
+        }
+      : {
+          status: "warn",
+          label: "Database scripts",
+          message: "Prisma setup scripts are missing",
+          detail: missingScripts.join(", "),
+          fix: "Add db:validate and db:migrate scripts so agents and CI can verify BetterFeedback schema setup."
+        }
+  );
+
+  return checks;
 };
 
 const checkFileContains = (
@@ -519,6 +621,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
     checks.push(
       ...shadcnChecks(cwd),
       ...nextRouteChecks(cwd),
+      ...prismaSetupChecks(cwd, pkg, manifest.manifest.schemaPrefix),
       checkStub(
         cwd,
         "betterfeedback/current-user.ts",

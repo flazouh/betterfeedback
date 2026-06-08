@@ -18,7 +18,7 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     command: "doctor",
     ok: true,
     summary: {
-      pass: 21,
+      pass: 25,
       warn: 2,
       fail: 0
     }

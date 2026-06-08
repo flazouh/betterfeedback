@@ -122,6 +122,98 @@ test("warns when generated setup glue is still stubbed", () => {
   });
 });
 
+test("warns when Prisma execution setup is missing", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+
+  const checks = runDoctorChecks(cwd);
+
+  expect(checks).toContainEqual({
+    status: "warn",
+    label: "Prisma CLI",
+    message: "Prisma CLI dependency not detected",
+    fix: "Add prisma as a dev dependency so generated schema and migration artifacts can be validated locally."
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
+    label: "Prisma config",
+    message: "Prisma config file not found",
+    detail: "prisma.config.ts, prisma.config.mts, prisma.config.cts, prisma.config.js",
+    fix: "Add prisma.config.ts pointing at prisma/schema.prisma and the app's DATABASE_URL."
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
+    label: "Host Prisma schema",
+    message: "host Prisma schema not found",
+    detail: "prisma/schema.prisma",
+    fix: "Merge .betterfeedback/prisma/schema.prisma into the host Prisma schema before running migrations."
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
+    label: "Database scripts",
+    message: "Prisma setup scripts are missing",
+    detail: "db:validate, db:migrate",
+    fix: "Add db:validate and db:migrate scripts so agents and CI can verify BetterFeedback schema setup."
+  });
+});
+
+test("passes when Prisma execution setup is present", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(
+    join(cwd, "package.json"),
+    JSON.stringify({
+      scripts: {
+        "db:validate": "bun prisma validate",
+        "db:migrate": "bun prisma migrate deploy"
+      },
+      dependencies: { typescript: "^5.9.3" },
+      devDependencies: { prisma: "^7.8.0" }
+    })
+  );
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "prisma.config.ts"),
+    `import { defineConfig, env } from "prisma/config";
+export default defineConfig({
+  schema: "prisma/schema.prisma",
+  datasource: { url: env("DATABASE_URL") }
+});
+`
+  );
+  mkdirSync(join(cwd, "prisma"), { recursive: true });
+  writeFileSync(join(cwd, "prisma/schema.prisma"), `model BetterFeedbackFeedback {
+  id String @id
+  @@map("betterfeedback_feedback")
+}
+`);
+
+  const checks = runDoctorChecks(cwd);
+
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Prisma CLI",
+    message: "Prisma CLI dependency detected"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Prisma config",
+    message: "Prisma config points at schema and DATABASE_URL",
+    detail: "prisma.config.ts"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Host Prisma schema",
+    message: "BetterFeedback models detected in host Prisma schema"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Database scripts",
+    message: "Prisma validation and migration scripts detected",
+    detail: "db:validate, db:migrate"
+  });
+});
+
 test("passes when BetterFeedback package dependencies are installed", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(
