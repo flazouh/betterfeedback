@@ -39,13 +39,22 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await browserItem.getByLabel("Status").selectOption("status_planned");
   await expect(browserItem.locator("dd").filter({ hasText: "Planned" })).toBeVisible();
 
-  await browserItem.getByRole("button", { name: "Hide" }).click();
-  await expect(browserItem.getByRole("button", { name: "Show" })).toBeVisible();
-
   await browserItem.getByRole("button", { name: "Lock" }).click();
   await expect(browserItem.getByRole("button", { name: "Unlock" })).toBeVisible();
 
-  await browserItem.getByLabel("Target").selectOption({ label: "Link in-app reports to GitHub issues" });
-  await expect(browserItem.getByRole("button", { name: "Mark duplicate" })).toBeEnabled();
-  await expect(browserItem.getByRole("button", { name: "Merge" })).toBeEnabled();
+  await page.reload();
+  const lockedUserItem = workspace.locator("li.feedback-widget__item").filter({ has: page.getByRole("heading", { name: title }) });
+  await expect(lockedUserItem.getByText("Locked", { exact: true })).toBeVisible();
+  await expect(lockedUserItem.getByText("Comments are locked.")).toBeVisible();
+  await expect(lockedUserItem.getByLabel(`Comment for ${title}`)).toBeHidden();
+
+  await page.getByRole("button", { name: "Refresh" }).click();
+  const refreshedBrowserItem = page.locator("article.admin-item").filter({ has: page.getByRole("heading", { name: title }) });
+
+  await refreshedBrowserItem.getByRole("button", { name: "Hide" }).click();
+  await expect(refreshedBrowserItem.getByRole("button", { name: "Show" })).toBeVisible();
+
+  await refreshedBrowserItem.getByLabel("Target").selectOption({ label: "Link in-app reports to GitHub issues" });
+  await expect(refreshedBrowserItem.getByRole("button", { name: "Mark duplicate" })).toBeEnabled();
+  await expect(refreshedBrowserItem.getByRole("button", { name: "Merge" })).toBeEnabled();
 });

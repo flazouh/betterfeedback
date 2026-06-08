@@ -136,6 +136,7 @@ export const BetterFeedbackWidget = () => {
                     <div className="feedback-widget__meta">
                       <span>{item.author?.displayName ?? "Anonymous"}</span>
                       <span>{item.commentCount} comments</span>
+                      {item.lockedAt ? <span>Locked</span> : null}
                     </div>
 
                     <div className="feedback-widget__comments" aria-label={`Comments for ${item.title}`}>
@@ -147,24 +148,28 @@ export const BetterFeedbackWidget = () => {
                       ))}
                     </div>
 
-                    <form
-                      className="feedback-widget__comment-form"
-                      aria-label={`Comment on ${item.title}`}
-                      onSubmit={(event) => void onCommentSubmit(event, item.id)}
-                    >
-                      <input
-                        aria-label={`Comment for ${item.title}`}
-                        value={commentBodies[item.id] ?? ""}
-                        onChange={(event) => {
-                          const value = event.currentTarget.value;
-                          setCommentBodies((current) => ({ ...current, [item.id]: value }));
-                        }}
-                        placeholder="Add a comment"
-                      />
-                      <Button type="submit" variant="secondary" size="sm">
-                        Comment
-                      </Button>
-                    </form>
+                    {item.lockedAt ? (
+                      <p className="feedback-widget__muted">Comments are locked.</p>
+                    ) : (
+                      <form
+                        className="feedback-widget__comment-form"
+                        aria-label={`Comment on ${item.title}`}
+                        onSubmit={(event) => void onCommentSubmit(event, item.id)}
+                      >
+                        <input
+                          aria-label={`Comment for ${item.title}`}
+                          value={commentBodies[item.id] ?? ""}
+                          onChange={(event) => {
+                            const value = event.currentTarget.value;
+                            setCommentBodies((current) => ({ ...current, [item.id]: value }));
+                          }}
+                          placeholder="Add a comment"
+                        />
+                        <Button type="submit" variant="secondary" size="sm">
+                          Comment
+                        </Button>
+                      </form>
+                    )}
                   </div>
                 </li>
               ))}
