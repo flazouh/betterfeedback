@@ -1529,9 +1529,16 @@ const fieldStyle = {
   padding: "6px 8px"
 } as const;
 
+const priorityFromDraft = (value: string): number | null => {
+  if (value.trim() === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
 export const BetterFeedbackModerationPanel = () => {
   const state = useBetterFeedback({ moderation: true });
   const [targets, setTargets] = useState<Record<string, string>>({});
+  const [priorities, setPriorities] = useState<Record<string, string>>({});
   const [mergeDrafts, setMergeDrafts] = useState<Record<string, MergeDraft>>({});
   const statuses = useMemo(
     () =>
@@ -1586,6 +1593,7 @@ export const BetterFeedbackModerationPanel = () => {
           <div style={stack}>
             {visibleFeedback.map((item) => {
               const targetId = targets[item.id] ?? "";
+              const priorityValue = priorities[item.id] ?? (item.priority ?? "").toString();
               const mergeDraft = mergeDrafts[item.id] ?? defaultMergeDraft;
               const targetOptions = visibleFeedback.filter((candidate) => candidate.id !== item.id);
 
@@ -1613,6 +1621,10 @@ export const BetterFeedbackModerationPanel = () => {
                         <dd style={{ margin: 0 }}>
                           {statuses.find((status) => status.id === item.statusId)?.label ?? item.statusId}
                         </dd>
+                      </div>
+                      <div>
+                        <dt style={mutedStyle}>Priority</dt>
+                        <dd style={{ margin: 0 }}>{item.priority ?? "None"}</dd>
                       </div>
                     </dl>
                     {(state.votesByFeedbackId[item.id] ?? []).length > 0 ? (
@@ -1686,6 +1698,36 @@ export const BetterFeedbackModerationPanel = () => {
                         ))}
                       </select>
                     </label>
+
+                    <label style={stack}>
+                      <span>Priority</span>
+                      <input
+                        style={fieldStyle}
+                        type="number"
+                        inputMode="numeric"
+                        value={priorityValue}
+                        onChange={(event) =>
+                          setPriorities((current) => ({
+                            ...current,
+                            [item.id]: event.currentTarget.value
+                          }))
+                        }
+                      />
+                    </label>
+
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        void state.updateTriage({
+                          feedbackId: item.id,
+                          priority: priorityFromDraft(priorityValue)
+                        })
+                      }
+                    >
+                      Save priority
+                    </Button>
 
                     <div style={controlsStyle} aria-label={"Merge choices for " + item.title}>
                       <label style={stack}>

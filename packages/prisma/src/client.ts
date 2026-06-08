@@ -63,6 +63,8 @@ type PrismaFeedbackRow = {
   statusId: string;
   title: string;
   description: string | null;
+  metadata?: JsonValue | null;
+  priority?: number | null;
   authorSnapshot: JsonValue | null;
   scope: JsonValue | null;
   visibility: FeedbackVisibility;
@@ -196,6 +198,9 @@ const isScopeRef = (value: unknown): value is ScopeRef => {
   return typeof candidate.type === "string" && typeof candidate.id === "string";
 };
 
+const isMetadataRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value && typeof value === "object" && !Array.isArray(value));
+
 const isUserSnapshot = (value: unknown): value is UserSnapshot => {
   if (!value || typeof value !== "object") return false;
   const candidate = value as { id?: unknown };
@@ -275,6 +280,14 @@ const mapFeedback = (row: PrismaFeedbackRow): FeedbackItem => {
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)
   };
+
+  if (isMetadataRecord(row.metadata)) {
+    item.metadata = row.metadata;
+  }
+
+  if (row.priority !== undefined) {
+    item.priority = row.priority;
+  }
 
   if (isUserSnapshot(row.authorSnapshot)) {
     item.author = row.authorSnapshot;
@@ -487,6 +500,8 @@ export const createPrismaBetterFeedbackRepository = (
         statusId: input.statusId,
         title: input.title,
         ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
+        ...(input.priority !== undefined ? { priority: input.priority } : {}),
         ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
         ...(input.author
           ? {
@@ -522,7 +537,7 @@ export const createPrismaBetterFeedbackRepository = (
         ...(query.includeModerated ? {} : { visibility: "visible" }),
         ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
       },
-      orderBy: [{ score: "desc" }, { createdAt: "desc" }],
+      orderBy: query.includeModerated ? [{ priority: "desc" }, { score: "desc" }] : [{ score: "desc" }],
       include: { _count: { select: { comments: true } } }
     });
 
@@ -568,6 +583,8 @@ export const createPrismaBetterFeedbackRepository = (
       data: {
         ...(input.statusId !== undefined ? { statusId: input.statusId } : {}),
         ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
+        ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
+        ...(input.priority !== undefined ? { priority: input.priority } : {}),
         ...(input.lockedAt !== undefined ||
         input.duplicateOfId !== undefined ||
         input.mergedIntoId !== undefined

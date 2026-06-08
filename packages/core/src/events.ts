@@ -5,6 +5,7 @@ export type ActivityEventName =
   | "board.created"
   | "feedback.created"
   | "feedback.status_changed"
+  | "feedback.triage_updated"
   | "feedback.hidden"
   | "feedback.locked"
   | "feedback.deleted"

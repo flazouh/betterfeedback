@@ -17,6 +17,7 @@ import {
   mergeFeedback,
   moderateComment,
   moderateFeedback,
+  updateFeedbackTriage,
   voteFeedback,
   type ScopeRef,
   type StorageAccessRequest,
@@ -178,6 +179,8 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
           statusId: data.statusId as string,
           title: data.title as string,
           description: (data.description as string | null | undefined) ?? null,
+          metadata: data.metadata ?? null,
+          priority: (data.priority as number | null | undefined) ?? null,
           authorSnapshot: data.authorSnapshot ?? null,
           scope: data.scope ?? null,
           visibility: (data.visibility as FeedbackRow["visibility"] | undefined) ?? "visible",
@@ -209,6 +212,8 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
             statusId?: string;
             visibility?: FeedbackRow["visibility"];
             moderation?: unknown;
+            metadata?: unknown;
+            priority?: number | null;
             upvotes?: number;
             downvotes?: number;
             score?: number;
@@ -223,6 +228,8 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         if (input.data.statusId !== undefined) row.statusId = input.data.statusId;
         if (input.data.visibility !== undefined) row.visibility = input.data.visibility;
         if (input.data.moderation !== undefined) row.moderation = input.data.moderation;
+        if (input.data.metadata !== undefined) row.metadata = input.data.metadata;
+        if (input.data.priority !== undefined) row.priority = input.data.priority;
         if (input.data.upvotes !== undefined) row.upvotes = input.data.upvotes;
         if (input.data.downvotes !== undefined) row.downvotes = input.data.downvotes;
         if (input.data.score !== undefined) row.score = input.data.score;
@@ -499,6 +506,8 @@ test("generates app-owned Prisma schema with default and custom prefixes", () =>
   expect(schema).toContain("uploadUrl      String?");
   expect(schema).toContain("visibility     String   @default(\"visible\")");
   expect(schema).toContain("authorSnapshot Json?");
+  expect(schema).toContain("metadata       Json?");
+  expect(schema).toContain("priority       Int?");
   expect(customSchema).toContain("@@map(\"acme_feedback_feedback\")");
 });
 
@@ -513,9 +522,12 @@ test("generates Postgres migration SQL for the MVP persistence surface", () => {
   expect(sql).toContain("CREATE TABLE \"acme_feedback_activity\"");
   expect(sql).toContain("\"feedbackId\" text");
   expect(sql).toContain("\"authorSnapshot\" jsonb");
+  expect(sql).toContain("\"metadata\" jsonb");
+  expect(sql).toContain("\"priority\" integer");
   expect(sql).toContain("\"uploadUrl\" text");
   expect(sql).toContain("\"visibility\" text NOT NULL DEFAULT 'visible'");
   expect(sql).toContain("\"scope\" jsonb");
+  expect(sql).toContain("CREATE INDEX \"acme_feedback_feedback_board_priority_idx\"");
 });
 
 test("persists feedback through the Prisma repository contract", async () => {
@@ -949,5 +961,53 @@ test("persists moderation state through the Prisma repository contract", async (
   expect(prisma.feedback[0]?.moderation).toMatchObject({
     duplicateOfId: target.feedback.id,
     mergedIntoId: target.feedback.id
+  });
+});
+
+test("persists triage metadata and manual priority through the Prisma repository contract", async () => {
+  const prisma = createFakePrisma();
+  const repository = createPrismaBetterFeedbackRepository(prisma);
+  const config = {
+    mode: "scoped" as const,
+    repository,
+    scope: createStaticScopeResolver({ type: "team", id: "team_a" }),
+    currentUser: createStaticUserAdapter({
+      id: "user_1",
+      displayName: "Ada",
+      email: "ada@example.com"
+    }),
+    permissions: createStaticPermissionAdapter({ allow: true })
+  };
+
+  const created = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Prioritize this from Prisma"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const triaged = await updateFeedbackTriage(config, {
+    feedbackId: created.feedback.id,
+    priority: 90,
+    metadata: { severity: "high", source: "admin" }
+  });
+  const listed = await listFeedback(config, { boardSlug: "feedback", includeModerated: true });
+
+  expect(triaged).toMatchObject({
+    ok: true,
+    feedback: {
+      id: created.feedback.id,
+      priority: 90,
+      metadata: { severity: "high", source: "admin" }
+    }
+  });
+  expect(listed).toMatchObject({
+    ok: true,
+    feedback: [{ priority: 90, metadata: { severity: "high", source: "admin" } }]
+  });
+  expect(prisma.feedback[0]).toMatchObject({
+    priority: 90,
+    metadata: { severity: "high", source: "admin" }
   });
 });

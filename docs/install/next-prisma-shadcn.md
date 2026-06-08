@@ -141,6 +141,7 @@ Handlers:
 - `DELETE /api/betterfeedback/feedback?attachmentId=...` soft-deletes attachment metadata after the host storage adapter deletes the object.
 - `PATCH /api/betterfeedback/feedback` upvotes, downvotes, or clears the current user's vote with `value: null`.
 - `PATCH /api/betterfeedback/feedback` also supports moderator actions by body shape: `{ feedbackId, statusId }`, `{ feedbackId, action }`, `{ feedbackId, duplicateOfId }`, or `{ feedbackId, targetFeedbackId }`.
+- `PATCH /api/betterfeedback/feedback` supports moderator triage updates with `{ feedbackId, triage: true, priority, metadata }`.
 - `PATCH /api/betterfeedback/feedback` supports comment moderation with `{ commentId, action }`, where `action` is `hide`, `show`, or `delete`.
 
 ## 6. Render The Widget

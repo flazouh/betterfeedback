@@ -169,6 +169,14 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
       item.description = input.description;
     }
 
+    if (input.metadata !== undefined) {
+      item.metadata = input.metadata;
+    }
+
+    if (input.priority !== undefined) {
+      item.priority = input.priority;
+    }
+
     if (input.author) {
       item.author = input.author;
     }
@@ -189,6 +197,15 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
           (query.includeModerated || item.visibility === "visible") &&
           sameScope(item.scope, query.scope)
       )
+      .sort((left, right) => {
+        if (query.includeModerated) {
+          const leftPriority = left.priority ?? Number.NEGATIVE_INFINITY;
+          const rightPriority = right.priority ?? Number.NEGATIVE_INFINITY;
+          if (rightPriority !== leftPriority) return rightPriority - leftPriority;
+        }
+        if (right.score !== left.score) return right.score - left.score;
+        return 0;
+      })
       .map((item) => this.#withResponseState(item, query));
   }
 
@@ -219,6 +236,14 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
 
     if (input.mergedIntoId !== undefined) {
       item.mergedIntoId = input.mergedIntoId;
+    }
+
+    if (input.metadata !== undefined) {
+      item.metadata = input.metadata;
+    }
+
+    if (input.priority !== undefined) {
+      item.priority = input.priority;
     }
 
     item.updatedAt = now();

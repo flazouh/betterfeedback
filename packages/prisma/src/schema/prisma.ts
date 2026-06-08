@@ -65,6 +65,8 @@ model BetterFeedbackFeedback {
   status         BetterFeedbackStatus @relation(fields: [statusId], references: [id])
   title          String
   description    String?
+  metadata       Json?
+  priority       Int?
   authorId       String?
   authorSnapshot Json?
   scope          Json?

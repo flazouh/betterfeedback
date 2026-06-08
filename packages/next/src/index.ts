@@ -22,6 +22,7 @@ import {
   decodeModerateCommentInput,
   decodeModerateFeedbackInput,
   decodeSetNotificationPreferenceInput,
+  decodeUpdateFeedbackTriageInput,
   decodeVoteFeedbackInput,
   getBoard,
   getAttachmentAccess,
@@ -43,11 +44,13 @@ import {
   mapModerateCommentResult,
   mapModerateFeedbackResult,
   mapSetNotificationPreferenceResult,
+  mapUpdateFeedbackTriageResult,
   mapVoteFeedbackResult,
   mergeFeedback,
   moderateComment,
   moderateFeedback,
   setNotificationPreference,
+  updateFeedbackTriage,
   voteFeedback,
   type BetterFeedbackApiResponse,
   type BetterFeedbackApiError,
@@ -316,6 +319,17 @@ export const createBetterFeedbackRouteHandlers = (
 
         const result = await moderateComment(config, input, ctx);
         return jsonResponse<FeedbackCommentPayload>(mapModerateCommentResult(result));
+      }
+
+      if (bodyHas(body, "triage")) {
+        const input = decodeUpdateFeedbackTriageInput(body);
+
+        if (isApiError(input)) {
+          return jsonResponse<FeedbackModerationPayload>(input);
+        }
+
+        const result = await updateFeedbackTriage(config, input, ctx);
+        return jsonResponse(mapUpdateFeedbackTriageResult(result));
       }
 
       if (bodyHas(body, "action")) {

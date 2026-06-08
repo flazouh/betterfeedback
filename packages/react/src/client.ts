@@ -70,6 +70,12 @@ export type BetterFeedbackModerationRequest = {
   action: ModerateFeedbackAction;
 };
 
+export type BetterFeedbackTriageRequest = {
+  feedbackId: string;
+  priority?: number | null;
+  metadata?: Record<string, unknown>;
+};
+
 export type BetterFeedbackDuplicateRequest = {
   feedbackId: string;
   duplicateOfId: string;
@@ -99,6 +105,7 @@ export type BetterFeedbackClient = {
   vote(input: BetterFeedbackVoteRequest): Promise<BetterFeedbackApiResponse<FeedbackVotePayload>>;
   changeStatus(input: BetterFeedbackStatusRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
   moderate(input: BetterFeedbackModerationRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
+  updateTriage(input: BetterFeedbackTriageRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
   markDuplicate(input: BetterFeedbackDuplicateRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
   merge(input: BetterFeedbackMergeRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
   setNotificationPreference(
@@ -227,6 +234,22 @@ export const createBetterFeedbackClient = (
             "content-type": "application/json"
           },
           body: JSON.stringify(input)
+        })
+      );
+    },
+
+    async updateTriage(input) {
+      return parseJson<FeedbackModerationPayload>(
+        await fetcher(endpoint, {
+          method: "PATCH",
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify({
+            triage: true,
+            ...input
+          })
         })
       );
     },

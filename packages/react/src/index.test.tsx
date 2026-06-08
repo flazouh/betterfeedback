@@ -108,6 +108,9 @@ const createClient = (overrides: Partial<BetterFeedbackClient> = {}): BetterFeed
   async moderate() {
     return { ok: true, data: { feedback: { ...feedbackItem, visibility: "hidden" as const } } };
   },
+  async updateTriage() {
+    return { ok: true, data: { feedback: { ...feedbackItem, priority: 42 } } };
+  },
   async markDuplicate() {
     return { ok: true, data: { feedback: { ...feedbackItem, duplicateOfId: "feedback_2" } } };
   },
@@ -459,6 +462,10 @@ test("client lists and creates feedback through the configured endpoint", async 
     ok: true,
     data: { feedback: { id: "feedback_1", action: "hide" } }
   });
+  await expect(client.updateTriage({ feedbackId: "feedback_1", priority: 42 })).resolves.toMatchObject({
+    ok: true,
+    data: { feedback: { id: "feedback_1", priority: 42 } }
+  });
   await expect(client.markDuplicate({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" })).resolves.toMatchObject({
     ok: true,
     data: { feedback: { id: "feedback_1", duplicateOfId: "feedback_2" } }
@@ -545,6 +552,7 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PATCH"],
+    ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PUT"],
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback?feedbackId=feedback_1", "GET"],
@@ -560,8 +568,9 @@ test("client lists and creates feedback through the configured endpoint", async 
   expect(calls[9]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: null }));
   expect(calls[10]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", statusId: "status_planned" }));
   expect(calls[11]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", action: "hide" }));
-  expect(calls[12]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" }));
-  expect(calls[13]?.init?.body).toBe(
+  expect(calls[12]?.init?.body).toBe(JSON.stringify({ triage: true, feedbackId: "feedback_1", priority: 42 }));
+  expect(calls[13]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" }));
+  expect(calls[14]?.init?.body).toBe(
     JSON.stringify({
       feedbackId: "feedback_1",
       targetFeedbackId: "feedback_2",
@@ -571,7 +580,7 @@ test("client lists and creates feedback through the configured endpoint", async 
       attachments: "leave"
     })
   );
-  expect(calls[14]?.init?.body).toBe(
+  expect(calls[15]?.init?.body).toBe(
     JSON.stringify({
       notificationPreference: true,
       feedbackId: "feedback_1",
@@ -579,7 +588,7 @@ test("client lists and creates feedback through the configured endpoint", async 
       enabled: false
     })
   );
-  expect(calls[15]?.init?.body).toBe(
+  expect(calls[16]?.init?.body).toBe(
     JSON.stringify({
       notificationPreference: true,
       boardSlug: "feedback",
@@ -587,9 +596,9 @@ test("client lists and creates feedback through the configured endpoint", async 
       enabled: false
     })
   );
-  expect(calls[16]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
-  expect(calls[17]?.init?.body).toBe(JSON.stringify({ commentId: "comment_1", action: "hide" }));
-  expect(calls[20]?.init?.body).toBe(
+  expect(calls[17]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
+  expect(calls[18]?.init?.body).toBe(JSON.stringify({ commentId: "comment_1", action: "hide" }));
+  expect(calls[21]?.init?.body).toBe(
     JSON.stringify({
       feedbackId: "feedback_1",
       fileName: "bug.png",
@@ -1275,6 +1284,9 @@ test("renders the starter widget shell", () => {
     },
     async moderate() {
       return { ok: true as const, data: { feedback: { ...feedbackItem, visibility: "hidden" as const } } };
+    },
+    async updateTriage() {
+      return { ok: true as const, data: { feedback: { ...feedbackItem, priority: 42 } } };
     },
     async markDuplicate() {
       return { ok: true as const, data: { feedback: { ...feedbackItem, duplicateOfId: "feedback_2" } } };

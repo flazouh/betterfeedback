@@ -16,6 +16,8 @@ export type FeedbackCreateRecord = {
   statusId: string;
   title: string;
   description?: string | null;
+  metadata?: FeedbackItem["metadata"];
+  priority?: FeedbackItem["priority"];
   author?: FeedbackItem["author"];
   visibility?: FeedbackItem["visibility"];
   scope?: ScopeRef;
@@ -121,6 +123,8 @@ export type FeedbackUpdateRecord = {
   lockedAt?: string | null;
   duplicateOfId?: string | null;
   mergedIntoId?: string | null;
+  metadata?: FeedbackItem["metadata"];
+  priority?: FeedbackItem["priority"];
 };
 
 export type BetterFeedbackRepository = {

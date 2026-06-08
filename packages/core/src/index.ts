@@ -54,6 +54,7 @@ export type {
   SetNotificationPreferenceInput,
   Status,
   SubmissionMode,
+  UpdateFeedbackTriageInput,
   VotePresentation,
   VoteFeedbackInput,
   VoteRecord,
@@ -81,6 +82,7 @@ export type {
   RunBetterFeedbackImportDryRunInput,
   RunBetterFeedbackImportDryRunResult,
   SetNotificationPreferenceResult,
+  UpdateFeedbackTriageResult,
   VoteFeedbackResult
 } from "./feedback-service";
 export {
@@ -102,6 +104,7 @@ export {
   runBetterFeedbackExport,
   runBetterFeedbackImportDryRun,
   setNotificationPreference,
+  updateFeedbackTriage,
   voteFeedback
 } from "./feedback-service";
 export type {
@@ -128,6 +131,7 @@ export type {
   ModerateFeedbackBody,
   NotificationPreferencePayload,
   SetNotificationPreferenceBody,
+  UpdateFeedbackTriageBody,
   FeedbackVotePayload
 } from "./http";
 export {
@@ -141,6 +145,7 @@ export {
   ModerateCommentBodySchema,
   ModerateFeedbackBodySchema,
   SetNotificationPreferenceBodySchema,
+  UpdateFeedbackTriageBodySchema,
   VoteFeedbackBodySchema,
   createDeleteAttachmentInput,
   createGetAttachmentAccessInput,
@@ -161,11 +166,13 @@ export {
   decodeModerateCommentInput,
   decodeModerateFeedbackInput,
   decodeSetNotificationPreferenceInput,
+  decodeUpdateFeedbackTriageInput,
   decodeVoteFeedbackInput,
   mapCreateAttachmentResult,
   mapDeleteAttachmentResult,
   mapModerateFeedbackResult,
   mapSetNotificationPreferenceResult,
+  mapUpdateFeedbackTriageResult,
   mapCreateFeedbackResult,
   mapGetBoardResult,
   mapCreateCommentResult,

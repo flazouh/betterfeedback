@@ -13,6 +13,7 @@ import {
   decodeModerateCommentInput,
   decodeModerateFeedbackInput,
   decodeSetNotificationPreferenceInput,
+  decodeUpdateFeedbackTriageInput,
   decodeVoteFeedbackInput,
   mapCreateAttachmentResult,
   mapCreateCommentResult,
@@ -26,6 +27,7 @@ import {
   mapModerateCommentResult,
   mapModerateFeedbackResult,
   mapSetNotificationPreferenceResult,
+  mapUpdateFeedbackTriageResult,
   mapVoteFeedbackResult
 } from "./http";
 
@@ -367,6 +369,22 @@ test("decodes and maps moderation responses", () => {
     feedbackId: "feedback_1",
     action: "lock"
   });
+  expect(decodeUpdateFeedbackTriageInput({ feedbackId: "feedback_1", triage: true, priority: 10 })).toEqual({
+    feedbackId: "feedback_1",
+    priority: 10
+  });
+  expect(
+    decodeUpdateFeedbackTriageInput({
+      feedbackId: "feedback_1",
+      triage: true,
+      priority: null,
+      metadata: { severity: "high" }
+    })
+  ).toEqual({
+    feedbackId: "feedback_1",
+    priority: null,
+    metadata: { severity: "high" }
+  });
   expect(decodeModerateCommentInput({ commentId: "comment_1", action: "hide" })).toEqual({
     commentId: "comment_1",
     action: "hide"
@@ -430,6 +448,10 @@ test("decodes and maps moderation responses", () => {
   expect(mapModerateFeedbackResult({ ok: true, feedback })).toMatchObject({
     ok: true,
     data: { feedback: { id: "feedback_1", visibility: "hidden" } }
+  });
+  expect(mapUpdateFeedbackTriageResult({ ok: true, feedback: { ...feedback, priority: 10 } })).toMatchObject({
+    ok: true,
+    data: { feedback: { id: "feedback_1", priority: 10 } }
   });
   expect(
     mapModerateCommentResult({

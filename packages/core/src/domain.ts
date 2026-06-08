@@ -46,6 +46,8 @@ export type FeedbackItem = {
   statusId: string;
   title: string;
   description?: string | null;
+  metadata?: Record<string, unknown>;
+  priority?: number | null;
   author?: UserSnapshot;
   scope?: ScopeRef;
   visibility: FeedbackVisibility;
@@ -178,6 +180,12 @@ export type DeleteAttachmentInput = {
 export type ChangeFeedbackStatusInput = {
   feedbackId: string;
   statusId: string;
+};
+
+export type UpdateFeedbackTriageInput = {
+  feedbackId: string;
+  priority?: number | null;
+  metadata?: Record<string, unknown>;
 };
 
 export type ModerateFeedbackAction = "hide" | "show" | "lock" | "unlock" | "delete";

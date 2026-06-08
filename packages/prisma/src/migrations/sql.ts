@@ -52,6 +52,8 @@ CREATE TABLE "${prefix}feedback" (
   "statusId" text NOT NULL REFERENCES "${prefix}statuses"("id"),
   "title" text NOT NULL,
   "description" text,
+  "metadata" jsonb,
+  "priority" integer,
   "authorId" text,
   "authorSnapshot" jsonb,
   "scope" jsonb,
@@ -132,6 +134,7 @@ CREATE INDEX "${prefix}boards_slug_idx" ON "${prefix}boards" ("slug");
 CREATE INDEX "${prefix}statuses_board_position_idx" ON "${prefix}statuses" ("boardId", "position");
 CREATE INDEX "${prefix}feedback_board_created_idx" ON "${prefix}feedback" ("boardId", "createdAt");
 CREATE INDEX "${prefix}feedback_board_status_idx" ON "${prefix}feedback" ("boardId", "statusId");
+CREATE INDEX "${prefix}feedback_board_priority_idx" ON "${prefix}feedback" ("boardId", "priority");
 CREATE UNIQUE INDEX "${prefix}votes_feedback_voter_idx" ON "${prefix}votes" ("feedbackId", "voterId");
 CREATE INDEX "${prefix}comments_feedback_created_idx" ON "${prefix}comments" ("feedbackId", "createdAt");
 CREATE INDEX "${prefix}attachments_feedback_idx" ON "${prefix}attachments" ("feedbackId");

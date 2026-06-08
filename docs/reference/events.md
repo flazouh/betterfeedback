@@ -48,6 +48,7 @@ Rules:
 | `feedback.deleted` | `feedback` | A moderator soft-deletes feedback. |
 | `feedback.duplicate_marked` | `feedback` | A moderator links a duplicate item to its canonical feedback item. |
 | `feedback.merged` | `feedback` | A moderator explicitly merges feedback with chosen source-state and data policies. |
+| `feedback.triage_updated` | `feedback` | A moderator updates manual priority or app-owned triage metadata. |
 | `vote.created` | `vote` | A signed-in user creates their first vote on a feedback item. |
 | `vote.updated` | `vote` | A signed-in user changes an existing vote. |
 | `vote.cleared` | `vote` | A signed-in user clears their vote. |

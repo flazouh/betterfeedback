@@ -283,6 +283,12 @@ test("PATCH moderates feedback through the core service", async () => {
       body: JSON.stringify({ feedbackId, statusId: "status_planned" })
     })
   );
+  const triaged = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({ feedbackId, triage: true, priority: 42, metadata: { severity: "high" } })
+    })
+  );
   const hidden = await handlers.PATCH(
     new Request("https://app.test/api/betterfeedback/feedback", {
       method: "PATCH",
@@ -310,6 +316,11 @@ test("PATCH moderates feedback through the core service", async () => {
   expect(await json(statusChanged)).toMatchObject({
     ok: true,
     data: { feedback: { id: feedbackId, statusId: "status_planned" } }
+  });
+  expect(triaged.status).toBe(200);
+  expect(await json(triaged)).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, priority: 42, metadata: { severity: "high" } } }
   });
   expect(hidden.status).toBe(200);
   expect(await json(hidden)).toMatchObject({

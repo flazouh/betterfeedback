@@ -22,6 +22,7 @@ import type {
   NotificationPreferenceRecord,
   SetNotificationPreferenceInput,
   Status,
+  UpdateFeedbackTriageInput,
   VoteRecord,
   VoteFeedbackInput
 } from "./domain";
@@ -40,8 +41,11 @@ import type {
   ModerateCommentResult,
   ModerateFeedbackResult,
   SetNotificationPreferenceResult,
+  UpdateFeedbackTriageResult,
   VoteFeedbackResult
 } from "./feedback-service";
+
+const MetadataBodySchema = Schema.Record({ key: Schema.String, value: Schema.Unknown });
 
 export const CreateFeedbackBodySchema = Schema.Struct({
   title: Schema.NonEmptyString,
@@ -80,6 +84,13 @@ export const ModerateFeedbackBodySchema = Schema.Struct({
   action: Schema.Literal("hide", "show", "lock", "unlock", "delete")
 });
 
+export const UpdateFeedbackTriageBodySchema = Schema.Struct({
+  feedbackId: Schema.NonEmptyString,
+  triage: Schema.Literal(true),
+  priority: Schema.optional(Schema.NullOr(Schema.Number)),
+  metadata: Schema.optional(MetadataBodySchema)
+});
+
 export const ModerateCommentBodySchema = Schema.Struct({
   commentId: Schema.NonEmptyString,
   action: Schema.Literal("hide", "show", "delete")
@@ -113,6 +124,7 @@ export type DeleteAttachmentBody = Schema.Schema.Type<typeof DeleteAttachmentBod
 export type ChangeFeedbackStatusBody = Schema.Schema.Type<typeof ChangeFeedbackStatusBodySchema>;
 export type ModerateCommentBody = Schema.Schema.Type<typeof ModerateCommentBodySchema>;
 export type ModerateFeedbackBody = Schema.Schema.Type<typeof ModerateFeedbackBodySchema>;
+export type UpdateFeedbackTriageBody = Schema.Schema.Type<typeof UpdateFeedbackTriageBodySchema>;
 export type MarkFeedbackDuplicateBody = Schema.Schema.Type<typeof MarkFeedbackDuplicateBodySchema>;
 export type MergeFeedbackBody = Schema.Schema.Type<typeof MergeFeedbackBodySchema>;
 export type SetNotificationPreferenceBody = Schema.Schema.Type<typeof SetNotificationPreferenceBodySchema>;
@@ -404,6 +416,11 @@ export const mapModerateFeedbackResult = (
 ): BetterFeedbackApiResponse<FeedbackModerationPayload> =>
   result.ok ? { ok: true, data: { feedback: result.feedback } } : mapFeedbackFailure(result);
 
+export const mapUpdateFeedbackTriageResult = (
+  result: UpdateFeedbackTriageResult
+): BetterFeedbackApiResponse<FeedbackModerationPayload> =>
+  result.ok ? { ok: true, data: { feedback: result.feedback } } : mapFeedbackFailure(result);
+
 export const mapSetNotificationPreferenceResult = (
   result: SetNotificationPreferenceResult
 ): BetterFeedbackApiResponse<NotificationPreferencePayload> =>
@@ -506,6 +523,22 @@ export const decodeModerateFeedbackInput = (value: unknown): ModerateFeedbackInp
   }
 
   return decoded.right;
+};
+
+export const decodeUpdateFeedbackTriageInput = (
+  value: unknown
+): UpdateFeedbackTriageInput | BetterFeedbackApiError => {
+  const decoded = Schema.decodeUnknownEither(UpdateFeedbackTriageBodySchema)(value);
+
+  if (decoded._tag === "Left") {
+    return createInvalidRequest(String(decoded.left));
+  }
+
+  return {
+    feedbackId: decoded.right.feedbackId,
+    ...(decoded.right.priority !== undefined ? { priority: decoded.right.priority } : {}),
+    ...(decoded.right.metadata !== undefined ? { metadata: decoded.right.metadata } : {})
+  };
 };
 
 export const decodeModerateCommentInput = (value: unknown): ModerateCommentInput | BetterFeedbackApiError => {

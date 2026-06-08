@@ -23,6 +23,7 @@ import type {
   NotificationPreferenceRecord,
   SetNotificationPreferenceInput,
   Status,
+  UpdateFeedbackTriageInput,
   VoteRecord,
   VoteFeedbackInput
 } from "./domain";
@@ -232,6 +233,8 @@ export type ModerateFeedbackResult =
           | "permission_denied";
       }
     >;
+
+export type UpdateFeedbackTriageResult = ModerateFeedbackResult;
 
 export type SetNotificationPreferenceResult =
   | { ok: true; preference: NotificationPreferenceRecord }
@@ -1280,6 +1283,53 @@ export const moderateFeedback = async (
   await recordFeedbackActivity(config, eventName, allowed.user, resolved.feedback, nextFeedback, resolved.scope, {
     action: input.action
   });
+
+  return { ok: true, feedback: nextFeedback };
+};
+
+export const updateFeedbackTriage = async (
+  config: FeedbackServiceConfig,
+  input: UpdateFeedbackTriageInput,
+  ctx: RequestContext = {}
+): Promise<UpdateFeedbackTriageResult> => {
+  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx, { includeModerated: true });
+
+  if (!resolved.ok) {
+    return resolved;
+  }
+
+  const allowed = await moderateFeedbackResource(
+    config,
+    resolved.feedback,
+    resolved.board,
+    resolved.scope,
+    ctx,
+    "feedback.moderate"
+  );
+
+  if (!allowed.ok) {
+    return allowed;
+  }
+
+  const nextFeedback = await config.repository.updateFeedback({
+    feedbackId: resolved.feedback.id,
+    ...(input.priority !== undefined ? { priority: input.priority } : {}),
+    ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
+    ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
+  });
+
+  await recordFeedbackActivity(
+    config,
+    "feedback.triage_updated",
+    allowed.user,
+    resolved.feedback,
+    nextFeedback,
+    resolved.scope,
+    {
+      ...(input.priority !== undefined ? { priority: input.priority } : {}),
+      ...(input.metadata !== undefined ? { metadataKeys: Object.keys(input.metadata) } : {})
+    }
+  );
 
   return { ok: true, feedback: nextFeedback };
 };

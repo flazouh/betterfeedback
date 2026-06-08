@@ -18,6 +18,7 @@ import {
   runBetterFeedbackExport,
   runBetterFeedbackImportDryRun,
   setNotificationPreference,
+  updateFeedbackTriage,
   voteFeedback,
   type FeedbackServiceConfig
 } from "./feedback-service";
@@ -1246,6 +1247,40 @@ test("moderates feedback status visibility lock duplicate and merge with activit
     votes: "leave",
     comments: "leave",
     attachments: "leave"
+  });
+});
+
+test("updates feedback triage metadata and manual priority", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const config = createConfig({ repository });
+  const lower = await createFeedback(config, { boardSlug: "feedback", title: "Lower priority" });
+  const higher = await createFeedback(config, { boardSlug: "feedback", title: "Higher priority" });
+
+  expect(lower.ok).toBe(true);
+  expect(higher.ok).toBe(true);
+  if (!lower.ok || !higher.ok) return;
+
+  const updated = await updateFeedbackTriage(config, {
+    feedbackId: higher.feedback.id,
+    priority: 80,
+    metadata: { source: "admin", severity: "high" }
+  });
+  const listed = await listFeedback(config, { boardSlug: "feedback", includeModerated: true });
+
+  expect(updated).toMatchObject({
+    ok: true,
+    feedback: {
+      id: higher.feedback.id,
+      priority: 80,
+      metadata: { source: "admin", severity: "high" }
+    }
+  });
+  expect(listed.ok && listed.feedback.map((item) => item.id)).toEqual([higher.feedback.id, lower.feedback.id]);
+  expect(repository.data.activity.find((event) => event.name === "feedback.triage_updated")).toMatchObject({
+    metadata: {
+      priority: 80,
+      metadataKeys: ["source", "severity"]
+    }
   });
 });
 

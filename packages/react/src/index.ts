@@ -11,6 +11,7 @@ export type {
   BetterFeedbackModerationRequest,
   BetterFeedbackNotificationPreferenceRequest,
   BetterFeedbackStatusRequest,
+  BetterFeedbackTriageRequest,
   BetterFeedbackVoteRequest,
   FeedbackVisibilityDisplay,
   FeedbackErrorDisplay,

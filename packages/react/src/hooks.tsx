@@ -20,6 +20,7 @@ import type {
   BetterFeedbackModerationRequest,
   BetterFeedbackNotificationPreferenceRequest,
   BetterFeedbackStatusRequest,
+  BetterFeedbackTriageRequest,
   BetterFeedbackVoteRequest
 } from "./client";
 import { createBetterFeedbackClient, sortFeedbackForDisplay } from "./client";
@@ -49,6 +50,7 @@ export type UseBetterFeedbackState = {
   vote(input: BetterFeedbackVoteRequest): Promise<boolean>;
   changeStatus(input: BetterFeedbackStatusRequest): Promise<boolean>;
   moderate(input: BetterFeedbackModerationRequest): Promise<boolean>;
+  updateTriage(input: BetterFeedbackTriageRequest): Promise<boolean>;
   markDuplicate(input: BetterFeedbackDuplicateRequest): Promise<boolean>;
   merge(input: BetterFeedbackMergeRequest): Promise<boolean>;
   setNotificationPreference(input: BetterFeedbackNotificationPreferenceRequest): Promise<boolean>;
@@ -226,6 +228,22 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
   const moderate = useCallback(
     async (input: BetterFeedbackModerationRequest) => {
       const result = await client.moderate(input);
+
+      if (!result.ok) {
+        setError(result);
+        return false;
+      }
+
+      replaceFeedback(result.data.feedback);
+      setError(null);
+      return true;
+    },
+    [client, replaceFeedback]
+  );
+
+  const updateTriage = useCallback(
+    async (input: BetterFeedbackTriageRequest) => {
+      const result = await client.updateTriage(input);
 
       if (!result.ok) {
         setError(result);
@@ -465,6 +483,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     vote,
     changeStatus,
     moderate,
+    updateTriage,
     markDuplicate,
     merge,
     setNotificationPreference,
