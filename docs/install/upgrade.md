@@ -48,6 +48,8 @@ Review the BetterFeedback upgrade output and git diff.
 Create only missing additive files or wire newly generated files into the host app.
 Do not overwrite app-owned edits.
 Preserve current auth, permissions, scope, route, repository, storage, notification, and UI decisions.
+When new permission actions appear, add explicit branches to the app-owned permission adapter.
+For this version, make `import.run` distinct from `export.run` if import dry-runs or restore flows are enabled.
 Run betterfeedback doctor and report any failed checks.
 ```
 

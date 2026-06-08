@@ -24,15 +24,31 @@ export const can: PermissionAdapter = async (user, action, resource, ctx) => {
 };
 ```
 
-Current runtime actions include:
+Current runtime actions include board reads, feedback creation/listing/voting/commenting,
+moderation, merge/delete, comment moderation, attachments, notification preferences, and data
+operations:
 
 - `board.view`
 - `feedback.create`
 - `feedback.view`
 - `feedback.vote`
 - `feedback.comment`
+- `feedback.moderate`
+- `feedback.merge`
+- `feedback.delete`
+- `comment.moderate`
+- `attachment.upload`
+- `attachment.read`
+- `attachment.delete`
+- `notification.manage`
+- `export.run`
+- `import.run`
 
-Future-facing actions already exist in the type contract for moderation, merge/delete, attachments, notification preferences, export, and settings.
+Future-facing settings actions already exist in the type contract as `settings.manage`.
+
+Existing installs that previously allowed import dry-runs through `export.run` should add an
+explicit `import.run` branch. Keep export and import separate when the app wants backup/export
+access to differ from inbound data validation or restore access.
 
 Safety behavior:
 
@@ -43,4 +59,3 @@ Safety behavior:
 - Explicit `{ allow: false }` denies.
 
 This is intentional. Production trust beats convenience on permission boundaries.
-

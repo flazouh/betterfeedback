@@ -49,6 +49,16 @@ Every upgrade report includes a concrete checklist for the human or agent runnin
 - Run `betterfeedback import --file ./betterfeedback-backup.json` as a dry-run before restoring or moving data.
 - Run the host app's repository or route smoke tests for create, list, vote, comment, attachment, moderation, notification preference, and export/import paths.
 
+## Permission Adapter Additions
+
+When a release adds a permission action, existing installs should update their app-owned
+`betterfeedback/permissions.ts` adapter explicitly. BetterFeedback will not overwrite that file.
+
+- Add `import.run` separately from `export.run` when enabling import dry-runs, restores, or
+  app-owned apply flows.
+- Keep unknown actions denied by default until the host app intentionally maps them.
+- Rerun `betterfeedback doctor` and the host permission contract tests after updating the adapter.
+
 ## What Upgrade Does Not Do Yet
 
 - It does not modify existing app-owned files.

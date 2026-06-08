@@ -186,6 +186,7 @@ test("install upgrade and uninstall docs preserve non-destructive ownership poli
   const readme = read("README.md");
   const installUpgrade = read("docs/install/upgrade.md");
   const installUninstall = read("docs/install/uninstall.md");
+  const permissionsAdapter = read("docs/adapters/permissions.md");
   const rootUpgrade = read("docs/upgrades.md");
   const rootUninstall = read("docs/uninstall.md");
 
@@ -201,6 +202,9 @@ test("install upgrade and uninstall docs preserve non-destructive ownership poli
   expect(rootUpgrade).toContain("app-owned files must not be silently overwritten");
   expect(rootUpgrade).toContain("dataIntegrityChecks");
   expect(rootUpgrade).toContain("Run `betterfeedback export --data ./betterfeedback-data.json`");
+  expect(rootUpgrade).toContain("Add `import.run` separately from `export.run`");
+  expect(installUpgrade).toContain("make `import.run` distinct from `export.run`");
+  expect(permissionsAdapter).toContain("explicit `import.run` branch");
 
   expect(installUninstall).toContain("bunx betterfeedback@latest uninstall");
   expect(installUninstall).toContain("dry-run inventory");
