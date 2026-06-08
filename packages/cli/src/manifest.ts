@@ -305,7 +305,7 @@ export const PATCH = handlers.PATCH;
     path: "betterfeedback/components/ui/godmode-ui.module.css",
     kind: "godmode-fallback-ui-styles",
     body: `/*
- * Luminar/Godmode fallback source of truth:
+ * Godmode is Luminar. Canonical fallback source of truth:
  * /Users/ace/personal/godmode
  * - packages/extension/components.json
  * - packages/ui/src/components/{button,card,badge}.tsx

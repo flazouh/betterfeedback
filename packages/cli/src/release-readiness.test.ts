@@ -52,7 +52,7 @@ test("docs keep generated fallback UI inventory aligned", () => {
   expect(manifestSource).toContain("/Users/ace/personal/godmode");
   expect(install).toContain("Godmode is Luminar");
   expect(quickstart).toContain("Godmode is Luminar");
-  expect(manifestSource).toContain("Luminar/Godmode fallback source of truth");
+  expect(manifestSource).toContain("Godmode is Luminar");
   expect(manifestSource).toContain("packages/extension/components.json");
   expect(manifestSource).toContain("packages/ui/src/components/{button,card,badge}.tsx");
   expect(manifestSource).toContain("packages/ui/src/styles/tokens.css");
