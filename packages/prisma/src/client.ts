@@ -35,6 +35,8 @@ type PrismaBoardRow = {
   slug: string;
   name: string;
   description: string | null;
+  icon?: string | null;
+  color?: string | null;
   visibility: Board["visibility"];
   submissionMode: Board["submissionMode"];
   votingMode: Board["votingMode"];
@@ -42,6 +44,7 @@ type PrismaBoardRow = {
   commentsEnabled?: boolean | null;
   defaultStatusId: string | null;
   scope: JsonValue | null;
+  metadata?: JsonValue | null;
   createdAt: Date | string;
   updatedAt: Date | string;
 };
@@ -51,6 +54,10 @@ type PrismaStatusRow = {
   boardId: string;
   name: string;
   key: Status["key"];
+  color?: string | null;
+  icon?: string | null;
+  visibility?: Status["visibility"] | null;
+  behavior?: JsonValue | null;
   position: number;
   isDefault: boolean;
   createdAt: Date | string;
@@ -201,6 +208,14 @@ const isScopeRef = (value: unknown): value is ScopeRef => {
 const isMetadataRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value && typeof value === "object" && !Array.isArray(value));
 
+const isStatusBehaviorFlags = (value: unknown): value is NonNullable<Status["behavior"]> =>
+  Boolean(
+    value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      Object.values(value).every((flag) => typeof flag === "boolean")
+  );
+
 const isUserSnapshot = (value: unknown): value is UserSnapshot => {
   if (!value || typeof value !== "object") return false;
   const candidate = value as { id?: unknown };
@@ -237,6 +252,8 @@ const mapBoard = (row: PrismaBoardRow): Board => {
     slug: row.slug,
     name: row.name,
     description: row.description,
+    icon: row.icon ?? null,
+    color: row.color ?? null,
     visibility: row.visibility,
     submissionMode: row.submissionMode,
     votingMode: row.votingMode,
@@ -246,6 +263,10 @@ const mapBoard = (row: PrismaBoardRow): Board => {
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)
   };
+
+  if (isMetadataRecord(row.metadata)) {
+    board.metadata = row.metadata;
+  }
 
   if (isScopeRef(row.scope)) {
     board.scope = row.scope;
@@ -259,6 +280,10 @@ const mapStatus = (row: PrismaStatusRow): Status => ({
   boardId: row.boardId,
   name: row.name,
   key: row.key,
+  color: row.color ?? null,
+  icon: row.icon ?? null,
+  visibility: row.visibility ?? "public",
+  ...(isStatusBehaviorFlags(row.behavior) ? { behavior: row.behavior } : {}),
   position: row.position,
   isDefault: row.isDefault,
   createdAt: toIso(row.createdAt),

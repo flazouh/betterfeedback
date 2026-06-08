@@ -1135,8 +1135,8 @@ export const BetterFeedbackWidget = () => {
   const [savingPreferences, setSavingPreferences] = useState<Record<string, boolean>>({});
   const [savingAttachments, setSavingAttachments] = useState<Record<string, boolean>>({});
   const [attachmentErrors, setAttachmentErrors] = useState<Record<string, string>>({});
-  const statusLabels = useMemo(
-    () => Object.fromEntries(state.statuses.map((status) => [status.id, status.name])),
+  const statusById = useMemo(
+    () => Object.fromEntries(state.statuses.map((status) => [status.id, status])),
     [state.statuses]
   );
   const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
@@ -1288,6 +1288,7 @@ export const BetterFeedbackWidget = () => {
             <ul className={styles.list}>
               {state.feedback.map((item) => {
                 const boardForItem = state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId);
+                const status = statusById[item.statusId];
                 const voteDisplay = formatVotePresentation(item, boardForItem);
                 const visibilityDisplay = formatFeedbackVisibility(item, boardForItem);
                 const commentsEnabled = boardForItem?.commentsEnabled !== false;
@@ -1345,7 +1346,13 @@ export const BetterFeedbackWidget = () => {
                   <div className={styles.itemBody}>
                     <div className={styles.itemHeading}>
                       <h3>{item.title}</h3>
-                      <span className={styles.status}>{statusLabels[item.statusId] ?? item.statusId}</span>
+                      <span
+                        className={styles.status}
+                        style={status?.color ? { borderColor: status.color, color: status.color } : undefined}
+                      >
+                        {status?.icon ? status.icon + " " : ""}
+                        {status?.name ?? item.statusId}
+                      </span>
                     </div>
                     {item.description ? <p className={styles.description}>{item.description}</p> : null}
                     <div className={styles.meta}>
@@ -1471,11 +1478,11 @@ import { Button } from "./ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 
 const fallbackStatuses = [
-  { id: "status_new", label: "Under review" },
-  { id: "status_planned", label: "Planned" },
-  { id: "status_in_progress", label: "In progress" },
-  { id: "status_shipped", label: "Shipped" },
-  { id: "status_closed", label: "Closed" }
+  { id: "status_new", label: "Under review", icon: "circle-dot", color: "#f59e0b" },
+  { id: "status_planned", label: "Planned", icon: "calendar", color: "#2563eb" },
+  { id: "status_in_progress", label: "In progress", icon: "loader", color: "#7c3aed" },
+  { id: "status_shipped", label: "Shipped", icon: "rocket", color: "#059669" },
+  { id: "status_closed", label: "Closed", icon: "check", color: "#64748b" }
 ];
 
 type MergeDraft = {
@@ -1543,7 +1550,14 @@ export const BetterFeedbackModerationPanel = () => {
   const statuses = useMemo(
     () =>
       state.statuses.length > 0
-        ? state.statuses.map((status) => ({ id: status.id, label: status.name }))
+        ? state.statuses.map((status) => ({
+            id: status.id,
+            label: status.name,
+            icon: status.icon,
+            color: status.color,
+            visibility: status.visibility,
+            behavior: status.behavior
+          }))
         : fallbackStatuses,
     [state.statuses]
   );
@@ -1594,6 +1608,7 @@ export const BetterFeedbackModerationPanel = () => {
             {visibleFeedback.map((item) => {
               const targetId = targets[item.id] ?? "";
               const priorityValue = priorities[item.id] ?? (item.priority ?? "").toString();
+              const status = statuses.find((candidate) => candidate.id === item.statusId);
               const mergeDraft = mergeDrafts[item.id] ?? defaultMergeDraft;
               const targetOptions = visibleFeedback.filter((candidate) => candidate.id !== item.id);
 
@@ -1618,8 +1633,9 @@ export const BetterFeedbackModerationPanel = () => {
                       </div>
                       <div>
                         <dt style={mutedStyle}>Status</dt>
-                        <dd style={{ margin: 0 }}>
-                          {statuses.find((status) => status.id === item.statusId)?.label ?? item.statusId}
+                        <dd style={{ margin: 0, ...(status?.color ? { color: status.color } : {}) }}>
+                          {status?.icon ? status.icon + " " : ""}
+                          {status?.label ?? item.statusId}
                         </dd>
                       </div>
                       <div>
@@ -1693,6 +1709,7 @@ export const BetterFeedbackModerationPanel = () => {
                       >
                         {statuses.map((status) => (
                           <option key={status.id} value={status.id}>
+                            {status.icon ? status.icon + " " : ""}
                             {status.label}
                           </option>
                         ))}

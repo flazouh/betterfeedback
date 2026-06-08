@@ -24,6 +24,8 @@ model BetterFeedbackBoard {
   slug            String
   name            String
   description     String?
+  icon            String?
+  color           String?
   visibility      String   @default("authenticated")
   submissionMode  String   @default("public_post")
   votingMode      String   @default("upvote_downvote")
@@ -47,6 +49,10 @@ model BetterFeedbackStatus {
   board     BetterFeedbackBoard @relation(fields: [boardId], references: [id], onDelete: Cascade)
   name      String
   key       String
+  color     String?
+  icon      String?
+  visibility String   @default("public")
+  behavior  Json?
   position  Int      @default(0)
   isDefault Boolean  @default(false)
   feedback  BetterFeedbackFeedback[]

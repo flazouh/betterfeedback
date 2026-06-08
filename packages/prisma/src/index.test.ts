@@ -61,12 +61,16 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
       slug: "feedback",
       name: "Feedback",
       description: "Product feedback",
+      icon: "message-square",
+      color: "#2563eb",
       visibility: "authenticated",
       submissionMode: "public_post",
       votingMode: "upvote_downvote",
       votePresentation: "net_score",
+      commentsEnabled: true,
       defaultStatusId: "status_1",
       scope,
+      metadata: { category: "product" },
       createdAt,
       updatedAt: createdAt
     }
@@ -77,6 +81,10 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
       boardId: "board_1",
       name: "New",
       key: "under_review",
+      color: "#f59e0b",
+      icon: "circle-dot",
+      visibility: "public",
+      behavior: { startsReview: true },
       position: 0,
       isDefault: true,
       createdAt,
@@ -502,6 +510,10 @@ test("generates app-owned Prisma schema with default and custom prefixes", () =>
   expect(schema).toContain("model BetterFeedbackNotificationPreference");
   expect(schema).toContain('votePresentation String   @default("net_score")');
   expect(schema).toContain("commentsEnabled Boolean  @default(true)");
+  expect(schema).toContain("icon            String?");
+  expect(schema).toContain("color           String?");
+  expect(schema).toContain('visibility String   @default("public")');
+  expect(schema).toContain("behavior  Json?");
   expect(schema).toContain("feedbackId  String?");
   expect(schema).toContain("uploadUrl      String?");
   expect(schema).toContain("visibility     String   @default(\"visible\")");
@@ -515,8 +527,11 @@ test("generates Postgres migration SQL for the MVP persistence surface", () => {
   const sql = createPostgresMigrationSql({ tablePrefix: "acme_feedback_" });
 
   expect(sql).toContain("CREATE TABLE \"acme_feedback_boards\"");
+  expect(sql).toContain("\"icon\" text");
+  expect(sql).toContain("\"color\" text");
   expect(sql).toContain("\"votePresentation\" text NOT NULL DEFAULT 'net_score'");
   expect(sql).toContain("\"commentsEnabled\" boolean NOT NULL DEFAULT true");
+  expect(sql).toContain("\"behavior\" jsonb");
   expect(sql).toContain("CREATE TABLE \"acme_feedback_feedback\"");
   expect(sql).toContain("CREATE TABLE \"acme_feedback_notification_preferences\"");
   expect(sql).toContain("CREATE TABLE \"acme_feedback_activity\"");
@@ -619,12 +634,25 @@ test("lists boards through the Prisma repository contract", async () => {
   const prisma = createFakePrisma();
   const repository = createPrismaBetterFeedbackRepository(prisma);
   const boards = await repository.listBoards({ scope: { type: "team", id: "team_a" } });
+  const statuses = await repository.listStatusesByBoard("board_1");
 
   expect(boards).toMatchObject([
     {
       id: "board_1",
       slug: "feedback",
+      icon: "message-square",
+      color: "#2563eb",
+      metadata: { category: "product" },
       scope: { type: "team", id: "team_a" }
+    }
+  ]);
+  expect(statuses).toMatchObject([
+    {
+      id: "status_1",
+      color: "#f59e0b",
+      icon: "circle-dot",
+      visibility: "public",
+      behavior: { startsReview: true }
     }
   ]);
 });

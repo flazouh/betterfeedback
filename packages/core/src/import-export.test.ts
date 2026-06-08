@@ -15,6 +15,9 @@ const data = (): BetterFeedbackData => ({
       id: "board_a",
       slug: "feedback",
       name: "Feedback",
+      icon: "message-square",
+      color: "#2563eb",
+      metadata: { category: "product" },
       visibility: "authenticated",
       submissionMode: "public_post",
       votingMode: "upvote_downvote",
@@ -44,6 +47,10 @@ const data = (): BetterFeedbackData => ({
       boardId: "board_a",
       name: "New",
       key: "under_review",
+      color: "#f59e0b",
+      icon: "circle-dot",
+      visibility: "public",
+      behavior: { startsReview: true },
       position: 0,
       isDefault: true,
       createdAt: now,
@@ -211,6 +218,17 @@ test("exports scoped JSON with redacted snapshots and attachment URLs removed by
     }
   });
   expect(payload.data.boards.map((board) => board.id)).toEqual(["board_a"]);
+  expect(payload.data.boards[0]).toMatchObject({
+    icon: "message-square",
+    color: "#2563eb",
+    metadata: { category: "product" }
+  });
+  expect(payload.data.statuses[0]).toMatchObject({
+    color: "#f59e0b",
+    icon: "circle-dot",
+    visibility: "public",
+    behavior: { startsReview: true }
+  });
   expect(payload.data.feedback.map((item) => item.id)).toEqual(["feedback_a"]);
   expect(payload.data.notificationPreferences.map((preference) => preference.id)).toEqual(["preference_a"]);
   expect(payload.data.activity.map((event) => event.id)).toEqual(["event_a"]);

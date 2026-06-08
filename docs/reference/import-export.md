@@ -18,6 +18,10 @@ type BetterFeedbackExportPayload = {
 Exports cover boards, statuses, feedback, votes, comments, attachment metadata, notification
 preferences, and activity.
 
+Board and status display metadata, including icon, color, board metadata, status visibility, and
+status behavior flags, is preserved because those fields are app-owned customization state rather
+than derived UI.
+
 ## Defaults
 
 `runBetterFeedbackExport(config, { data }, ctx)` is the production boundary for app routes and

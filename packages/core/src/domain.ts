@@ -11,11 +11,18 @@ export type VotePresentation = "supporter_count" | "net_score" | "separate_count
 
 export type SemanticStatusKey = "under_review" | "planned" | "in_progress" | "shipped" | "closed";
 
+export type StatusVisibility = "public" | "internal";
+
+export type StatusBehaviorFlags = Record<string, boolean>;
+
 export type Board = {
   id: string;
   slug: string;
   name: string;
   description?: string | null;
+  icon?: string | null;
+  color?: string | null;
+  metadata?: Record<string, unknown>;
   visibility: BoardVisibility;
   submissionMode: SubmissionMode;
   votingMode: VotingMode;
@@ -32,6 +39,10 @@ export type Status = {
   boardId: string;
   name: string;
   key: SemanticStatusKey;
+  color?: string | null;
+  icon?: string | null;
+  visibility?: StatusVisibility;
+  behavior?: StatusBehaviorFlags;
   position: number;
   isDefault: boolean;
   createdAt: string;
