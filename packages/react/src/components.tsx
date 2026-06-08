@@ -555,25 +555,29 @@ export const FeedbackWidget = ({
                     </p>
                   ))}
                 </div>
-                <form
-                  aria-label={`Comment on ${item.title}`}
-                  onSubmit={(event) => void onCommentSubmit(event, item.id)}
-                  style={styles.commentForm}
-                >
-                  <input
-                    aria-label={`Comment for ${item.title}`}
-                    value={commentBodies[item.id] ?? ""}
-                    onChange={(event) => {
-                      const value = event.currentTarget.value;
-                      setCommentBodies((current) => ({ ...current, [item.id]: value }));
-                    }}
-                    placeholder="Add a comment"
-                    style={styles.commentInput}
-                  />
-                  <button type="submit" style={styles.commentButton}>
-                    Comment
-                  </button>
-                </form>
+                {item.lockedAt ? (
+                  <p style={styles.muted}>Comments are locked.</p>
+                ) : (
+                  <form
+                    aria-label={`Comment on ${item.title}`}
+                    onSubmit={(event) => void onCommentSubmit(event, item.id)}
+                    style={styles.commentForm}
+                  >
+                    <input
+                      aria-label={`Comment for ${item.title}`}
+                      value={commentBodies[item.id] ?? ""}
+                      onChange={(event) => {
+                        const value = event.currentTarget.value;
+                        setCommentBodies((current) => ({ ...current, [item.id]: value }));
+                      }}
+                      placeholder="Add a comment"
+                      style={styles.commentInput}
+                    />
+                    <button type="submit" style={styles.commentButton}>
+                      Comment
+                    </button>
+                  </form>
+                )}
               </div>
             </li>
             );

@@ -629,6 +629,36 @@ test("starter widget renders voting-disabled interaction failures", async () => 
   );
 });
 
+test("starter widget hides the comment form for locked feedback", async () => {
+  const { container, root } = withDom();
+
+  await act(async () => {
+    root.render(
+      <FeedbackWidget
+        client={createClient({
+          async list() {
+            return {
+              ok: true,
+              data: {
+                feedback: [
+                  {
+                    ...feedbackItem,
+                    lockedAt: "2026-06-07T01:00:00.000Z"
+                  }
+                ]
+              }
+            };
+          }
+        })}
+      />
+    );
+    await waitForEffects();
+  });
+
+  expect(container.textContent).toContain("Comments are locked.");
+  expect(container.querySelector('form[aria-label="Comment on Add GitHub issue linking"]')).toBeNull();
+});
+
 test("renders the starter widget shell", () => {
   const client = {
     async listBoards() {
