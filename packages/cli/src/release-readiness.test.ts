@@ -47,3 +47,26 @@ test("docs keep generated fallback UI inventory aligned", () => {
   expect(quickstart).toContain("Generated files become app-owned.");
   expect(quickstart).toContain("only missing files and preserves existing edits");
 });
+
+test("compatibility matrix separates generated paths from future boundaries", () => {
+  const readme = read("README.md");
+  const compatibility = read("docs/install/compatibility.md");
+
+  expect(readme).toContain("docs/install/compatibility.md");
+  expect(compatibility).toContain("Generated And Tested");
+  expect(compatibility).toContain("Next.js App Router");
+  expect(compatibility).toContain("React");
+  expect(compatibility).toContain("shadcn-style UI");
+  expect(compatibility).toContain("Prisma");
+  expect(compatibility).toContain("Postgres");
+  expect(compatibility).toContain("Bun");
+  expect(compatibility).toContain("Future-Compatible Adapter Targets");
+  expect(compatibility).toContain("Drizzle");
+  expect(compatibility).toContain("tRPC");
+  expect(compatibility).toContain("TanStack Start");
+  expect(compatibility).toContain("NestJS");
+  expect(compatibility).toContain("Hono / Elysia-style HTTP");
+  expect(compatibility).toContain("Do not describe these targets as generated-and-tested");
+  expect(compatibility).toContain("Core must stay framework-agnostic.");
+  expect(compatibility).toContain("upgrade` must stay additive");
+});
