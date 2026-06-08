@@ -549,7 +549,7 @@ const permissionSetupCheck = (cwd: string): CheckResult => {
 
   const config = readIfExists(cwd, "betterfeedback/config.ts");
 
-  if (!/\bpermissions\s*:/.test(config ?? "")) {
+  if (!configReferencesPropertyValue(config, "permissions", "can")) {
     return {
       status: "fail",
       label: "Permissions",
@@ -713,6 +713,15 @@ const configReferencesAdapter = (body: string | null, identifier: string): boole
   const configBody = configStart >= 0 ? body.slice(configStart) : body;
 
   return new RegExp(`\\b${identifier}\\s*(?::|,|})`).test(configBody);
+};
+
+const configReferencesPropertyValue = (body: string | null, property: string, value: string): boolean => {
+  if (!body) return false;
+
+  const configStart = body.indexOf("betterFeedbackConfig");
+  const configBody = configStart >= 0 ? body.slice(configStart) : body;
+
+  return new RegExp(`\\b${property}\\s*:\\s*${value}\\b`).test(configBody);
 };
 
 const storageIsConfigured = (body: string): boolean =>
