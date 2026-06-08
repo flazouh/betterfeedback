@@ -404,6 +404,32 @@ export const notificationRecipients: NotificationRecipientAdapter = async () => 
   });
 });
 
+test("warns when notifications are only disabled in comments", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/notifications.ts"),
+    `import type { NotificationAdapter, NotificationRecipientAdapter } from "@betterfeedback/core";
+// export const notificationsDisabled = true;
+export const notifications: NotificationAdapter = {
+  async send() {
+    throw new Error("BetterFeedback notifications are not wired yet");
+  }
+};
+export const notificationRecipients: NotificationRecipientAdapter = async () => [];
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "warn",
+    label: "Notifications",
+    message: "notification adapter is still disabled",
+    detail: "betterfeedback/notifications.ts",
+    fix: "Wire createResendNotificationAdapter(...) or your host app notification pipeline, or export notificationsDisabled = true when email is intentionally off."
+  });
+});
+
 test("warns when enabled notifications are missing preference filtering", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));

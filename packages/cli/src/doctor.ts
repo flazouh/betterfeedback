@@ -98,6 +98,14 @@ const routeExportsName = (body: string, name: string): boolean => {
   return false;
 };
 
+const exportsBooleanConst = (body: string, name: string, value: boolean): boolean => {
+  const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedValue = value ? "true" : "false";
+  return new RegExp(
+    `(?:^|[;\\n])\\s*export\\s+const\\s+${escapedName}(?:\\s*:\\s*boolean)?\\s*=\\s*${escapedValue}\\s*(?:[;\\n]|$)`
+  ).test(body);
+};
+
 const shadcnChecks = (cwd: string): CheckResult[] => {
   const components = readComponentsJson(cwd);
 
@@ -578,7 +586,7 @@ const notificationSetupChecks = (cwd: string): CheckResult[] => {
     ];
   }
 
-  if (body.includes("notificationsDisabled") && body.includes("true")) {
+  if (exportsBooleanConst(body, "notificationsDisabled", true)) {
     return [
       {
         status: "pass",
