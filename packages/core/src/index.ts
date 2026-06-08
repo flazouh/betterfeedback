@@ -239,6 +239,8 @@ export type { ScopeMode, ScopeRef, ScopeResolution, ScopeResolver, ScopeType } f
 export { resolveScope } from "./scope";
 export type { CurrentUser, UserSnapshot, UserSnapshotField } from "./users";
 export { redactUserSnapshot, snapshotUser } from "./users";
+export type { AnonymizeBetterFeedbackUserOptions } from "./privacy";
+export { anonymizeBetterFeedbackUser } from "./privacy";
 export { createStaticPermissionAdapter, createStaticScopeResolver, createStaticUserAdapter } from "./testing";
 
 export type BetterFeedbackPackage = {

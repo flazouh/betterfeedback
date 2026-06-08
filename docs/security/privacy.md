@@ -48,5 +48,22 @@ export const betterFeedbackConfig = {
 Use `redactUserSnapshot(snapshot, fields)` when rendering, exporting, or responding to privacy
 requests. It applies the same allowlist rules as snapshot creation and preserves the user id.
 
-Deleted-user anonymization should be handled as an app-owned migration or maintenance job that
-rewrites existing BetterFeedback snapshot columns according to the app's legal policy.
+For deleted-user anonymization or privacy requests, use `anonymizeBetterFeedbackUser(data, userId)`
+inside an app-owned migration or maintenance job. It rewrites stored snapshot copies across feedback,
+votes, comments, attachments, audit actors, and nested audit `before`/`after` payloads while keeping
+ownership ids such as `voterId` and notification preference `userId` intact for permissions,
+deduplication, and audit continuity.
+
+```ts
+import { anonymizeBetterFeedbackUser } from "@betterfeedback/core";
+
+const nextData = anonymizeBetterFeedbackUser(currentData, deletedUserId, {
+  replacement: {
+    displayName: "Deleted user"
+  }
+});
+```
+
+Persist `nextData` through the host app's repository, migration, or admin job. BetterFeedback keeps
+this as a pure helper so the app still owns the database, retention policy, backups, and legal
+approval flow.
