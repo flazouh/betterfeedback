@@ -1,7 +1,7 @@
 {
   "version": "0.0.0",
   "installedAt": "2026-06-07T19:55:01.421Z",
-  "updatedAt": "2026-06-07T23:56:15.683Z",
+  "updatedAt": "2026-06-08T01:20:41.010Z",
   "schemaPrefix": "betterfeedback_",
   "mode": "single-scope",
   "features": [
@@ -87,6 +87,36 @@
       "owner": "app",
       "kind": "rate-limit-adapter",
       "hash": "sha256:5ebb1e8d147a03f03e15e069fe72b8b122716934e130c7487dac763073efbe95"
+    },
+    {
+      "path": "betterfeedback/lib/utils.ts",
+      "owner": "app",
+      "kind": "godmode-fallback-utils",
+      "hash": "sha256:ce469993394cba516d07ff4d6ec037a042443ff68cde2c905ec3acdb57663b75"
+    },
+    {
+      "path": "betterfeedback/components/ui/godmode-ui.module.css",
+      "owner": "app",
+      "kind": "godmode-fallback-ui-styles",
+      "hash": "sha256:8191e523bf926d9cd0d29f6b374935178741ba4308c0cb86d640dfd6eab67106"
+    },
+    {
+      "path": "betterfeedback/components/ui/button.tsx",
+      "owner": "app",
+      "kind": "godmode-fallback-button",
+      "hash": "sha256:015402eda21047bb110e6844b989b9f835301d07737e81feab538f41359e3abb"
+    },
+    {
+      "path": "betterfeedback/components/ui/card.tsx",
+      "owner": "app",
+      "kind": "godmode-fallback-card",
+      "hash": "sha256:899157592cf18a21757e29e7e281388758c7dc9a0eb17fb8c92a4644d4858199"
+    },
+    {
+      "path": "betterfeedback/components/feedback-widget.module.css",
+      "owner": "app",
+      "kind": "react-feedback-widget-styles",
+      "hash": "sha256:dd6dcd792828f1bdc43c1e8532dcbc70dc076bae77ea67efb61b5f65f8a0452f"
     }
   ],
   "prompts": [

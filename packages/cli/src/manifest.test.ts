@@ -29,6 +29,11 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(existsSync(join(cwd, "betterfeedback/repository.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/components/feedback-widget.module.css"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/components/ui/button.tsx"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/components/ui/card.tsx"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/components/ui/godmode-ui.module.css"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/lib/utils.ts"))).toBe(true);
   expect(existsSync(join(cwd, "betterfeedback/scope.ts"))).toBe(true);
   expect(existsSync(join(cwd, ".betterfeedback/prisma/schema.prisma"))).toBe(true);
   expect(existsSync(join(cwd, ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql"))).toBe(true);
@@ -53,7 +58,8 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(uiPrompt).toContain("BetterFeedbackWidget");
   expect(uiPrompt).toContain("components.json");
   expect(uiPrompt).toContain("Button, Card, Badge");
-  expect(uiPrompt).toContain("Godmode fallback starter");
+  expect(uiPrompt).toContain("generated Godmode fallback primitives");
+  expect(uiPrompt).toContain("betterfeedback/components/ui");
   expect(uiPrompt).toContain("packages/ui/src/components/{button,card,badge}.tsx");
   expect(uiPrompt).toContain("packages/ui/src/styles/tokens.css");
   expect(uiPrompt).toContain("packages/landing/src/styles.css");
@@ -70,6 +76,9 @@ test("writes an initial manifest and setup prompts", async () => {
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/storage.ts" && file.kind === "storage-adapter")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/route-handlers.ts" && file.kind === "next-route-handlers")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/feedback-widget.tsx" && file.kind === "react-feedback-widget")).toBe(true);
+    expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/ui/button.tsx" && file.kind === "godmode-fallback-button")).toBe(true);
+    expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/ui/card.tsx" && file.kind === "godmode-fallback-card")).toBe(true);
+    expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/ui/godmode-ui.module.css" && file.kind === "godmode-fallback-ui-styles")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === ".betterfeedback/prisma/schema.prisma" && file.kind === "prisma-schema")).toBe(true);
     expect(manifest.manifest.generatedFiles.find((file) => file.path === "betterfeedback/permissions.ts")?.hash).toStartWith("sha256:");
   }

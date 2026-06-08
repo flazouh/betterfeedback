@@ -44,6 +44,11 @@ This creates:
 - `betterfeedback/route-handlers.ts`
 - `betterfeedback/storage.ts`
 - `betterfeedback/components/feedback-widget.tsx`
+- `betterfeedback/components/feedback-widget.module.css`
+- `betterfeedback/components/ui/button.tsx`
+- `betterfeedback/components/ui/card.tsx`
+- `betterfeedback/components/ui/godmode-ui.module.css`
+- `betterfeedback/lib/utils.ts`
 - `betterfeedback/scope.ts`
 
 These files are intentionally app-owned after generation. Review and edit them like application code.
@@ -135,7 +140,10 @@ export default function SupportPanel() {
 }
 ```
 
-The wrapper is app-owned. Replace the starter component with local shadcn primitives when you want full visual fit.
+The wrapper is app-owned. Fresh installs include Godmode-shaped fallback Button/Card primitives and
+CSS modules under `betterfeedback/components/ui`, so a no-shadcn app still gets a usable product
+surface. Replace those fallback primitives with local shadcn primitives when the host app already
+has a component system.
 
 Moderator surfaces can use the same endpoint with `?moderation=1` for permission-gated lists that include hidden and deleted feedback.
 
@@ -150,10 +158,10 @@ Doctor should pass file/schema checks and warn while app-specific glue is still 
 For shadcn installs, doctor also inspects `components.json`. It checks whether local shadcn config
 is present, whether the style is `new-york`, whether Tailwind CSS and CSS variables are configured,
 and whether component aliases are complete enough for an agent to import local primitives. If
-`components.json` is missing, BetterFeedback falls back to the Godmode starter widget from the
-canonical Godmode repo root at `/Users/ace/personal/godmode` until the app owns a local UI
-implementation. Use the Godmode UI primitives, token stylesheet, landing stylesheet, and Matter
-font files as the comparison source when polishing generated fallback UI.
+`components.json` is missing, BetterFeedback uses the generated Godmode fallback primitives from
+`betterfeedback/components/ui` until the app owns a local UI implementation. Use the canonical
+Godmode repo root at `/Users/ace/personal/godmode` as the comparison source when polishing fallback
+UI: Godmode UI primitives, token stylesheet, landing stylesheet, and Matter font files.
 
 Doctor also checks whether `app/api/betterfeedback/feedback/route.ts` or the `src/app` equivalent
 is mounted and re-exports `GET`, `POST`, `PUT`, `PATCH`, and `runtime`.

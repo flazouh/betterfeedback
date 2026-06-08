@@ -1,0 +1,208 @@
+.button,
+.card {
+  --bf-radius: var(--radius, 8px);
+  --bf-background: var(--background, #f7f4ff);
+  --bf-foreground: var(--foreground, #111113);
+  --bf-card: var(--card, #fbf9ff);
+  --bf-card-foreground: var(--card-foreground, #0d0d0d);
+  --bf-primary: var(--primary, #171719);
+  --bf-primary-foreground: var(--primary-foreground, #fbf9ff);
+  --bf-secondary: var(--secondary, #ede9f7);
+  --bf-secondary-foreground: var(--secondary-foreground, #171719);
+  --bf-muted: var(--muted, #f1eef8);
+  --bf-muted-foreground: var(--muted-foreground, #696574);
+  --bf-accent: var(--accent, #ede9f7);
+  --bf-accent-foreground: var(--accent-foreground, #0d0d0d);
+  --bf-destructive: var(--destructive, #b42318);
+  --bf-destructive-foreground: var(--destructive-foreground, #ffffff);
+  --bf-border: var(--border, #ded8ea);
+  --bf-input: var(--input, #ded8ea);
+  --bf-ring: var(--ring, #a9c2ff);
+  --bf-font-sans: var(--font-sans, "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
+  --bf-font-display: var(--font-display, "Matter", "Inter", ui-sans-serif, system-ui, sans-serif);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 8px;
+  border: 0;
+  border-radius: calc(var(--bf-radius) - 4px);
+  outline: none;
+  white-space: nowrap;
+  cursor: pointer;
+  font-family: var(--bf-font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+}
+
+.button:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bf-ring) 50%, transparent);
+}
+
+.button:disabled {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+.variant_default {
+  background: var(--bf-primary);
+  color: var(--bf-primary-foreground);
+}
+
+.variant_default:hover {
+  background: color-mix(in srgb, var(--bf-primary) 90%, transparent);
+}
+
+.variant_destructive {
+  background: var(--bf-destructive);
+  color: var(--bf-destructive-foreground);
+}
+
+.variant_destructive:hover {
+  background: color-mix(in srgb, var(--bf-destructive) 90%, transparent);
+}
+
+.variant_outline {
+  border: 1px solid var(--bf-border);
+  background: var(--bf-background);
+  color: var(--bf-foreground);
+  box-shadow: 0 1px 2px rgba(13, 13, 13, 0.04);
+}
+
+.variant_outline:hover,
+.variant_ghost:hover {
+  background: var(--bf-accent);
+  color: var(--bf-accent-foreground);
+}
+
+.variant_secondary {
+  background: var(--bf-secondary);
+  color: var(--bf-secondary-foreground);
+}
+
+.variant_secondary:hover {
+  background: color-mix(in srgb, var(--bf-secondary) 80%, transparent);
+}
+
+.variant_ghost,
+.variant_link {
+  background: transparent;
+  color: var(--bf-foreground);
+}
+
+.variant_link {
+  text-underline-offset: 4px;
+}
+
+.variant_link:hover {
+  text-decoration: underline;
+}
+
+.size_default {
+  min-height: 36px;
+  padding: 8px 16px;
+}
+
+.size_xs {
+  min-height: 24px;
+  gap: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.size_sm {
+  min-height: 32px;
+  gap: 6px;
+  padding: 6px 12px;
+}
+
+.size_lg {
+  min-height: 40px;
+  padding: 10px 24px;
+}
+
+.size_icon,
+.size_icon_xs,
+.size_icon_sm,
+.size_icon_lg {
+  padding: 0;
+}
+
+.size_icon {
+  width: 36px;
+  height: 36px;
+}
+
+.size_icon_xs {
+  width: 24px;
+  height: 24px;
+}
+
+.size_icon_sm {
+  width: 32px;
+  height: 32px;
+}
+
+.size_icon_lg {
+  width: 40px;
+  height: 40px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  border-radius: calc(var(--bf-radius) + 4px);
+  padding-block: 24px;
+  background: var(--bf-card);
+  color: var(--bf-card-foreground);
+  font-family: var(--bf-font-sans);
+  box-shadow: 0 1px 3px rgba(13, 13, 13, 0.08), 0 1px 2px rgba(13, 13, 13, 0.04);
+}
+
+.cardHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-inline: 24px;
+}
+
+.cardHeader:has(.cardAction) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--bf-font-display);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.cardDescription {
+  color: var(--bf-muted-foreground);
+  font-size: 14px;
+}
+
+.cardAction {
+  grid-column-start: 2;
+  grid-row: 1 / span 2;
+  align-self: start;
+  justify-self: end;
+}
+
+.cardContent {
+  padding-inline: 24px;
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  padding-inline: 24px;
+}

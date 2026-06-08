@@ -281,18 +281,740 @@ export const PATCH = handlers.PATCH;
 `
   },
   {
+    path: "betterfeedback/lib/utils.ts",
+    kind: "godmode-fallback-utils",
+    body: `export const cn = (...inputs: Array<string | false | null | undefined>): string =>
+  inputs.filter(Boolean).join(" ");
+`
+  },
+  {
+    path: "betterfeedback/components/ui/godmode-ui.module.css",
+    kind: "godmode-fallback-ui-styles",
+    body: `.button,
+.card {
+  --bf-radius: var(--radius, 8px);
+  --bf-background: var(--background, #f7f4ff);
+  --bf-foreground: var(--foreground, #111113);
+  --bf-card: var(--card, #fbf9ff);
+  --bf-card-foreground: var(--card-foreground, #0d0d0d);
+  --bf-primary: var(--primary, #171719);
+  --bf-primary-foreground: var(--primary-foreground, #fbf9ff);
+  --bf-secondary: var(--secondary, #ede9f7);
+  --bf-secondary-foreground: var(--secondary-foreground, #171719);
+  --bf-muted: var(--muted, #f1eef8);
+  --bf-muted-foreground: var(--muted-foreground, #696574);
+  --bf-accent: var(--accent, #ede9f7);
+  --bf-accent-foreground: var(--accent-foreground, #0d0d0d);
+  --bf-destructive: var(--destructive, #b42318);
+  --bf-destructive-foreground: var(--destructive-foreground, #ffffff);
+  --bf-border: var(--border, #ded8ea);
+  --bf-input: var(--input, #ded8ea);
+  --bf-ring: var(--ring, #a9c2ff);
+  --bf-font-sans: var(--font-sans, "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
+  --bf-font-display: var(--font-display, "Matter", "Inter", ui-sans-serif, system-ui, sans-serif);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 8px;
+  border: 0;
+  border-radius: calc(var(--bf-radius) - 4px);
+  outline: none;
+  white-space: nowrap;
+  cursor: pointer;
+  font-family: var(--bf-font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+}
+
+.button:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bf-ring) 50%, transparent);
+}
+
+.button:disabled {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+.variant_default {
+  background: var(--bf-primary);
+  color: var(--bf-primary-foreground);
+}
+
+.variant_default:hover {
+  background: color-mix(in srgb, var(--bf-primary) 90%, transparent);
+}
+
+.variant_destructive {
+  background: var(--bf-destructive);
+  color: var(--bf-destructive-foreground);
+}
+
+.variant_destructive:hover {
+  background: color-mix(in srgb, var(--bf-destructive) 90%, transparent);
+}
+
+.variant_outline {
+  border: 1px solid var(--bf-border);
+  background: var(--bf-background);
+  color: var(--bf-foreground);
+  box-shadow: 0 1px 2px rgba(13, 13, 13, 0.04);
+}
+
+.variant_outline:hover,
+.variant_ghost:hover {
+  background: var(--bf-accent);
+  color: var(--bf-accent-foreground);
+}
+
+.variant_secondary {
+  background: var(--bf-secondary);
+  color: var(--bf-secondary-foreground);
+}
+
+.variant_secondary:hover {
+  background: color-mix(in srgb, var(--bf-secondary) 80%, transparent);
+}
+
+.variant_ghost,
+.variant_link {
+  background: transparent;
+  color: var(--bf-foreground);
+}
+
+.variant_link {
+  text-underline-offset: 4px;
+}
+
+.variant_link:hover {
+  text-decoration: underline;
+}
+
+.size_default {
+  min-height: 36px;
+  padding: 8px 16px;
+}
+
+.size_xs {
+  min-height: 24px;
+  gap: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.size_sm {
+  min-height: 32px;
+  gap: 6px;
+  padding: 6px 12px;
+}
+
+.size_lg {
+  min-height: 40px;
+  padding: 10px 24px;
+}
+
+.size_icon,
+.size_icon_xs,
+.size_icon_sm,
+.size_icon_lg {
+  padding: 0;
+}
+
+.size_icon {
+  width: 36px;
+  height: 36px;
+}
+
+.size_icon_xs {
+  width: 24px;
+  height: 24px;
+}
+
+.size_icon_sm {
+  width: 32px;
+  height: 32px;
+}
+
+.size_icon_lg {
+  width: 40px;
+  height: 40px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  border-radius: calc(var(--bf-radius) + 4px);
+  padding-block: 24px;
+  background: var(--bf-card);
+  color: var(--bf-card-foreground);
+  font-family: var(--bf-font-sans);
+  box-shadow: 0 1px 3px rgba(13, 13, 13, 0.08), 0 1px 2px rgba(13, 13, 13, 0.04);
+}
+
+.cardHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-inline: 24px;
+}
+
+.cardHeader:has(.cardAction) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--bf-font-display);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.cardDescription {
+  color: var(--bf-muted-foreground);
+  font-size: 14px;
+}
+
+.cardAction {
+  grid-column-start: 2;
+  grid-row: 1 / span 2;
+  align-self: start;
+  justify-self: end;
+}
+
+.cardContent {
+  padding-inline: 24px;
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  padding-inline: 24px;
+}
+`
+  },
+  {
+    path: "betterfeedback/components/ui/button.tsx",
+    kind: "godmode-fallback-button",
+    body: `import * as React from "react";
+import { cn } from "../../lib/utils";
+import styles from "./godmode-ui.module.css";
+
+export type ButtonVariant = "default" | "destructive" | "outline" | "secondary" | "ghost" | "link";
+export type ButtonSize = "default" | "xs" | "sm" | "lg" | "icon" | "icon-xs" | "icon-sm" | "icon-lg";
+
+export type ButtonProps = React.ComponentProps<"button"> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  asChild?: boolean;
+};
+
+type SlottedChildProps = React.HTMLAttributes<HTMLElement> & {
+  "data-slot"?: string;
+  "data-variant"?: string;
+  "data-size"?: string;
+};
+
+const sizeClassBySize: Record<ButtonSize, string | undefined> = {
+  default: styles.size_default,
+  xs: styles.size_xs,
+  sm: styles.size_sm,
+  lg: styles.size_lg,
+  icon: styles.size_icon,
+  "icon-xs": styles.size_icon_xs,
+  "icon-sm": styles.size_icon_sm,
+  "icon-lg": styles.size_icon_lg
+};
+
+const variantClassByVariant: Record<ButtonVariant, string | undefined> = {
+  default: styles.variant_default,
+  destructive: styles.variant_destructive,
+  outline: styles.variant_outline,
+  secondary: styles.variant_secondary,
+  ghost: styles.variant_ghost,
+  link: styles.variant_link
+};
+
+export const Button = ({
+  className,
+  variant = "default",
+  size = "default",
+  asChild = false,
+  children,
+  ...props
+}: ButtonProps) => {
+  const buttonClassName = cn(styles.button, variantClassByVariant[variant], sizeClassBySize[size], className);
+
+  if (asChild && React.isValidElement<SlottedChildProps>(children)) {
+    return React.cloneElement(children, {
+      ...props,
+      "data-slot": "button",
+      "data-variant": variant,
+      "data-size": size,
+      className: cn(buttonClassName, children.props.className)
+    });
+  }
+
+  return (
+    <button
+      data-slot="button"
+      data-variant={variant}
+      data-size={size}
+      className={buttonClassName}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+};
+`
+  },
+  {
+    path: "betterfeedback/components/ui/card.tsx",
+    kind: "godmode-fallback-card",
+    body: `import * as React from "react";
+import { cn } from "../../lib/utils";
+import styles from "./godmode-ui.module.css";
+
+export type CardProps = React.ComponentProps<"div"> & {
+  asChild?: boolean;
+};
+
+type SlottedChildProps = React.HTMLAttributes<HTMLElement> & {
+  "data-slot"?: string;
+};
+
+export const Card = ({ className, asChild = false, children, ...props }: CardProps) => {
+  const cardClassName = cn(styles.card, className);
+
+  if (asChild && React.isValidElement<SlottedChildProps>(children)) {
+    return React.cloneElement(children, {
+      ...props,
+      "data-slot": "card",
+      className: cn(cardClassName, children.props.className)
+    });
+  }
+
+  return (
+    <div data-slot="card" className={cardClassName} {...props}>
+      {children}
+    </div>
+  );
+};
+
+export const CardHeader = ({ className, ...props }: React.ComponentProps<"div">) => (
+  <div data-slot="card-header" className={cn(styles.cardHeader, className)} {...props} />
+);
+
+export const CardTitle = ({ className, ...props }: React.ComponentProps<"div">) => (
+  <div data-slot="card-title" className={cn(styles.cardTitle, className)} {...props} />
+);
+
+export const CardDescription = ({ className, ...props }: React.ComponentProps<"div">) => (
+  <div data-slot="card-description" className={cn(styles.cardDescription, className)} {...props} />
+);
+
+export const CardAction = ({ className, ...props }: React.ComponentProps<"div">) => (
+  <div data-slot="card-action" className={cn(styles.cardAction, className)} {...props} />
+);
+
+export const CardContent = ({ className, ...props }: React.ComponentProps<"div">) => (
+  <div data-slot="card-content" className={cn(styles.cardContent, className)} {...props} />
+);
+
+export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">) => (
+  <div data-slot="card-footer" className={cn(styles.cardFooter, className)} {...props} />
+);
+`
+  },
+  {
+    path: "betterfeedback/components/feedback-widget.module.css",
+    kind: "react-feedback-widget-styles",
+    body: `.widget {
+  max-width: 680px;
+}
+
+.section,
+.content,
+.form,
+.itemBody,
+.comments,
+.commentForm {
+  display: grid;
+}
+
+.section,
+.content {
+  gap: 16px;
+}
+
+.form {
+  gap: 10px;
+}
+
+.field {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--input, #ded8ea);
+  border-radius: calc(var(--radius, 8px) - 4px);
+  padding: 9px 12px;
+  background: var(--background, #f7f4ff);
+  color: var(--foreground, #111113);
+  outline: none;
+  font: inherit;
+  font-size: 14px;
+}
+
+.field:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring, #a9c2ff) 50%, transparent);
+}
+
+.textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.error {
+  margin: 0;
+  border-radius: var(--radius, 8px);
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--destructive, #b42318) 12%, transparent);
+  color: var(--destructive, #b42318);
+  font-size: 13px;
+}
+
+.muted {
+  margin: 0;
+  color: var(--muted-foreground, #696574);
+  font-size: 13px;
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 12px;
+  border-radius: var(--radius, 8px);
+  padding: 12px;
+  background: var(--muted, #f1eef8);
+}
+
+.score {
+  display: grid;
+  grid-template-columns: 24px 1fr 24px;
+  gap: 4px;
+  align-items: center;
+  justify-items: center;
+  border-radius: var(--radius, 8px);
+  padding: 6px;
+  background: var(--background, #f7f4ff);
+  color: var(--foreground, #111113);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.clearVote {
+  grid-column: 1 / -1;
+}
+
+.itemBody {
+  gap: 8px;
+  min-width: 0;
+}
+
+.itemHeading {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.itemHeading h3,
+.itemBody p {
+  margin: 0;
+}
+
+.itemHeading h3 {
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.status {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 3px 7px;
+  background: var(--background, #f7f4ff);
+  color: var(--muted-foreground, #696574);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.description {
+  color: var(--foreground, #111113);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted-foreground, #696574);
+  font-size: 12px;
+}
+
+.comments {
+  gap: 6px;
+}
+
+.comment {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  border-left: 2px solid var(--border, #ded8ea);
+  padding-left: 8px;
+  color: var(--foreground, #111113);
+  font-size: 13px;
+}
+
+.comment span:last-child {
+  color: var(--muted-foreground, #696574);
+  font-size: 11px;
+}
+
+.commentForm {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .item {
+    grid-template-columns: 1fr;
+  }
+
+  .score {
+    grid-template-columns: 28px 48px 28px auto;
+    justify-content: start;
+    width: fit-content;
+  }
+
+  .clearVote {
+    grid-column: auto;
+  }
+
+  .commentForm {
+    grid-template-columns: 1fr;
+  }
+}
+`
+  },
+  {
     path: "betterfeedback/components/feedback-widget.tsx",
     kind: "react-feedback-widget",
     body: `"use client";
 
-import { FeedbackWidget } from "@betterfeedback/react";
+import { useState, type FormEvent } from "react";
+import { useBetterFeedback } from "@betterfeedback/react";
+import { Button } from "./ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import styles from "./feedback-widget.module.css";
 
-export const BetterFeedbackWidget = () => (
-  <FeedbackWidget
-    title="Feedback"
-    description="Share bugs, ideas, and product requests."
-  />
-);
+const statusLabels: Record<string, string> = {
+  status_new: "Under review",
+  status_planned: "Planned",
+  status_in_progress: "In progress",
+  status_shipped: "Shipped",
+  status_closed: "Closed"
+};
+
+export const BetterFeedbackWidget = () => {
+  const state = useBetterFeedback();
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [commentBodies, setCommentBodies] = useState<Record<string, string>>({});
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const ok = await state.submit({
+      title,
+      ...(description.trim() ? { description: description.trim() } : {})
+    });
+
+    if (ok) {
+      setTitle("");
+      setDescription("");
+    }
+  };
+
+  const onCommentSubmit = async (event: FormEvent<HTMLFormElement>, feedbackId: string) => {
+    event.preventDefault();
+    const body = commentBodies[feedbackId]?.trim();
+
+    if (!body) {
+      return;
+    }
+
+    const ok = await state.comment({ feedbackId, body });
+
+    if (ok) {
+      setCommentBodies((current) => ({ ...current, [feedbackId]: "" }));
+    }
+  };
+
+  return (
+    <Card className={styles.widget}>
+      <section aria-labelledby="betterfeedback-title" className={styles.section}>
+        <CardHeader>
+          <div>
+            <CardTitle id="betterfeedback-title">Feedback</CardTitle>
+            <CardDescription>Share bugs, ideas, and product requests.</CardDescription>
+          </div>
+        </CardHeader>
+
+        <CardContent className={styles.content}>
+          <form className={styles.form} onSubmit={onSubmit}>
+            <input
+              className={styles.field}
+              aria-label="Feedback title"
+              required
+              minLength={1}
+              value={title}
+              onChange={(event) => setTitle(event.currentTarget.value)}
+              placeholder="Short title"
+            />
+            <textarea
+              className={[styles.field, styles.textarea].join(" ")}
+              aria-label="Feedback description"
+              value={description}
+              onChange={(event) => setDescription(event.currentTarget.value)}
+              placeholder="What happened, or what should improve?"
+            />
+            <Button type="submit" disabled={state.submitting}>
+              {state.submitting ? "Sending..." : "Send feedback"}
+            </Button>
+          </form>
+
+          {state.error ? (
+            <p className={styles.error} role="alert">
+              {state.error.message}
+            </p>
+          ) : null}
+
+          {state.loading ? <p className={styles.muted}>Loading feedback...</p> : null}
+
+          {!state.loading && state.feedback.length === 0 ? <p className={styles.muted}>No feedback yet.</p> : null}
+
+          {state.feedback.length > 0 ? (
+            <ul className={styles.list}>
+              {state.feedback.map((item) => (
+                <li className={styles.item} key={item.id}>
+                  <div className={styles.score}>
+                    <Button
+                      type="button"
+                      variant={item.currentUserVote === 1 ? "default" : "secondary"}
+                      size="icon-xs"
+                      aria-label={"Upvote " + item.title}
+                      aria-pressed={item.currentUserVote === 1}
+                      onClick={() => void state.vote({ feedbackId: item.id, value: 1 })}
+                    >
+                      +
+                    </Button>
+                    <span aria-label={String(item.score) + " score"}>{item.score}</span>
+                    <Button
+                      type="button"
+                      variant={item.currentUserVote === -1 ? "default" : "secondary"}
+                      size="icon-xs"
+                      aria-label={"Downvote " + item.title}
+                      aria-pressed={item.currentUserVote === -1}
+                      onClick={() => void state.vote({ feedbackId: item.id, value: -1 })}
+                    >
+                      -
+                    </Button>
+                    {item.currentUserVote !== null ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        className={styles.clearVote}
+                        aria-label={"Clear vote for " + item.title}
+                        onClick={() => void state.vote({ feedbackId: item.id, value: null })}
+                      >
+                        Clear
+                      </Button>
+                    ) : null}
+                  </div>
+
+                  <div className={styles.itemBody}>
+                    <div className={styles.itemHeading}>
+                      <h3>{item.title}</h3>
+                      <span className={styles.status}>{statusLabels[item.statusId] ?? item.statusId}</span>
+                    </div>
+                    {item.description ? <p className={styles.description}>{item.description}</p> : null}
+                    <div className={styles.meta}>
+                      <span>{item.author?.displayName ?? "Anonymous"}</span>
+                      <span>{item.commentCount} comments</span>
+                      {item.lockedAt ? <span>Locked</span> : null}
+                    </div>
+
+                    <div className={styles.comments} aria-label={"Comments for " + item.title}>
+                      {(state.commentsByFeedbackId[item.id] ?? []).map((comment) => (
+                        <p className={styles.comment} key={comment.id}>
+                          <span>{comment.body}</span>
+                          <span>{comment.author?.displayName ?? "Anonymous"}</span>
+                        </p>
+                      ))}
+                    </div>
+
+                    {item.lockedAt ? (
+                      <p className={styles.muted}>Comments are locked.</p>
+                    ) : (
+                      <form
+                        className={styles.commentForm}
+                        aria-label={"Comment on " + item.title}
+                        onSubmit={(event) => void onCommentSubmit(event, item.id)}
+                      >
+                        <input
+                          className={styles.field}
+                          aria-label={"Comment for " + item.title}
+                          value={commentBodies[item.id] ?? ""}
+                          onChange={(event) => {
+                            const value = event.currentTarget.value;
+                            setCommentBodies((current) => ({ ...current, [item.id]: value }));
+                          }}
+                          placeholder="Add a comment"
+                        />
+                        <Button type="submit" variant="secondary" size="sm">
+                          Comment
+                        </Button>
+                      </form>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </CardContent>
+      </section>
+    </Card>
+  );
+};
 `
   },
   {
@@ -378,8 +1100,8 @@ Agent task:
 2. Render it inside an authenticated product page, settings page, command menu panel, or support drawer.
 3. If \`components.json\` exists, read its shadcn aliases, Tailwind CSS path, style, and CSS-variable mode.
 4. Prefer this app's local shadcn primitives, especially Button, Card, Badge, and the local \`cn\` utility. Match local spacing, typography, colors, radius, focus states, and dark-mode strategy.
-5. If no shadcn setup exists, keep the Godmode fallback starter from \`@betterfeedback/react\`, derived from the canonical Godmode repo root at \`/Users/ace/personal/godmode\`. Use \`packages/extension/components.json\` for shadcn setup, \`packages/ui/src/components/{button,card,badge}.tsx\` for primitive geometry, \`packages/ui/src/styles/tokens.css\` for tokens, and \`packages/landing/src/styles.css\` plus \`packages/landing/public/fonts/Matter-*.woff2\` for the landing typography until the app has its own component system.
-6. Keep the component app-owned. It may use \`@betterfeedback/react\` headless hooks or the starter \`FeedbackWidget\`, but local edits belong to this app.
+5. If no shadcn setup exists, keep the generated Godmode fallback primitives in \`betterfeedback/components/ui\`. They are derived from the canonical Godmode repo root at \`/Users/ace/personal/godmode\`: use \`packages/extension/components.json\` for shadcn setup, \`packages/ui/src/components/{button,card,badge}.tsx\` for primitive geometry, \`packages/ui/src/styles/tokens.css\` for tokens, and \`packages/landing/src/styles.css\` plus \`packages/landing/public/fonts/Matter-*.woff2\` for the landing typography until the app has its own component system.
+6. Keep the component app-owned. It may use \`@betterfeedback/react\` headless hooks, the generated fallback primitives, or local shadcn primitives, but local edits belong to this app.
 7. Verify the UI can list feedback and submit a new item against \`/api/betterfeedback/feedback\`.
 
 Constraints:
