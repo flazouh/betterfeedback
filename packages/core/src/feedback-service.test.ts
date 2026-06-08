@@ -13,6 +13,8 @@ import {
   markFeedbackDuplicate,
   mergeFeedback,
   moderateFeedback,
+  runBetterFeedbackExport,
+  runBetterFeedbackImportDryRun,
   setNotificationPreference,
   voteFeedback,
   type FeedbackServiceConfig
@@ -36,6 +38,153 @@ const createConfig = (
   }),
   permissions: createStaticPermissionAdapter({ allow: true }),
   ...overrides
+});
+
+test("runs exports through permission checks and records audit activity", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const permissionCalls: unknown[] = [];
+  const result = await runBetterFeedbackExport(
+    createConfig({
+      repository,
+      permissions: async (user, action, resource, ctx) => {
+        permissionCalls.push({ user, action, resource, ctx });
+        return { allow: true };
+      }
+    }),
+    {
+      data: repository.data,
+      generatedAt: "2026-06-08T01:00:00.000Z",
+      includeAttachmentUrls: true,
+      snapshotFields: ["id", "displayName"]
+    },
+    { requestId: "req_export" }
+  );
+
+  expect(result.ok).toBe(true);
+  expect(permissionCalls).toMatchObject([
+    {
+      action: "export.run",
+      resource: {
+        type: "export",
+        id: "export",
+        metadata: {
+          operation: "export",
+          includeAttachmentUrls: true,
+          snapshotFields: ["id", "displayName"]
+        }
+      },
+      ctx: {
+        requestId: "req_export"
+      }
+    }
+  ]);
+
+  if (!result.ok) return;
+
+  expect(result.payload).toMatchObject({
+    format: "betterfeedback.export",
+    generatedAt: "2026-06-08T01:00:00.000Z",
+    redaction: {
+      snapshotFields: ["id", "displayName"],
+      attachmentUrlsIncluded: true
+    }
+  });
+  expect(repository.data.activity).toHaveLength(1);
+  expect(repository.data.activity[0]).toMatchObject({
+    name: "export.created",
+    resource: { type: "export" },
+    actor: { id: "user_1", displayName: "Ada", email: "ada@example.com" },
+    after: {
+      counts: expect.objectContaining({ boards: 1, statuses: 1 }),
+      redaction: {
+        snapshotFields: ["id", "displayName"],
+        attachmentUrlsIncluded: true
+      }
+    }
+  });
+});
+
+test("fails closed when export permission is denied", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const result = await runBetterFeedbackExport(
+    createConfig({
+      repository,
+      permissions: createStaticPermissionAdapter({ allow: false, reason: "auditors-only" })
+    }),
+    { data: repository.data }
+  );
+
+  expect(result).toMatchObject({
+    ok: false,
+    reason: "permission_denied",
+    detail: { allow: false, reason: "permission_denied", detail: "auditors-only" }
+  });
+  expect(repository.data.activity).toEqual([]);
+});
+
+test("runs import dry-runs through permission checks and records audit activity", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const exported = await runBetterFeedbackExport(
+    createConfig({ repository }),
+    { data: repository.data, generatedAt: "2026-06-08T01:00:00.000Z" }
+  );
+
+  expect(exported.ok).toBe(true);
+  if (!exported.ok) return;
+
+  const importRepository = new InMemoryBetterFeedbackRepository();
+  const permissionCalls: unknown[] = [];
+  const result = await runBetterFeedbackImportDryRun(
+    createConfig({
+      repository: importRepository,
+      permissions: async (user, action, resource, ctx) => {
+        permissionCalls.push({ user, action, resource, ctx });
+        return { allow: true };
+      }
+    }),
+    {
+      payload: exported.payload,
+      existing: importRepository.data
+    },
+    { requestId: "req_import" }
+  );
+
+  expect(result.ok).toBe(true);
+  expect(permissionCalls).toMatchObject([
+    {
+      action: "export.run",
+      resource: {
+        type: "export",
+        id: "import_dry_run",
+        metadata: {
+          operation: "import_dry_run",
+          attachmentUrlsIncluded: false,
+          snapshotFields: ["id"]
+        }
+      },
+      ctx: {
+        requestId: "req_import"
+      }
+    }
+  ]);
+
+  if (!result.ok) return;
+
+  expect(result.report.counts.boards).toBe(1);
+  expect(importRepository.data.activity).toHaveLength(1);
+  expect(importRepository.data.activity[0]).toMatchObject({
+    name: "import.dry_run",
+    resource: { type: "import" },
+    actor: { id: "user_1" },
+    after: {
+      ok: true,
+      counts: expect.objectContaining({ boards: 1, statuses: 1 }),
+      redaction: {
+        snapshotFields: ["id"],
+        attachmentUrlsIncluded: false
+      }
+    }
+  });
 });
 
 test("creates feedback with an author snapshot and activity event", async () => {

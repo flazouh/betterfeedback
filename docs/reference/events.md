@@ -13,7 +13,7 @@ type ActivityEvent = {
   name: ActivityEventName;
   actor?: UserSnapshot;
   resource: {
-    type: "board" | "feedback" | "vote" | "comment" | "attachment" | "notification" | "export";
+    type: "board" | "feedback" | "vote" | "comment" | "attachment" | "notification" | "export" | "import";
     id: string;
   };
   scope?: ScopeRef;
@@ -57,6 +57,7 @@ Rules:
 | `attachment.created` | `attachment` | Attachment metadata is created after validation and storage adapter setup. |
 | `notification.preference_changed` | `notification` | A user changes an item or board notification preference. |
 | `export.created` | `export` | An app-owned export flow creates an export payload. |
+| `import.dry_run` | `import` | An app-owned import flow validates an export payload before applying data anywhere. |
 
 ## Notification Events
 

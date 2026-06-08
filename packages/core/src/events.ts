@@ -18,10 +18,11 @@ export type ActivityEventName =
   | "comment.deleted"
   | "attachment.created"
   | "notification.preference_changed"
-  | "export.created";
+  | "export.created"
+  | "import.dry_run";
 
 export type ActivityResourceRef = {
-  type: "board" | "feedback" | "vote" | "comment" | "attachment" | "notification" | "export";
+  type: "board" | "feedback" | "vote" | "comment" | "attachment" | "notification" | "export" | "import";
   id: string;
 };
 
@@ -36,4 +37,3 @@ export type ActivityEvent = {
   metadata?: Record<string, unknown>;
   createdAt: string;
 };
-

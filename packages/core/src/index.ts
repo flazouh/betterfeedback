@@ -71,6 +71,10 @@ export type {
   ListCommentsResult,
   ListFeedbackResult,
   ModerateFeedbackResult,
+  RunBetterFeedbackExportInput,
+  RunBetterFeedbackExportResult,
+  RunBetterFeedbackImportDryRunInput,
+  RunBetterFeedbackImportDryRunResult,
   SetNotificationPreferenceResult,
   VoteFeedbackResult
 } from "./feedback-service";
@@ -88,6 +92,8 @@ export {
   markFeedbackDuplicate,
   mergeFeedback,
   moderateFeedback,
+  runBetterFeedbackExport,
+  runBetterFeedbackImportDryRun,
   setNotificationPreference,
   voteFeedback
 } from "./feedback-service";

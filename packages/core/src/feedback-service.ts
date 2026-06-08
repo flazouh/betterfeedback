@@ -26,13 +26,20 @@ import type {
 } from "./domain";
 import type { PermissionAction, PermissionEvaluation, PermissionResource } from "./permissions";
 import { evaluatePermission } from "./permissions";
-import type { BetterFeedbackRepository } from "./repository";
+import type { BetterFeedbackData, BetterFeedbackRepository } from "./repository";
 import type { RequestContext } from "./context";
-import type { ScopeResolution } from "./scope";
+import type { ScopeRef, ScopeResolution } from "./scope";
 import { resolveScope } from "./scope";
 import type { ActivityEventName } from "./events";
 import type { CurrentUser } from "./users";
 import { snapshotUser } from "./users";
+import {
+  dryRunImportBetterFeedbackData,
+  exportBetterFeedbackData,
+  type BetterFeedbackExportPayload,
+  type ExportBetterFeedbackDataOptions,
+  type ImportDryRunReport
+} from "./import-export";
 
 export type FeedbackServiceConfig = BetterFeedbackConfig & {
   repository: BetterFeedbackRepository;
@@ -207,6 +214,24 @@ export type SetNotificationPreferenceResult =
       }
     >;
 
+export type RunBetterFeedbackExportInput = ExportBetterFeedbackDataOptions & {
+  data: BetterFeedbackData;
+};
+
+export type RunBetterFeedbackExportResult =
+  | { ok: true; payload: BetterFeedbackExportPayload }
+  | Extract<FeedbackServiceFailure, { reason: "scope_resolution_failed" | "permission_denied" }>;
+
+export type RunBetterFeedbackImportDryRunInput = {
+  payload: BetterFeedbackExportPayload;
+  existing?: BetterFeedbackData;
+  scope?: ScopeRef;
+};
+
+export type RunBetterFeedbackImportDryRunResult =
+  | { ok: true; report: ImportDryRunReport }
+  | Extract<FeedbackServiceFailure, { reason: "scope_resolution_failed" | "permission_denied" }>;
+
 const eventId = () => `event_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
 const snapshotFor = (config: FeedbackServiceConfig, user: CurrentUser) =>
@@ -265,6 +290,27 @@ const resourceForAttachment = (
     feedbackId: attachment.feedbackId,
     visibility: board.visibility,
     submissionMode: board.submissionMode
+  };
+
+  if (scope) {
+    resource.scope = scope;
+  }
+
+  return resource;
+};
+
+const resourceForExport = (
+  operation: "export" | "import_dry_run",
+  scope: PermissionResource["scope"],
+  metadata?: Record<string, unknown>
+): PermissionResource => {
+  const resource: PermissionResource = {
+    type: "export",
+    id: operation,
+    metadata: {
+      operation,
+      ...(metadata ?? {})
+    }
   };
 
   if (scope) {
@@ -445,6 +491,123 @@ const notify = async (
   } catch {
     // Notifications must never block feedback writes.
   }
+};
+
+export const runBetterFeedbackExport = async (
+  config: FeedbackServiceConfig,
+  input: RunBetterFeedbackExportInput,
+  ctx: RequestContext = {}
+): Promise<RunBetterFeedbackExportResult> => {
+  const scope = await resolveScope(config.mode, config.scope, ctx);
+
+  if (!scope.ok) {
+    return { ok: false, reason: "scope_resolution_failed", detail: scope };
+  }
+
+  const exportScope = input.scope ?? scope.scope ?? undefined;
+  const user = await config.currentUser(ctx);
+  const resource = resourceForExport("export", exportScope, {
+    includeAttachmentUrls: input.includeAttachmentUrls ?? false,
+    snapshotFields: input.snapshotFields ?? ["id"]
+  });
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "export.run",
+    resource,
+    { ...ctx, ...(exportScope ? { scope: exportScope } : {}) }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  const payload = exportBetterFeedbackData(input.data, {
+    ...(input.generatedAt ? { generatedAt: input.generatedAt } : {}),
+    ...(exportScope ? { scope: exportScope } : {}),
+    ...(input.snapshotFields ? { snapshotFields: input.snapshotFields } : {}),
+    ...(input.includeAttachmentUrls !== undefined ? { includeAttachmentUrls: input.includeAttachmentUrls } : {})
+  });
+  const event = eventId();
+
+  await config.repository.recordActivity({
+    id: event,
+    name: "export.created",
+    ...(user ? { actor: snapshotFor(config, user) } : {}),
+    resource: { type: "export", id: event },
+    ...(exportScope ? { scope: exportScope } : {}),
+    after: {
+      counts: {
+        boards: payload.data.boards.length,
+        statuses: payload.data.statuses.length,
+        feedback: payload.data.feedback.length,
+        comments: payload.data.comments.length,
+        votes: payload.data.votes.length,
+        attachments: payload.data.attachments.length,
+        notificationPreferences: payload.data.notificationPreferences.length,
+        activity: payload.data.activity.length
+      },
+      redaction: payload.redaction
+    },
+    createdAt: payload.generatedAt
+  });
+
+  return { ok: true, payload };
+};
+
+export const runBetterFeedbackImportDryRun = async (
+  config: FeedbackServiceConfig,
+  input: RunBetterFeedbackImportDryRunInput,
+  ctx: RequestContext = {}
+): Promise<RunBetterFeedbackImportDryRunResult> => {
+  const scope = await resolveScope(config.mode, config.scope, ctx);
+
+  if (!scope.ok) {
+    return { ok: false, reason: "scope_resolution_failed", detail: scope };
+  }
+
+  const importScope = input.scope ?? scope.scope ?? undefined;
+  const user = await config.currentUser(ctx);
+  const resource = resourceForExport("import_dry_run", importScope, {
+    attachmentUrlsIncluded: input.payload.redaction.attachmentUrlsIncluded,
+    snapshotFields: input.payload.redaction.snapshotFields
+  });
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "export.run",
+    resource,
+    { ...ctx, ...(importScope ? { scope: importScope } : {}) }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  const report = dryRunImportBetterFeedbackData(input.payload, input.existing);
+  const event = eventId();
+
+  await config.repository.recordActivity({
+    id: event,
+    name: "import.dry_run",
+    ...(user ? { actor: snapshotFor(config, user) } : {}),
+    resource: { type: "import", id: event },
+    ...(importScope ? { scope: importScope } : {}),
+    after: {
+      ok: report.ok,
+      counts: report.counts,
+      scopes: report.scopes,
+      redaction: report.redaction,
+      issues: report.issues.map((issue) => ({
+        level: issue.level,
+        code: issue.code,
+        path: issue.path
+      }))
+    },
+    createdAt: new Date().toISOString()
+  });
+
+  return { ok: true, report };
 };
 
 export const createFeedback = async (

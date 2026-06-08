@@ -20,6 +20,10 @@ preferences, and activity.
 
 ## Defaults
 
+`runBetterFeedbackExport(config, { data }, ctx)` is the production boundary for app routes and
+agents. It resolves scope, checks `export.run`, emits `export.created` activity, then returns the
+same JSON payload shape as the lower-level helper.
+
 `exportBetterFeedbackData(data)` redacts user snapshots down to `id` and removes attachment
 `uploadUrl` and `accessUrl` fields. This is intentionally stricter than runtime snapshot storage.
 
@@ -27,10 +31,11 @@ Callers may opt into additional snapshot fields or attachment URLs only when the
 already checked an explicit export permission:
 
 ```ts
-exportBetterFeedbackData(data, {
+await runBetterFeedbackExport(config, {
+  data,
   snapshotFields: ["id", "displayName"],
   includeAttachmentUrls: true
-});
+}, ctx);
 ```
 
 ## Scope Filtering
@@ -41,7 +46,11 @@ matching notification preferences, and matching activity.
 
 ## Dry Run
 
-`dryRunImportBetterFeedbackData(payload, existingData)` validates without mutating data. It reports:
+`runBetterFeedbackImportDryRun(config, { payload, existing }, ctx)` is the production boundary for
+import validation. It resolves scope, checks `export.run` for the import dry-run operation, records
+`import.dry_run` activity, then validates without mutating data.
+
+`dryRunImportBetterFeedbackData(payload, existingData)` is the lower-level pure helper. It reports:
 
 - counts for boards, statuses, feedback, comments, votes, attachments, notification preferences, and activity
 - scoped versus unscoped payload shape
@@ -66,7 +75,8 @@ betterfeedback import --csv ./feedback.csv --existing ./betterfeedback-data.json
 checked the caller's export permission.
 
 `betterfeedback import` is dry-run only in v0.1. It validates the payload and reports what would be
-imported, but applying data remains app-owned repository code.
+imported, but applying data remains app-owned repository code. Route or agent flows should call the
+service wrapper so permission and audit behavior are not skipped.
 
 ## CSV
 
