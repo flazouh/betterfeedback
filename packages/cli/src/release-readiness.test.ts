@@ -205,15 +205,24 @@ test("compatibility matrix separates generated paths from future boundaries", ()
 test("BetterAuth source notes preserve useful structural inspiration", () => {
   const readme = read("README.md");
   const notes = read("docs/research/betterauth-source-notes.md");
+  const packageJson = read("packages/test-utils/package.json");
+  const testUtilsSource = read("packages/test-utils/src/index.ts");
 
   expect(readme).toContain("docs/research/betterauth-source-notes.md");
+  expect(readme).toContain("@betterfeedback/test-utils");
+  expect(packageJson).toContain('"name": "@betterfeedback/test-utils"');
+  expect(testUtilsSource).toContain("runRepositoryContractSuite");
   expect(notes).toContain("Adapter conformance package");
+  expect(notes).toContain("@betterfeedback/test-utils");
   expect(notes).toContain("Generator API exports");
   expect(notes).toContain("Schema generate/apply split");
   expect(notes).toContain("Optional peer dependency packages");
   expect(notes).toContain("Config/path discovery");
   expect(notes).toContain("Postmortems for recurring integration traps");
   expect(notes).toContain("Real-app boundary tests");
+  expect(testUtilsSource).toContain("feedback CRUD and scope isolation");
+  expect(testUtilsSource).toContain("vote counts and current user vote state");
+  expect(testUtilsSource).toContain("attachments and soft deletion");
 });
 
 test("event reference documents every core activity event name", () => {

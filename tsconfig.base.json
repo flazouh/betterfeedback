@@ -17,6 +17,7 @@
       "@betterfeedback/next": ["packages/next/src/index.ts"],
       "@betterfeedback/react": ["packages/react/src/index.ts"],
       "@betterfeedback/cli": ["packages/cli/src/index.ts"],
+      "@betterfeedback/test-utils": ["packages/test-utils/src/index.ts"],
       "@betterfeedback/resend": ["packages/resend/src/index.ts"],
       "@betterfeedback/drizzle": ["packages/drizzle/src/index.ts"],
       "@betterfeedback/trpc": ["packages/trpc/src/index.ts"]

@@ -6,9 +6,9 @@
     { "path": "./packages/next" },
     { "path": "./packages/react" },
     { "path": "./packages/cli" },
+    { "path": "./packages/test-utils" },
     { "path": "./packages/resend" },
     { "path": "./packages/drizzle" },
     { "path": "./packages/trpc" }
   ]
 }
-

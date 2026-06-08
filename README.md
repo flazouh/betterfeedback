@@ -13,6 +13,7 @@ BetterFeedback does not send your users to a separate portal. It installs review
 - Next.js App Router route factory with `GET`, `POST`, `PUT`, `PATCH`, and `DELETE` handlers for feedback, votes, comments, attachments, and moderation.
 - Prisma/Postgres schema and migration generators with app-owned SQL artifacts.
 - Prisma repository adapter for boards, statuses, feedback, votes, comments, attachments, and activity.
+- Adapter conformance test utilities in `@betterfeedback/test-utils` for custom repository contracts.
 - React client, hook, starter widget, and generated moderation panel for feedback, voting, clear vote, comments, comment counts, headless attachment calls, and moderator triage.
 - CLI commands: `init`, `doctor`, `status`, additive `upgrade` / `upgrade --apply`, and dry-run `uninstall`, with terminal handoff prompts for coding agents.
 - Generated setup prompts for the app-specific auth, permissions, rate-limit, storage, notification, scope, route, and UI glue a coding agent should finish.
@@ -62,6 +63,7 @@ Release readiness is documented in [docs/release-checklist.md](docs/release-chec
 Import/export behavior is documented in [docs/reference/import-export.md](docs/reference/import-export.md).
 Activity events are documented in [docs/reference/events.md](docs/reference/events.md).
 BetterAuth source inspiration is captured in [docs/research/betterauth-source-notes.md](docs/research/betterauth-source-notes.md).
+Repository adapter conformance starts in `@betterfeedback/test-utils`.
 
 ## App-Owned Is The Moat
 
