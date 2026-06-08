@@ -163,6 +163,10 @@ export type GetAttachmentAccessInput = {
   attachmentId: string;
 };
 
+export type DeleteAttachmentInput = {
+  attachmentId: string;
+};
+
 export type ChangeFeedbackStatusInput = {
   feedbackId: string;
   statusId: string;

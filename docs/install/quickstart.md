@@ -99,6 +99,7 @@ export {
   POST,
   PUT,
   PATCH,
+  DELETE,
   runtime
 } from "@/betterfeedback/route-handlers";
 ```

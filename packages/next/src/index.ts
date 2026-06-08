@@ -3,6 +3,7 @@ import {
   createAttachment,
   createAuthRequired,
   createComment,
+  createDeleteAttachmentInput,
   createFeedback,
   createGetAttachmentAccessInput,
   createGetBoardInput,
@@ -15,6 +16,7 @@ import {
   decodeChangeFeedbackStatusInput,
   decodeCreateCommentInput,
   decodeCreateFeedbackInput,
+  deleteAttachment,
   decodeMarkFeedbackDuplicateInput,
   decodeMergeFeedbackInput,
   decodeModerateFeedbackInput,
@@ -30,6 +32,7 @@ import {
   mapCreateAttachmentResult,
   mapCreateCommentResult,
   mapCreateFeedbackResult,
+  mapDeleteAttachmentResult,
   mapGetBoardResult,
   mapGetAttachmentAccessResult,
   mapListBoardsResult,
@@ -83,6 +86,7 @@ export type BetterFeedbackRouteHandlers = {
   POST(request: Request): Promise<Response>;
   PUT(request: Request): Promise<Response>;
   PATCH(request: Request): Promise<Response>;
+  DELETE(request: Request): Promise<Response>;
 };
 
 const json = <T>(body: BetterFeedbackApiResponse<T>, status = 200): Response =>
@@ -351,6 +355,25 @@ export const createBetterFeedbackRouteHandlers = (
 
       const result = await voteFeedback(config, input, ctx);
       return jsonResponse(mapVoteFeedbackResult(result));
+    },
+
+    async DELETE(request) {
+      const ctx = await createContext(request, options);
+      const user = requireUser ? await config.currentUser(ctx) : undefined;
+
+      if (requireUser && !user) {
+        return jsonResponse<FeedbackAttachmentPayload>(createAuthRequired());
+      }
+
+      const url = new URL(request.url);
+      const attachmentId = url.searchParams.get("attachmentId");
+
+      if (!attachmentId) {
+        return jsonResponse<FeedbackAttachmentPayload>(createInvalidRequest("attachmentId is required."));
+      }
+
+      const result = await deleteAttachment(config, createDeleteAttachmentInput(attachmentId), ctx);
+      return jsonResponse<FeedbackAttachmentPayload>(mapDeleteAttachmentResult(result));
     }
   };
 };

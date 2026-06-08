@@ -77,7 +77,7 @@ test("warns when generated setup glue is still stubbed", () => {
     message: "BetterFeedback API route is not mounted",
     detail:
       "app/api/betterfeedback/feedback/route.ts, app/api/betterfeedback/feedback/route.tsx, src/app/api/betterfeedback/feedback/route.ts, src/app/api/betterfeedback/feedback/route.tsx",
-    fix: "Create app/api/betterfeedback/feedback/route.ts and re-export GET, POST, PUT, PATCH, and runtime from betterfeedback/route-handlers."
+    fix: "Create app/api/betterfeedback/feedback/route.ts and re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers."
   });
   expect(checks).toContainEqual({
     status: "warn",
@@ -628,7 +628,7 @@ test("passes when the Next route re-exports BetterFeedback handlers", () => {
   mkdirSync(join(cwd, "app/api/betterfeedback/feedback"), { recursive: true });
   writeFileSync(
     join(cwd, "app/api/betterfeedback/feedback/route.ts"),
-    `export { GET, POST, PUT, PATCH, runtime } from "@/betterfeedback/route-handlers";`
+    `export { GET, POST, PUT, PATCH, DELETE, runtime } from "@/betterfeedback/route-handlers";`
   );
 
   expect(runDoctorChecks(cwd)).toContainEqual({
@@ -654,6 +654,7 @@ export const GET = handlers.GET;
 export const POST = handlers.POST;
 export const PUT = handlers.PUT;
 export const PATCH = handlers.PATCH;
+export const DELETE = handlers.DELETE;
 export const runtime = "nodejs";
 `
   );
@@ -680,8 +681,8 @@ test("warns when the Next route is present but incomplete", () => {
     status: "warn",
     label: "Next route",
     message: "BetterFeedback API route is missing exports",
-    detail: "src/app/api/betterfeedback/feedback/route.ts: PUT, PATCH, runtime",
-    fix: "Re-export GET, POST, PUT, PATCH, and runtime from betterfeedback/route-handlers."
+    detail: "src/app/api/betterfeedback/feedback/route.ts: PUT, PATCH, DELETE, runtime",
+    fix: "Re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers."
   });
 });
 
@@ -694,7 +695,7 @@ test("warns when the Next route only mentions required exports in comments", () 
     join(cwd, "src/app/api/betterfeedback/feedback/route.ts"),
     `import "@/betterfeedback/route-handlers";
 
-// TODO: export { GET, POST, PUT, PATCH, runtime } from "@/betterfeedback/route-handlers";
+// TODO: export { GET, POST, PUT, PATCH, DELETE, runtime } from "@/betterfeedback/route-handlers";
 `
   );
 
@@ -702,8 +703,8 @@ test("warns when the Next route only mentions required exports in comments", () 
     status: "warn",
     label: "Next route",
     message: "BetterFeedback API route is missing exports",
-    detail: "src/app/api/betterfeedback/feedback/route.ts: GET, POST, PUT, PATCH, runtime",
-    fix: "Re-export GET, POST, PUT, PATCH, and runtime from betterfeedback/route-handlers."
+    detail: "src/app/api/betterfeedback/feedback/route.ts: GET, POST, PUT, PATCH, DELETE, runtime",
+    fix: "Re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers."
   });
 });
 

@@ -10,6 +10,9 @@ const allowedActions = new Set([
   "feedback.moderate",
   "feedback.merge",
   "feedback.delete",
+  "attachment.upload",
+  "attachment.read",
+  "attachment.delete",
   "notification.manage"
 ]);
 

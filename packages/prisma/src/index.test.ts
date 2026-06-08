@@ -4,6 +4,7 @@ import {
   createAttachment,
   createComment,
   createFeedback,
+  deleteAttachment,
   createRepositoryNotificationPreferenceAdapter,
   createStaticPermissionAdapter,
   createStaticScopeResolver,
@@ -345,6 +346,18 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
             attachment.visibility === where.visibility &&
             equalJson(attachment.scope, where.scope)
         );
+      },
+      async update(args) {
+        const input = args as { where: { id: string }; data: { visibility?: string; updatedAt?: Date } };
+        const row = attachments.find((attachment) => attachment.id === input.where.id);
+
+        if (!row) {
+          throw new Error("Attachment not found");
+        }
+
+        if (input.data.visibility) row.visibility = input.data.visibility as AttachmentRow["visibility"];
+        if (input.data.updatedAt) row.updatedAt = input.data.updatedAt;
+        return row;
       }
     },
     betterFeedbackNotificationPreference: {
@@ -712,6 +725,8 @@ test("persists attachments through the Prisma repository contract", async () => 
   });
   const listed = await listAttachments(config, { feedbackId: created.feedback.id });
   const access = await getAttachmentAccess(config, { attachmentId: "attachment_1" });
+  const deleted = await deleteAttachment(config, { attachmentId: "attachment_1" });
+  const listedAfterDelete = await listAttachments(config, { feedbackId: created.feedback.id });
 
   expect(attached).toMatchObject({
     ok: true,
@@ -727,6 +742,11 @@ test("persists attachments through the Prisma repository contract", async () => 
     ok: true,
     attachment: { accessUrl: "https://storage.test/download/feedback/feedback_1/bug.png" }
   });
+  expect(deleted).toMatchObject({
+    ok: true,
+    attachment: { id: "attachment_1", visibility: "deleted" }
+  });
+  expect(listedAfterDelete.ok && listedAfterDelete.attachments).toEqual([]);
   expect(prisma.attachments).toHaveLength(1);
 });
 

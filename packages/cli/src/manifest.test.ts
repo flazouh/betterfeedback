@@ -70,7 +70,8 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(currentUserPrompt).toContain("snapshot field redaction");
   const permissionPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/permission-adapter.md"), "utf8");
   expect(permissionPrompt).toContain("betterfeedback/permissions.ts");
-  expect(permissionPrompt).toContain("moderation.manage");
+  expect(permissionPrompt).toContain("feedback.moderate");
+  expect(permissionPrompt).toContain("attachment.delete");
   expect(permissionPrompt).toContain("Fail closed");
   expect(permissionPrompt).toContain("permission contract checks");
   expect(permissionPrompt).toContain("denied-by-default fixture");

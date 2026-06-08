@@ -26,6 +26,7 @@ The current core permission action contract is:
 | `feedback.delete` | Soft-delete feedback through moderation flows. |
 | `attachment.upload` | Create attachment metadata and host-owned upload instructions. |
 | `attachment.read` | Read attachment metadata or request a download URL. |
+| `attachment.delete` | Soft-delete attachment metadata after the host storage adapter deletes the object. |
 | `notification.manage` | Change item or board notification preferences. |
 | `export.run` | Export or import app-owned BetterFeedback data. |
 | `settings.manage` | Future board/settings management surfaces. |

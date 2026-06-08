@@ -219,12 +219,12 @@ const nextRouteChecks = (cwd: string): CheckResult[] => {
         label: "Next route",
         message: "BetterFeedback API route is not mounted",
         detail: candidates.join(", "),
-        fix: "Create app/api/betterfeedback/feedback/route.ts and re-export GET, POST, PUT, PATCH, and runtime from betterfeedback/route-handlers."
+        fix: "Create app/api/betterfeedback/feedback/route.ts and re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers."
       }
     ];
   }
 
-  const requiredExports = ["GET", "POST", "PUT", "PATCH", "runtime"];
+  const requiredExports = ["GET", "POST", "PUT", "PATCH", "DELETE", "runtime"];
   const missingExports = requiredExports.filter((name) => !routeExportsName(found.body, name));
 
   if (!found.body.includes("betterfeedback/route-handlers") && !found.body.includes("betterfeedback/route-handlers.ts")) {
@@ -234,7 +234,7 @@ const nextRouteChecks = (cwd: string): CheckResult[] => {
         label: "Next route",
         message: "BetterFeedback API route does not reference route-handlers",
         detail: found.path,
-        fix: "Re-export GET, POST, PUT, PATCH, and runtime from betterfeedback/route-handlers."
+        fix: "Re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers."
       }
     ];
   }
@@ -246,7 +246,7 @@ const nextRouteChecks = (cwd: string): CheckResult[] => {
         label: "Next route",
         message: "BetterFeedback API route is missing exports",
         detail: `${found.path}: ${missingExports.join(", ")}`,
-        fix: "Re-export GET, POST, PUT, PATCH, and runtime from betterfeedback/route-handlers."
+        fix: "Re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers."
       }
     ];
   }

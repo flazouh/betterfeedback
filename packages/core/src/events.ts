@@ -17,6 +17,7 @@ export type ActivityEventName =
   | "comment.hidden"
   | "comment.deleted"
   | "attachment.created"
+  | "attachment.deleted"
   | "notification.preference_changed"
   | "export.created"
   | "import.dry_run";

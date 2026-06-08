@@ -12,6 +12,7 @@ const allowedActions = new Set([
   "feedback.delete",
   "attachment.upload",
   "attachment.read",
+  "attachment.delete",
   "notification.manage"
 ]);
 

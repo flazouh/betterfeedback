@@ -392,7 +392,8 @@ test("PUT creates comments and GET lists comments for feedback", async () => {
   });
 });
 
-test("PUT creates attachments and GET lists attachment access through storage", async () => {
+test("PUT creates attachments GET lists access and DELETE removes through storage", async () => {
+  const storageCalls: unknown[] = [];
   const config = createConfig({
     attachments: {
       allowedContentTypes: ["image/png"],
@@ -401,15 +402,19 @@ test("PUT creates attachments and GET lists attachment access through storage", 
     },
     storage: {
       async createUpload(input: StorageUploadRequest) {
+        storageCalls.push(input);
         return {
           objectKey: `feedback/${input.feedbackId}/${input.fileName}`,
           uploadUrl: `https://storage.test/upload/${input.fileName}`
         };
       },
       async getDownloadUrl(input: StorageAccessRequest) {
+        storageCalls.push(input);
         return { url: `https://storage.test/download/${input.attachment.objectKey}` };
       },
-      async deleteObject() {}
+      async deleteObject(input) {
+        storageCalls.push(input);
+      }
     }
   });
   const handlers = createBetterFeedbackRouteHandlers(config);
@@ -441,6 +446,14 @@ test("PUT creates attachments and GET lists attachment access through storage", 
   const accessResponse = await handlers.GET(
     new Request(`https://app.test/api/betterfeedback/feedback?attachmentId=${attachmentId}`)
   );
+  const deleteResponse = await handlers.DELETE(
+    new Request(`https://app.test/api/betterfeedback/feedback?attachmentId=${attachmentId}`, {
+      method: "DELETE"
+    })
+  );
+  const listAfterDeleteResponse = await handlers.GET(
+    new Request(`https://app.test/api/betterfeedback/feedback?feedbackId=${feedbackId}&attachments=1`)
+  );
 
   expect(attachmentResponse.status).toBe(200);
   expect(attachmentBody).toMatchObject({
@@ -461,6 +474,20 @@ test("PUT creates attachments and GET lists attachment access through storage", 
     ok: true,
     data: { attachment: { id: attachmentId, accessUrl: "https://storage.test/download/feedback/feedback_1/bug.png" } }
   });
+  expect(deleteResponse.status).toBe(200);
+  expect(await json(deleteResponse)).toMatchObject({
+    ok: true,
+    data: { attachment: { id: attachmentId, visibility: "deleted" } }
+  });
+  expect(await json(listAfterDeleteResponse)).toMatchObject({
+    ok: true,
+    data: { attachments: [] }
+  });
+  expect(storageCalls).toMatchObject([
+    { feedbackId },
+    { attachment: { id: attachmentId } },
+    { attachment: { id: attachmentId } }
+  ]);
 });
 
 test("POST returns auth-required before creating feedback when user is missing", async () => {

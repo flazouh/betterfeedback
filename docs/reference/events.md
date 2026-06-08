@@ -55,6 +55,7 @@ Rules:
 | `comment.hidden` | `comment` | A future moderation flow hides or shows a comment. |
 | `comment.deleted` | `comment` | A future moderation flow soft-deletes a comment. |
 | `attachment.created` | `attachment` | Attachment metadata is created after validation and storage adapter setup. |
+| `attachment.deleted` | `attachment` | Attachment metadata is soft-deleted after the host storage adapter deletes the object. |
 | `notification.preference_changed` | `notification` | A user changes an item or board notification preference. |
 | `export.created` | `export` | An app-owned export flow creates an export payload. |
 | `import.dry_run` | `import` | An app-owned import flow validates an export payload before applying data anywhere. |

@@ -7,6 +7,7 @@ import type {
   CommentRecord,
   CreateAttachmentInput,
   CreateCommentInput,
+  DeleteAttachmentInput,
   CreateFeedbackInput,
   FeedbackItem,
   GetAttachmentAccessInput,
@@ -176,6 +177,22 @@ export type GetAttachmentAccessResult =
           | "attachment_not_found"
           | "feedback_not_found"
           | "board_not_found"
+          | "scope_resolution_failed"
+          | "permission_denied"
+          | "storage_adapter_missing";
+      }
+    >;
+
+export type DeleteAttachmentResult =
+  | { ok: true; attachment: AttachmentRecord }
+  | Extract<
+      FeedbackServiceFailure,
+      {
+        reason:
+          | "attachment_not_found"
+          | "feedback_not_found"
+          | "board_not_found"
+          | "current_user_required"
           | "scope_resolution_failed"
           | "permission_denied"
           | "storage_adapter_missing";
@@ -1725,4 +1742,84 @@ export const getAttachmentAccess = async (
       accessUrl: access.url
     }
   };
+};
+
+export const deleteAttachment = async (
+  config: FeedbackServiceConfig,
+  input: DeleteAttachmentInput,
+  ctx: RequestContext = {}
+): Promise<DeleteAttachmentResult> => {
+  const scope = await resolveScope(config.mode, config.scope, ctx);
+
+  if (!scope.ok) {
+    return { ok: false, reason: "scope_resolution_failed", detail: scope };
+  }
+
+  const attachment = await config.repository.getAttachmentById(input.attachmentId, scope.scope);
+
+  if (!attachment) {
+    return { ok: false, reason: "attachment_not_found" };
+  }
+
+  const feedback = await config.repository.getFeedbackById(attachment.feedbackId, scope.scope, {
+    includeModerated: true
+  });
+
+  if (!feedback) {
+    return { ok: false, reason: "feedback_not_found" };
+  }
+
+  const board = await config.repository.getBoardById(feedback.boardId, scope.scope);
+
+  if (!board) {
+    return { ok: false, reason: "board_not_found" };
+  }
+
+  if (!config.storage) {
+    return { ok: false, reason: "storage_adapter_missing" };
+  }
+
+  const user = await config.currentUser(ctx);
+
+  if (!user) {
+    return { ok: false, reason: "current_user_required" };
+  }
+
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "attachment.delete",
+    resourceForAttachment(attachment, feedback, board, scope.scope),
+    { ...ctx, scope: scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  await config.storage.deleteObject({
+    attachment,
+    feedback,
+    board,
+    ...(scope.scope ? { scope: scope.scope } : {}),
+    ctx
+  });
+
+  const deleted = await config.repository.deleteAttachment({
+    attachmentId: attachment.id,
+    ...(scope.scope ? { scope: scope.scope } : {})
+  });
+
+  await config.repository.recordActivity({
+    id: eventId(),
+    name: "attachment.deleted",
+    actor: snapshotFor(config, user),
+    resource: { type: "attachment", id: deleted.id },
+    ...(scope.scope ? { scope: scope.scope } : {}),
+    before: attachment,
+    after: deleted,
+    createdAt: deleted.updatedAt
+  });
+
+  return { ok: true, attachment: deleted };
 };

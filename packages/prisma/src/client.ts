@@ -1,6 +1,7 @@
 import type {
   ActivityEvent,
   AttachmentCreateRecord,
+  AttachmentDeleteRecord,
   AttachmentListQuery,
   AttachmentRecord,
   BetterFeedbackRepository,
@@ -156,6 +157,7 @@ type CommentDelegate = {
 type AttachmentDelegate = Delegate<PrismaAttachmentRow> & {
   create(args: unknown): Promise<PrismaAttachmentRow>;
   findMany(args: unknown): Promise<PrismaAttachmentRow[]>;
+  update(args: unknown): Promise<PrismaAttachmentRow>;
 };
 
 type NotificationPreferenceDelegate = Delegate<PrismaNotificationPreferenceRow> & {
@@ -726,6 +728,18 @@ export const createPrismaBetterFeedbackRepository = (
     });
 
     return row ? mapAttachment(row) : null;
+  },
+
+  async deleteAttachment(input: AttachmentDeleteRecord) {
+    const row = await prisma.betterFeedbackAttachment.update({
+      where: { id: input.attachmentId },
+      data: {
+        visibility: "deleted",
+        updatedAt: new Date()
+      }
+    });
+
+    return mapAttachment(row);
   },
 
   async setNotificationPreference(input: NotificationPreferenceSetRecord) {

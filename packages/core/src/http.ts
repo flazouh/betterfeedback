@@ -7,6 +7,7 @@ import type {
   CreateAttachmentInput,
   CreateCommentInput,
   CreateFeedbackInput,
+  DeleteAttachmentInput,
   FeedbackItem,
   GetAttachmentAccessInput,
   GetBoardInput,
@@ -27,6 +28,7 @@ import type {
   CreateAttachmentResult,
   CreateCommentResult,
   CreateFeedbackResult,
+  DeleteAttachmentResult,
   FeedbackServiceFailure,
   GetBoardResult,
   GetAttachmentAccessResult,
@@ -60,6 +62,10 @@ export const CreateAttachmentBodySchema = Schema.Struct({
   fileName: Schema.NonEmptyString,
   contentType: Schema.NonEmptyString,
   byteSize: Schema.Number
+});
+
+export const DeleteAttachmentBodySchema = Schema.Struct({
+  attachmentId: Schema.NonEmptyString
 });
 
 export const ChangeFeedbackStatusBodySchema = Schema.Struct({
@@ -96,6 +102,7 @@ export const SetNotificationPreferenceBodySchema = Schema.Struct({
 
 export type CreateFeedbackBody = Schema.Schema.Type<typeof CreateFeedbackBodySchema>;
 export type CreateAttachmentBody = Schema.Schema.Type<typeof CreateAttachmentBodySchema>;
+export type DeleteAttachmentBody = Schema.Schema.Type<typeof DeleteAttachmentBodySchema>;
 export type ChangeFeedbackStatusBody = Schema.Schema.Type<typeof ChangeFeedbackStatusBodySchema>;
 export type ModerateFeedbackBody = Schema.Schema.Type<typeof ModerateFeedbackBodySchema>;
 export type MarkFeedbackDuplicateBody = Schema.Schema.Type<typeof MarkFeedbackDuplicateBodySchema>;
@@ -371,6 +378,11 @@ export const mapGetAttachmentAccessResult = (
 ): BetterFeedbackApiResponse<FeedbackAttachmentPayload> =>
   result.ok ? { ok: true, data: { attachment: result.attachment } } : mapFeedbackFailure(result);
 
+export const mapDeleteAttachmentResult = (
+  result: DeleteAttachmentResult
+): BetterFeedbackApiResponse<FeedbackAttachmentPayload> =>
+  result.ok ? { ok: true, data: { attachment: result.attachment } } : mapFeedbackFailure(result);
+
 export const mapModerateFeedbackResult = (
   result: ModerateFeedbackResult
 ): BetterFeedbackApiResponse<FeedbackModerationPayload> =>
@@ -442,6 +454,18 @@ export const createListCommentsInput = (feedbackId: string): ListCommentsInput =
 export const createListAttachmentsInput = (feedbackId: string): ListAttachmentsInput => ({ feedbackId });
 
 export const createGetAttachmentAccessInput = (attachmentId: string): GetAttachmentAccessInput => ({ attachmentId });
+
+export const createDeleteAttachmentInput = (attachmentId: string): DeleteAttachmentInput => ({ attachmentId });
+
+export const decodeDeleteAttachmentInput = (value: unknown): DeleteAttachmentInput | BetterFeedbackApiError => {
+  const decoded = Schema.decodeUnknownEither(DeleteAttachmentBodySchema)(value);
+
+  if (decoded._tag === "Left") {
+    return createInvalidRequest(String(decoded.left));
+  }
+
+  return decoded.right;
+};
 
 export const decodeChangeFeedbackStatusInput = (
   value: unknown

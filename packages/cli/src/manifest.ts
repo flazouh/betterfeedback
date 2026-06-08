@@ -310,6 +310,9 @@ export const repository: BetterFeedbackRepository = {
   async getAttachmentById() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
+  async deleteAttachment() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
   async recordActivity() {
     throw new Error("BetterFeedback repository is not wired yet");
   }
@@ -329,6 +332,7 @@ export const GET = handlers.GET;
 export const POST = handlers.POST;
 export const PUT = handlers.PUT;
 export const PATCH = handlers.PATCH;
+export const DELETE = handlers.DELETE;
 `
   },
   {
@@ -1915,10 +1919,10 @@ Agent task:
 
 1. Replace \`betterfeedback/repository.ts\` with \`createPrismaBetterFeedbackRepository(prisma)\` using the app's existing Prisma client.
 2. Create \`app/api/betterfeedback/feedback/route.ts\` or the nearest equivalent route file.
-3. Re-export \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, and \`runtime\` from \`betterfeedback/route-handlers.ts\`.
+3. Re-export \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, \`DELETE\`, and \`runtime\` from \`betterfeedback/route-handlers.ts\`.
 4. Paste or merge \`.betterfeedback/prisma/schema.prisma\` into the app's Prisma schema.
 5. Review \`.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql\` before running Prisma Migrate.
-6. Add route wiring contract checks that prove \`GET\`, \`POST\`, \`PUT\`, and \`PATCH\` reach \`betterfeedback/route-handlers.ts\` instead of bypassing the core service.
+6. Add route wiring contract checks that prove \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, and \`DELETE\` reach \`betterfeedback/route-handlers.ts\` instead of bypassing the core service.
 7. Run \`betterfeedback doctor\` and add a small request-level test for signed-in create/list/comment/vote feedback.
 
 Constraints:
@@ -1960,7 +1964,7 @@ Agent task:
 
 1. Replace \`betterfeedback/permissions.ts\` with the host app's authorization checks.
 2. Keep the exported function named \`can\`.
-3. Handle every BetterFeedback action explicitly: \`board.view\`, \`feedback.create\`, \`feedback.vote\`, \`feedback.comment\`, \`attachment.upload\`, \`attachment.view\`, \`moderation.manage\`, and \`notification.preference.manage\`.
+3. Handle every BetterFeedback action explicitly: \`board.view\`, \`feedback.create\`, \`feedback.view\`, \`feedback.vote\`, \`feedback.comment\`, \`feedback.moderate\`, \`feedback.merge\`, \`feedback.delete\`, \`attachment.upload\`, \`attachment.read\`, \`attachment.delete\`, \`notification.manage\`, \`export.run\`, and \`settings.manage\`.
 4. Use \`input.user\`, \`input.resource\`, \`input.ctx\`, and resolved scope to decide access.
 5. Return \`{ allow: false, reason }\` for denied, missing, ambiguous, or unsupported decisions.
 6. Add permission contract checks proving regular users cannot access moderator actions and authorized moderators can update status or visibility.

@@ -13,6 +13,7 @@ export type PermissionAction =
   | "feedback.delete"
   | "attachment.upload"
   | "attachment.read"
+  | "attachment.delete"
   | "notification.manage"
   | "export.run"
   | "settings.manage";

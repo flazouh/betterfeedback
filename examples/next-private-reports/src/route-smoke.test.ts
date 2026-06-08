@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { getExampleRepositoryData } from "../betterfeedback/repository";
-import { GET, PATCH, POST, PUT } from "../betterfeedback/route-handlers";
+import { DELETE, GET, PATCH, POST, PUT } from "../betterfeedback/route-handlers";
 
 const request = (method: string, body?: unknown): Request =>
   new Request("http://betterfeedback.test/api/betterfeedback/feedback", {
@@ -113,6 +113,27 @@ test("private reports show the author their own reports and keep other reports o
     }
   });
 
+  const deletedAttachment = await DELETE(
+    new Request(`http://betterfeedback.test/api/betterfeedback/feedback?attachmentId=${attachmentId}`, {
+      method: "DELETE"
+    })
+  );
+  const deletedAttachmentBody = await deletedAttachment.json();
+  const attachmentsAfterDelete = await GET(
+    new Request(`http://betterfeedback.test/api/betterfeedback/feedback?feedbackId=${feedbackId}&attachments=1`)
+  );
+  const attachmentsAfterDeleteBody = await attachmentsAfterDelete.json();
+
+  expect(deletedAttachment.status).toBe(200);
+  expect(deletedAttachmentBody).toMatchObject({
+    ok: true,
+    data: { attachment: { id: attachmentId, visibility: "deleted" } }
+  });
+  expect(attachmentsAfterDeleteBody).toMatchObject({
+    ok: true,
+    data: { attachments: [] }
+  });
+
   const moderationList = await GET(
     new Request("http://betterfeedback.test/api/betterfeedback/feedback?moderation=1")
   );
@@ -139,6 +160,7 @@ test("private reports show the author their own reports and keep other reports o
     "feedback.created",
     "comment.created",
     "attachment.created",
+    "attachment.deleted",
     "feedback.status_changed"
   ]);
   expect(activity.every((event) => event.actor?.id === "demo-founder")).toBe(true);

@@ -10,6 +10,7 @@ import type {
 } from "./domain";
 import type {
   AttachmentCreateRecord,
+  AttachmentDeleteRecord,
   AttachmentListQuery,
   BetterFeedbackData,
   BetterFeedbackRepository,
@@ -390,6 +391,33 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
           sameScope(attachment.scope, normalizedScope)
       ) ?? null
     );
+  }
+
+  async deleteAttachment(input: AttachmentDeleteRecord): Promise<AttachmentRecord> {
+    const attachment = this.data.attachments.find(
+      (item) =>
+        item.id === input.attachmentId &&
+        item.visibility === "visible" &&
+        sameScope(item.scope, input.scope)
+    );
+
+    if (!attachment) {
+      throw new Error("Attachment not found");
+    }
+
+    const timestamp = now();
+    attachment.visibility = "deleted";
+    attachment.updatedAt = timestamp;
+
+    const feedback = this.data.feedback.find(
+      (item) => item.id === attachment.feedbackId && sameScope(item.scope, input.scope)
+    );
+
+    if (feedback) {
+      feedback.updatedAt = timestamp;
+    }
+
+    return attachment;
   }
 
   async setNotificationPreference(

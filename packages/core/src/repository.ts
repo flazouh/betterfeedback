@@ -77,6 +77,11 @@ export type AttachmentListQuery = {
   scope?: ScopeRef;
 };
 
+export type AttachmentDeleteRecord = {
+  attachmentId: string;
+  scope?: ScopeRef;
+};
+
 export type NotificationPreferenceSetRecord = {
   userId: string;
   channel: NotificationPreferenceRecord["channel"];
@@ -129,6 +134,7 @@ export type BetterFeedbackRepository = {
   createAttachment(input: AttachmentCreateRecord): Promise<AttachmentRecord>;
   listAttachments(query: AttachmentListQuery): Promise<AttachmentRecord[]>;
   getAttachmentById(id: string, scope?: ScopeRef | null): Promise<AttachmentRecord | null>;
+  deleteAttachment(input: AttachmentDeleteRecord): Promise<AttachmentRecord>;
   setNotificationPreference(input: NotificationPreferenceSetRecord): Promise<NotificationPreferenceRecord>;
   getNotificationPreference(query: NotificationPreferenceQuery): Promise<NotificationPreferenceRecord | null>;
   listNotificationPreferences(query?: NotificationPreferenceListQuery): Promise<NotificationPreferenceRecord[]>;
