@@ -56,5 +56,10 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
 
   await refreshedBrowserItem.getByLabel("Target").selectOption({ label: "Link in-app reports to GitHub issues" });
   await expect(refreshedBrowserItem.getByRole("button", { name: "Mark duplicate" })).toBeEnabled();
+  await refreshedBrowserItem.getByRole("button", { name: "Mark duplicate" }).click();
+  await expect(refreshedBrowserItem.getByText("duplicate", { exact: true })).toBeVisible();
+
   await expect(refreshedBrowserItem.getByRole("button", { name: "Merge" })).toBeEnabled();
+  await refreshedBrowserItem.getByRole("button", { name: "Merge" }).click();
+  await expect(refreshedBrowserItem).toBeHidden();
 });
