@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+
+test("user and moderator feedback loops are reachable", async ({ page }, testInfo) => {
+  const title = `Browser smoke feedback ${testInfo.project.name} ${Date.now()}`;
+  const workspace = page.getByLabel("BetterFeedback workspace");
+
+  await page.goto("/");
+
+  await expect(page.getByRole("heading", { name: "Feedback lives inside the product." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Feedback" })).toBeVisible();
+  await expect(workspace.getByRole("heading", { name: "Link in-app reports to GitHub issues" })).toBeVisible();
+
+  await page.getByLabel("Feedback title").fill(title);
+  await page.getByLabel("Feedback description").fill("The proof app accepts feedback in a real browser.");
+  await page.getByRole("button", { name: "Send feedback" }).click();
+
+  const userItem = workspace.locator("li.feedback-widget__item").filter({ has: page.getByRole("heading", { name: title }) });
+
+  await expect(userItem).toBeVisible();
+  await expect(userItem.getByText("Under review")).toBeVisible();
+
+  await userItem.getByRole("button", { name: `Upvote ${title}` }).click();
+  await expect(userItem.getByRole("button", { name: `Clear vote for ${title}` })).toBeVisible();
+
+  await userItem.getByRole("button", { name: `Clear vote for ${title}` }).click();
+  await expect(userItem.getByRole("button", { name: `Clear vote for ${title}` })).toBeHidden();
+
+  await userItem.getByRole("button", { name: `Downvote ${title}` }).click();
+  await expect(userItem.getByRole("button", { name: `Clear vote for ${title}` })).toBeVisible();
+
+  await userItem.getByLabel(`Comment for ${title}`).fill("Browser comment is visible.");
+  await userItem.locator(".feedback-widget__comment-form").getByRole("button", { name: "Comment" }).click();
+  await expect(page.getByText("Browser comment is visible.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Refresh" }).click();
+  const browserItem = page.locator("article.admin-item").filter({ has: page.getByRole("heading", { name: title }) });
+
+  await expect(browserItem).toBeVisible();
+  await browserItem.getByLabel("Status").selectOption("status_planned");
+  await expect(browserItem.locator("dd").filter({ hasText: "Planned" })).toBeVisible();
+
+  await browserItem.getByRole("button", { name: "Hide" }).click();
+  await expect(browserItem.getByRole("button", { name: "Show" })).toBeVisible();
+
+  await browserItem.getByRole("button", { name: "Lock" }).click();
+  await expect(browserItem.getByRole("button", { name: "Unlock" })).toBeVisible();
+
+  await browserItem.getByLabel("Target").selectOption({ label: "Link in-app reports to GitHub issues" });
+  await expect(browserItem.getByRole("button", { name: "Mark duplicate" })).toBeEnabled();
+  await expect(browserItem.getByRole("button", { name: "Merge" })).toBeEnabled();
+});

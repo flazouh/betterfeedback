@@ -3,9 +3,9 @@ dist
 .turbo
 .next
 coverage
+test-results
 *.tsbuildinfo
 bun.lockb
 .env
 .env.*
 !.env.example
-

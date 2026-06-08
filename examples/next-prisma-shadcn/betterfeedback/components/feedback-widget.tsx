@@ -155,9 +155,10 @@ export const BetterFeedbackWidget = () => {
                       <input
                         aria-label={`Comment for ${item.title}`}
                         value={commentBodies[item.id] ?? ""}
-                        onChange={(event) =>
-                          setCommentBodies((current) => ({ ...current, [item.id]: event.currentTarget.value }))
-                        }
+                        onChange={(event) => {
+                          const value = event.currentTarget.value;
+                          setCommentBodies((current) => ({ ...current, [item.id]: value }));
+                        }}
                         placeholder="Add a comment"
                       />
                       <Button type="submit" variant="secondary" size="sm">

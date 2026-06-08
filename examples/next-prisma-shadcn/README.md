@@ -50,4 +50,10 @@ Run the route smoke tests:
 bun test examples/next-prisma-shadcn/src/route-smoke.test.ts
 ```
 
+Run the browser proof:
+
+```bash
+bun run test:browser
+```
+
 For the full production install path, see [../../docs/install/next-prisma-shadcn.md](../../docs/install/next-prisma-shadcn.md).

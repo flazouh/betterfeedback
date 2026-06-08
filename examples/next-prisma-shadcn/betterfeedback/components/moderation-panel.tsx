@@ -228,12 +228,13 @@ export const BetterFeedbackModerationPanel = () => {
                       <span>Target</span>
                       <select
                         value={targetId}
-                        onChange={(event) =>
+                        onChange={(event) => {
+                          const value = event.currentTarget.value;
                           setTargets((current) => ({
                             ...current,
-                            [item.id]: event.currentTarget.value
-                          }))
-                        }
+                            [item.id]: value
+                          }));
+                        }}
                       >
                         <option value="">Select feedback</option>
                         {targetOptions.map((candidate) => (
