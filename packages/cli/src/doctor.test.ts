@@ -62,7 +62,7 @@ test("warns when generated setup glue is still stubbed", () => {
     label: "Packages",
     message: "BetterFeedback package dependencies are missing",
     detail: "@betterfeedback/core, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react",
-    fix: "Install @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react in the host app before running production builds."
+    fix: "Run: bun add @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react"
   });
   expect(checks).toContainEqual({
     status: "warn",
@@ -202,7 +202,7 @@ test("warns when Prisma execution setup is missing", () => {
     status: "warn",
     label: "Prisma CLI",
     message: "Prisma CLI dependency not detected",
-    fix: "Add prisma as a dev dependency so generated schema and migration artifacts can be validated locally."
+    fix: "Run: bun add -d prisma"
   });
   expect(checks).toContainEqual({
     status: "warn",
@@ -223,7 +223,7 @@ test("warns when Prisma execution setup is missing", () => {
     label: "Database scripts",
     message: "Prisma setup scripts are missing",
     detail: "db:validate, db:migrate",
-    fix: "Add db:validate and db:migrate scripts so agents and CI can verify BetterFeedback schema setup."
+    fix: 'Add package.json scripts: "db:validate": "bun prisma validate", "db:migrate": "bun prisma migrate deploy"'
   });
 });
 
