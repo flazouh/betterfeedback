@@ -84,7 +84,8 @@ const requiredPermissionActions = [
   "attachment.delete",
   "notification.manage",
   "export.run",
-  "import.run"
+  "import.run",
+  "settings.manage"
 ];
 
 const readComponentsJson = (cwd: string): ComponentsJson | null => {

@@ -6,7 +6,7 @@ Run this before exposing BetterFeedback write surfaces to real users.
 
 - `betterfeedback doctor` has no failed checks.
 - `betterfeedback/current-user.ts` uses the host app's real session/auth lookup.
-- `betterfeedback/permissions.ts` denies by default and explicitly allows `board.view`, `feedback.create`, `feedback.vote`, and `feedback.comment`.
+- `betterfeedback/permissions.ts` denies by default and explicitly handles every current action: `board.view`, `feedback.create`, `feedback.view`, `feedback.vote`, `feedback.comment`, `feedback.moderate`, `feedback.merge`, `feedback.delete`, `comment.moderate`, `attachment.upload`, `attachment.read`, `attachment.delete`, `notification.manage`, `export.run`, `import.run`, and `settings.manage`.
 - Scoped installs have a real `betterfeedback/scope.ts` resolver and scoped repository queries.
 - `betterfeedback/repository.ts` uses the host app's Prisma client through `createPrismaBetterFeedbackRepository`.
 - Prisma schema and migration artifacts have been reviewed before applying.
@@ -21,7 +21,7 @@ Run this before exposing BetterFeedback write surfaces to real users.
 ## Strongly Recommended
 
 - Add request-level tests for signed-in create/list/comment/vote flows.
-- Add a denied-permission test for feedback creation, voting, and commenting.
+- Add denied-permission tests for representative user, moderator, attachment, notification preference, export, and import actions.
 - Add a rate-limited test for feedback creation, voting, commenting, or attachment upload when the write surface is public or broadly authenticated.
 - Add a notification-provider-failure test when email notifications are enabled.
 - Add a cross-scope isolation test for scoped installs.

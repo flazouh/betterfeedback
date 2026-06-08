@@ -214,7 +214,8 @@ const allowedActions = new Set([
   "attachment.delete",
   "notification.manage",
   "export.run",
-  "import.run"
+  "import.run",
+  "settings.manage"
 ]);
 export const can: PermissionAdapter = async (_user, action) =>
   allowedActions.has(action) ? { allow: true } : { allow: false, reason: "not-configured" };
@@ -267,7 +268,8 @@ const allowedActions = new Set([
   "attachment.delete",
   "notification.manage",
   "export.run",
-  "import.run"
+  "import.run",
+  "settings.manage"
 ]);
 export const can: PermissionAdapter = async (_user, action) =>
   allowedActions.has(action) ? { allow: true } : { allow: false, reason: "not-configured" };
@@ -335,7 +337,7 @@ export const betterFeedbackConfig = {
     label: "Permissions",
     message: "permission adapter may be missing BetterFeedback actions",
     detail:
-      "feedback.view, feedback.vote, feedback.comment, feedback.moderate, feedback.merge, feedback.delete, comment.moderate, attachment.upload, attachment.read, attachment.delete, notification.manage, export.run, import.run",
+      "feedback.view, feedback.vote, feedback.comment, feedback.moderate, feedback.merge, feedback.delete, comment.moderate, attachment.upload, attachment.read, attachment.delete, notification.manage, export.run, import.run, settings.manage",
     fix: "Update betterfeedback/permissions.ts to explicitly allow or deny every current BetterFeedback action."
   });
 });
@@ -1378,7 +1380,8 @@ const allowedActions = new Set([
   "attachment.delete",
   "notification.manage",
   "export.run",
-  "import.run"
+  "import.run",
+  "settings.manage"
 ]);
 export const can: PermissionAdapter = async (_user, action) =>
   allowedActions.has(action) ? { allow: true } : { allow: false, reason: "not-configured" };

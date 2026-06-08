@@ -16,7 +16,8 @@ const allowedActions = new Set([
   "attachment.delete",
   "notification.manage",
   "export.run",
-  "import.run"
+  "import.run",
+  "settings.manage"
 ]);
 
 export const can: PermissionAdapter = async (user, action, _resource, ctx) => {

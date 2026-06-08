@@ -146,6 +146,7 @@ test("event reference documents every core activity event name", () => {
 test("permissions and scope guide documents runtime contracts", () => {
   const readme = read("README.md");
   const guide = read("docs/security/permissions-and-scope.md");
+  const productionChecklist = read("docs/security/production-checklist.md");
   const permissionsSource = read("packages/core/src/permissions.ts");
   const scopeSource = read("packages/core/src/scope.ts");
   const actionUnion = permissionsSource.match(/export type PermissionAction =([\s\S]*?);/)?.[1] ?? "";
@@ -154,11 +155,13 @@ test("permissions and scope guide documents runtime contracts", () => {
   const scopeTypes = [...scopeTypeUnion.matchAll(/"([^"]+)"/g)].map((match) => match[1]!);
 
   expect(readme).toContain("docs/security/permissions-and-scope.md");
+  expect(readme).toContain("docs/security/production-checklist.md");
   expect(actions.length).toBeGreaterThan(0);
   expect(scopeTypes.length).toBeGreaterThan(0);
 
   for (const action of actions) {
     expect(guide).toContain(`\`${action}\``);
+    expect(productionChecklist).toContain(`\`${action}\``);
   }
 
   for (const scopeType of scopeTypes) {
