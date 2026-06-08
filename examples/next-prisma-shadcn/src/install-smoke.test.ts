@@ -18,10 +18,15 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     command: "doctor",
     ok: true,
     summary: {
-      pass: 30,
+      pass: 31,
       warn: 0,
       fail: 0
     }
+  });
+  expect(doctorBody.checks).toContainEqual({
+    status: "pass",
+    label: "shadcn icons",
+    message: "lucide icon library detected"
   });
   expect(doctorBody.checks).toContainEqual({
     status: "pass",

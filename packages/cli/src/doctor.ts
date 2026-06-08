@@ -12,6 +12,7 @@ type PackageJson = {
 
 type ComponentsJson = {
   style?: unknown;
+  iconLibrary?: unknown;
   tailwind?: {
     css?: unknown;
     cssVariables?: unknown;
@@ -194,6 +195,22 @@ const shadcnChecks = (cwd: string): CheckResult[] => {
       label: "shadcn tokens",
       message: "CSS variables are not enabled",
       fix: "Enable shadcn CSS variables or adapt the BetterFeedback widget to hardcoded local tokens."
+    });
+  }
+
+  if (components.iconLibrary === "lucide") {
+    checks.push({
+      status: "pass",
+      label: "shadcn icons",
+      message: "lucide icon library detected"
+    });
+  } else {
+    checks.push({
+      status: "warn",
+      label: "shadcn icons",
+      message: "lucide icon library is not declared",
+      detail: typeof components.iconLibrary === "string" ? components.iconLibrary : "missing iconLibrary",
+      fix: "Set iconLibrary to lucide in components.json or verify generated BetterFeedback icons against your local icon set."
     });
   }
 

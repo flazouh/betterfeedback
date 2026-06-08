@@ -875,6 +875,7 @@ test("detects Godmode-shaped shadcn UI configuration", () => {
         css: "src/styles/app.css",
         cssVariables: true
       },
+      iconLibrary: "lucide",
       aliases: {
         components: "@/components",
         utils: "@/lib/utils",
@@ -907,6 +908,11 @@ test("detects Godmode-shaped shadcn UI configuration", () => {
     status: "pass",
     label: "shadcn tokens",
     message: "CSS variables enabled"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "shadcn icons",
+    message: "lucide icon library detected"
   });
   expect(checks).toContainEqual({
     status: "pass",
@@ -949,6 +955,13 @@ test("warns when shadcn config cannot prove local UI fit", () => {
     label: "shadcn tokens",
     message: "CSS variables are not enabled",
     fix: "Enable shadcn CSS variables or adapt the BetterFeedback widget to hardcoded local tokens."
+  });
+  expect(checks).toContainEqual({
+    status: "warn",
+    label: "shadcn icons",
+    message: "lucide icon library is not declared",
+    detail: "missing iconLibrary",
+    fix: "Set iconLibrary to lucide in components.json or verify generated BetterFeedback icons against your local icon set."
   });
   expect(checks).toContainEqual({
     status: "warn",
