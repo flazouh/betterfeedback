@@ -193,6 +193,6 @@ Godmode repo root at `/Users/ace/personal/godmode` as the Luminar source of trut
 UI: Godmode UI primitives, token stylesheet, landing stylesheet, and Matter font files.
 
 Doctor also checks whether `app/api/betterfeedback/feedback/route.ts` or the `src/app` equivalent
-is mounted and re-exports `GET`, `POST`, `PUT`, `PATCH`, and `runtime`.
+is mounted and re-exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, and `runtime`.
 
 Production-facing installs should not ignore failed checks.

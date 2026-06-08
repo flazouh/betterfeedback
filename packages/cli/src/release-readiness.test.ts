@@ -27,6 +27,27 @@ test("quickstart documents the first generated proof path", () => {
   expect(quickstart).toContain("betterfeedback upgrade --apply");
 });
 
+test("install docs keep the route handler contract aligned", () => {
+  const readme = read("README.md");
+  const install = read("docs/install/next-prisma-shadcn.md");
+  const doctorSource = read("packages/cli/src/doctor.ts");
+  const manifestSource = read("packages/cli/src/manifest.ts");
+  const expectedMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+  const expectedExports = [...expectedMethods, "runtime"];
+
+  for (const method of expectedMethods) {
+    expect(readme).toContain(method);
+  }
+
+  for (const exportName of expectedExports) {
+    for (const source of [install, doctorSource, manifestSource]) {
+      expect(source).toContain(exportName);
+    }
+  }
+
+  expect(install).toContain("re-exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, and `runtime`");
+});
+
 test("docs keep generated fallback UI inventory aligned", () => {
   const readme = read("README.md");
   const install = read("docs/install/next-prisma-shadcn.md");
