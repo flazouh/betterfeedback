@@ -66,4 +66,20 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await expect(refreshedBrowserItem.getByRole("button", { name: "Merge" })).toBeEnabled();
   await refreshedBrowserItem.getByRole("button", { name: "Merge" }).click();
   await expect(refreshedBrowserItem).toBeHidden();
+
+  const deleteTitle = `Browser delete feedback ${testInfo.project.name} ${Date.now()}`;
+
+  await page.getByLabel("Feedback title").fill(deleteTitle);
+  await page.getByLabel("Feedback description").fill("The moderator can soft delete standalone feedback.");
+  await page.getByRole("button", { name: "Send feedback" }).click();
+  await expect(workspace.locator("li.feedback-widget__item").filter({ has: page.getByRole("heading", { name: deleteTitle }) })).toBeVisible();
+
+  await page.getByRole("button", { name: "Refresh" }).click();
+  const deleteBrowserItem = page
+    .locator("article.admin-item")
+    .filter({ has: page.getByRole("heading", { name: deleteTitle }) });
+
+  await expect(deleteBrowserItem).toBeVisible();
+  await deleteBrowserItem.getByRole("button", { name: "Delete" }).click();
+  await expect(deleteBrowserItem).toBeHidden();
 });
