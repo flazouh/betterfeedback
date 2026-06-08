@@ -263,6 +263,30 @@ export const notificationRecipients: NotificationRecipientAdapter = async () => 
   });
 });
 
+test("passes customized current-user adapters with conditional signed-out branches", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/current-user.ts"),
+    `import type { CurrentUserAdapter } from "@betterfeedback/core";
+export const currentUser: CurrentUserAdapter = async (ctx) => {
+  if (ctx.headers instanceof Headers && ctx.headers.get("x-demo-auth") === "signed-out") {
+    return null;
+  }
+
+  return { id: "user_1" };
+};
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "pass",
+    label: "Current user",
+    message: "current-user adapter appears customized"
+  });
+});
+
 test("passes when the Next route re-exports BetterFeedback handlers", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));

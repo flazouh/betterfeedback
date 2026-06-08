@@ -407,6 +407,36 @@ const checkStub = (
   };
 };
 
+const currentUserSetupCheck = (cwd: string): CheckResult => {
+  const body = readIfExists(cwd, "betterfeedback/current-user.ts");
+
+  if (!body) {
+    return {
+      status: "fail",
+      label: "Current user",
+      message: "required generated file is missing",
+      detail: "betterfeedback/current-user.ts",
+      fix: "Restore the missing file or rerun betterfeedback init and review the diff."
+    };
+  }
+
+  if (body.includes("Replace this with your app's auth/session lookup.") && body.includes("return null")) {
+    return {
+      status: "warn",
+      label: "Current user",
+      message: "current-user adapter is still the generated stub",
+      detail: "betterfeedback/current-user.ts",
+      fix: "Wire this file to the host app auth/session lookup."
+    };
+  }
+
+  return {
+    status: "pass",
+    label: "Current user",
+    message: "current-user adapter appears customized"
+  };
+};
+
 const rateLimitSetupCheck = (cwd: string): CheckResult => {
   const checked = checkStub(
     cwd,
@@ -661,15 +691,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       ...shadcnChecks(cwd),
       ...nextRouteChecks(cwd),
       ...prismaSetupChecks(cwd, pkg, manifest.manifest.schemaPrefix),
-      checkStub(
-        cwd,
-        "betterfeedback/current-user.ts",
-        "Current user",
-        "return null",
-        "current-user adapter appears customized",
-        "current-user adapter is still the generated stub",
-        "Wire this file to the host app auth/session lookup."
-      ),
+      currentUserSetupCheck(cwd),
       checkStub(
         cwd,
         "betterfeedback/permissions.ts",

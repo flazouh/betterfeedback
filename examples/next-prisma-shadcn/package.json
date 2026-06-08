@@ -12,7 +12,7 @@
     "db:migrate": "bun prisma migrate deploy",
     "db:seed": "bun prisma db execute --file prisma/seed.sql",
     "db:setup": "bun run db:migrate && bun run db:seed",
-    "test:browser": "playwright test ../../examples/next-prisma-shadcn/tests"
+    "test:browser": "node ../../node_modules/.bin/playwright test --config ../../playwright.config.ts"
   },
   "dependencies": {
     "@betterfeedback/core": "workspace:*",

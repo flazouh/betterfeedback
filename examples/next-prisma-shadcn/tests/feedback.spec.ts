@@ -1,4 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+const addApiHeader = async (page: Page, name: string, value: string) => {
+  await page.route("**/api/betterfeedback/feedback**", async (route) => {
+    await route.continue({
+      headers: {
+        ...route.request().headers(),
+        [name]: value
+      }
+    });
+  });
+};
 
 test("user and moderator feedback loops are reachable", async ({ page }, testInfo) => {
   const title = `Browser smoke feedback ${testInfo.project.name} ${Date.now()}`;
@@ -92,4 +103,35 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await expect(deleteBrowserItem).toBeVisible();
   await deleteBrowserItem.getByRole("button", { name: "Delete" }).click();
   await expect(deleteBrowserItem).toBeHidden();
+});
+
+test("auth-required state renders in the Next widget", async ({ page }) => {
+  await addApiHeader(page, "x-betterfeedback-demo-auth", "signed-out");
+  await page.goto("/");
+
+  await expect(page.getByRole("alert").first()).toContainText("Sign in before using BetterFeedback.");
+});
+
+test("permission-denied state renders in the Next widget", async ({ page }) => {
+  await addApiHeader(page, "x-betterfeedback-demo-permission", "deny");
+  await page.goto("/");
+
+  await expect(page.getByRole("alert").first()).toContainText(
+    "You do not have permission to perform this BetterFeedback action."
+  );
+});
+
+test("rate-limited state renders in the Next widget", async ({ page }, testInfo) => {
+  const title = `Browser rate limited feedback ${testInfo.project.name} ${Date.now()}`;
+
+  await addApiHeader(page, "x-betterfeedback-demo-rate-limit", "deny");
+  await page.goto("/");
+
+  await page.getByLabel("Feedback title").fill(title);
+  await page.getByLabel("Feedback description").fill("The proof app renders rate-limit errors.");
+  await page.getByRole("button", { name: "Send feedback" }).click();
+
+  await expect(page.getByRole("alert").first()).toContainText(
+    "Too many BetterFeedback requests. Try again later."
+  );
 });

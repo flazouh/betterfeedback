@@ -1,4 +1,5 @@
 import type { RateLimitAdapter } from "@betterfeedback/core";
+import { demoHeader } from "./demo-controls";
 
 type Bucket = {
   count: number;
@@ -27,6 +28,10 @@ export const __resetRateLimitForTests = () => {
 };
 
 export const rateLimit: RateLimitAdapter = async (input) => {
+  if (demoHeader(input.ctx, "x-betterfeedback-demo-rate-limit") === "deny") {
+    return { allow: false, retryAfterSeconds: 60, reason: "demo-rate-limit" };
+  }
+
   const limit = limitsByAction[input.action as keyof typeof limitsByAction];
 
   if (!limit) {
