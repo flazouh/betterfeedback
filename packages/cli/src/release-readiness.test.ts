@@ -148,6 +148,20 @@ test("compatibility matrix separates generated paths from future boundaries", ()
   expect(compatibility).toContain("upgrade` must stay additive");
 });
 
+test("BetterAuth source notes preserve useful structural inspiration", () => {
+  const readme = read("README.md");
+  const notes = read("docs/research/betterauth-source-notes.md");
+
+  expect(readme).toContain("docs/research/betterauth-source-notes.md");
+  expect(notes).toContain("Adapter conformance package");
+  expect(notes).toContain("Generator API exports");
+  expect(notes).toContain("Schema generate/apply split");
+  expect(notes).toContain("Optional peer dependency packages");
+  expect(notes).toContain("Config/path discovery");
+  expect(notes).toContain("Postmortems for recurring integration traps");
+  expect(notes).toContain("Real-app boundary tests");
+});
+
 test("event reference documents every core activity event name", () => {
   const readme = read("README.md");
   const eventsDoc = read("docs/reference/events.md");
