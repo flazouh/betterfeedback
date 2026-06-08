@@ -101,8 +101,12 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
 
   const refresh = useCallback(async () => {
     setLoading(true);
+    const listOptions = {
+      ...(options.boardSlug ? { boardSlug: options.boardSlug } : {}),
+      ...(options.moderation ? { moderation: true } : {})
+    };
     const [feedbackResult, boardsResult, boardResult] = await Promise.all([
-      client.list(options.moderation ? { moderation: true } : undefined),
+      client.list(Object.keys(listOptions).length > 0 ? listOptions : undefined),
       client.listBoards(),
       options.boardSlug ? client.getBoard(options.boardSlug) : Promise.resolve(null)
     ]);

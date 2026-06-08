@@ -80,6 +80,65 @@ test("GET lists feedback through the core service", async () => {
   });
 });
 
+test("GET lists feedback for the requested board slug", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.boards.push({
+    id: "board_bugs",
+    slug: "bugs",
+    name: "Bugs",
+    visibility: "authenticated",
+    submissionMode: "public_post",
+    votingMode: "upvote_downvote",
+    votePresentation: "net_score",
+    defaultStatusId: "status_bugs_new",
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  repository.data.statuses.push({
+    id: "status_bugs_new",
+    boardId: "board_bugs",
+    name: "New",
+    key: "under_review",
+    position: 0,
+    isDefault: true,
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  const handlers = createBetterFeedbackRouteHandlers(createConfig({ repository }));
+
+  await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "Roadmap request" })
+    })
+  );
+  await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ boardSlug: "bugs", title: "Crash on settings page" })
+    })
+  );
+
+  const defaultResponse = await handlers.GET(new Request("https://app.test/api/betterfeedback/feedback"));
+  const bugsResponse = await handlers.GET(
+    new Request("https://app.test/api/betterfeedback/feedback?boardSlug=bugs&feedback=1")
+  );
+  const getBoardResponse = await handlers.GET(new Request("https://app.test/api/betterfeedback/feedback?boardSlug=bugs"));
+
+  expect(await json(defaultResponse)).toMatchObject({
+    ok: true,
+    data: { feedback: [{ title: "Roadmap request" }] }
+  });
+  expect(await json(bugsResponse)).toMatchObject({
+    ok: true,
+    data: { feedback: [{ title: "Crash on settings page" }] }
+  });
+  expect(await json(getBoardResponse)).toMatchObject({
+    ok: true,
+    data: { board: { slug: "bugs" } }
+  });
+});
+
 test("GET lists and gets boards through the core service", async () => {
   const handlers = createBetterFeedbackRouteHandlers(createConfig());
   const listResponse = await handlers.GET(new Request("https://app.test/api/betterfeedback/feedback?boards=1"));

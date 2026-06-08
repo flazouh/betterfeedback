@@ -175,6 +175,7 @@ export const createBetterFeedbackRouteHandlers = (
       const attachmentId = url.searchParams.get("attachmentId");
       const boardParam = url.searchParams.get("boardSlug");
       const wantsBoards = url.searchParams.get("boards") === "1";
+      const wantsFeedbackList = url.searchParams.get("feedback") === "1";
       const includeModerated = url.searchParams.get("moderation") === "1";
       const wantsAttachments = url.searchParams.get("attachments") === "1";
 
@@ -183,7 +184,7 @@ export const createBetterFeedbackRouteHandlers = (
         return jsonResponse<BoardListPayload>(mapListBoardsResult(result));
       }
 
-      if (boardParam) {
+      if (boardParam && !wantsFeedbackList) {
         const result = await getBoard(config, createGetBoardInput(boardParam), ctx);
         return jsonResponse<BoardPayload>(mapGetBoardResult(result));
       }
@@ -203,7 +204,7 @@ export const createBetterFeedbackRouteHandlers = (
         return jsonResponse<FeedbackCommentsPayload>(mapListCommentsResult(result));
       }
 
-      const result = await listFeedback(config, createListFeedbackInput(boardSlug, includeModerated), ctx);
+      const result = await listFeedback(config, createListFeedbackInput(boardParam ?? boardSlug, includeModerated), ctx);
       return jsonResponse(mapListFeedbackResult(result));
     },
 

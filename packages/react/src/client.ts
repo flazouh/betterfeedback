@@ -88,7 +88,7 @@ export type BetterFeedbackNotificationPreferenceRequest = {
 export type BetterFeedbackClient = {
   listBoards(): Promise<BetterFeedbackApiResponse<BoardListPayload>>;
   getBoard(boardSlug: string): Promise<BetterFeedbackApiResponse<BoardPayload>>;
-  list(options?: { moderation?: boolean }): Promise<BetterFeedbackApiResponse<FeedbackListPayload>>;
+  list(options?: { boardSlug?: string; moderation?: boolean }): Promise<BetterFeedbackApiResponse<FeedbackListPayload>>;
   create(input: BetterFeedbackCreateRequest): Promise<BetterFeedbackApiResponse<FeedbackCreatePayload>>;
   vote(input: BetterFeedbackVoteRequest): Promise<BetterFeedbackApiResponse<FeedbackVotePayload>>;
   changeStatus(input: BetterFeedbackStatusRequest): Promise<BetterFeedbackApiResponse<FeedbackModerationPayload>>;
@@ -147,7 +147,19 @@ export const createBetterFeedbackClient = (
     },
 
     async list(listOptions) {
-      const url = listOptions?.moderation ? `${endpoint}?moderation=1` : endpoint;
+      const params = new URLSearchParams();
+
+      if (listOptions?.boardSlug) {
+        params.set("boardSlug", listOptions.boardSlug);
+        params.set("feedback", "1");
+      }
+
+      if (listOptions?.moderation) {
+        params.set("moderation", "1");
+      }
+
+      const query = params.toString();
+      const url = query ? `${endpoint}?${query}` : endpoint;
       return parseJson<FeedbackListPayload>(
         await fetcher(url, {
           method: "GET",

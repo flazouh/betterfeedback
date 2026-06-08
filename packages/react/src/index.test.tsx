@@ -9,7 +9,8 @@ import {
   createBetterFeedbackClient,
   formatFeedbackVisibility,
   formatVotePresentation,
-  sortFeedbackForDisplay
+  sortFeedbackForDisplay,
+  useBetterFeedback
 } from "./index";
 import type { BetterFeedbackApiError, Board, FeedbackItem } from "@betterfeedback/core";
 import type { BetterFeedbackClient } from "./client";
@@ -313,6 +314,8 @@ test("client lists and creates feedback through the configured endpoint", async 
                     }
                   ]
                 }
+              : String(input).includes("feedback=1")
+              ? { feedback: [feedbackItem] }
               : String(input).includes("boardSlug=")
               ? {
                   board: {
@@ -359,7 +362,15 @@ test("client lists and creates feedback through the configured endpoint", async 
     ok: true,
     data: { feedback: [{ id: "feedback_1" }] }
   });
+  await expect(client.list({ boardSlug: "bugs" })).resolves.toMatchObject({
+    ok: true,
+    data: { feedback: [{ id: "feedback_1" }] }
+  });
   await expect(client.list({ moderation: true })).resolves.toMatchObject({
+    ok: true,
+    data: { feedback: [{ id: "feedback_1" }] }
+  });
+  await expect(client.list({ boardSlug: "bugs", moderation: true })).resolves.toMatchObject({
     ok: true,
     data: { feedback: [{ id: "feedback_1" }] }
   });
@@ -442,7 +453,9 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback?boards=1", "GET"],
     ["/custom-feedback?boardSlug=feedback", "GET"],
     ["/custom-feedback", "GET"],
+    ["/custom-feedback?boardSlug=bugs&feedback=1", "GET"],
     ["/custom-feedback?moderation=1", "GET"],
+    ["/custom-feedback?boardSlug=bugs&feedback=1&moderation=1", "GET"],
     ["/custom-feedback", "POST"],
     ["/custom-feedback", "POST"],
     ["/custom-feedback", "PATCH"],
@@ -458,14 +471,14 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback?feedbackId=feedback_1&attachments=1", "GET"],
     ["/custom-feedback?attachmentId=attachment_1", "GET"]
   ]);
-  expect(calls[4]?.init?.body).toBe(JSON.stringify({ title: "Add GitHub issue linking" }));
-  expect(calls[5]?.init?.body).toBe(JSON.stringify({ title: "Report a crash", boardSlug: "bugs" }));
-  expect(calls[6]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: -1 }));
-  expect(calls[7]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: null }));
-  expect(calls[8]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", statusId: "status_planned" }));
-  expect(calls[9]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", action: "hide" }));
-  expect(calls[10]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" }));
-  expect(calls[11]?.init?.body).toBe(
+  expect(calls[6]?.init?.body).toBe(JSON.stringify({ title: "Add GitHub issue linking" }));
+  expect(calls[7]?.init?.body).toBe(JSON.stringify({ title: "Report a crash", boardSlug: "bugs" }));
+  expect(calls[8]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: -1 }));
+  expect(calls[9]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", value: null }));
+  expect(calls[10]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", statusId: "status_planned" }));
+  expect(calls[11]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", action: "hide" }));
+  expect(calls[12]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" }));
+  expect(calls[13]?.init?.body).toBe(
     JSON.stringify({
       feedbackId: "feedback_1",
       targetFeedbackId: "feedback_2",
@@ -475,7 +488,7 @@ test("client lists and creates feedback through the configured endpoint", async 
       attachments: "leave"
     })
   );
-  expect(calls[12]?.init?.body).toBe(
+  expect(calls[14]?.init?.body).toBe(
     JSON.stringify({
       notificationPreference: true,
       feedbackId: "feedback_1",
@@ -483,8 +496,8 @@ test("client lists and creates feedback through the configured endpoint", async 
       enabled: false
     })
   );
-  expect(calls[13]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
-  expect(calls[15]?.init?.body).toBe(
+  expect(calls[15]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
+  expect(calls[17]?.init?.body).toBe(
     JSON.stringify({
       feedbackId: "feedback_1",
       fileName: "bug.png",
@@ -503,6 +516,36 @@ test("client returns invalid_request for malformed API JSON", async () => {
     ok: false,
     state: "invalid_request"
   });
+});
+
+test("hook loads feedback for the configured board slug", async () => {
+  const listCalls: Array<{ boardSlug?: string; moderation?: boolean } | undefined> = [];
+  const { root } = withDom();
+  const client = createClient({
+    async list(options) {
+      listCalls.push(options);
+      return { ok: true, data: { feedback: [feedbackItem] } };
+    },
+    async getBoard(boardSlug) {
+      return { ok: true, data: { board: { ...board, slug: boardSlug } } };
+    }
+  });
+
+  const HookProbe = () => {
+    useBetterFeedback({
+      boardSlug: "bugs",
+      moderation: true,
+      client
+    });
+    return null;
+  };
+
+  await act(async () => {
+    root.render(<HookProbe />);
+    await waitForEffects();
+  });
+
+  expect(listCalls).toEqual([{ boardSlug: "bugs", moderation: true }]);
 });
 
 test("sorts feedback by score and recency for display", () => {
