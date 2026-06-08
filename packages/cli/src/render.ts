@@ -8,6 +8,7 @@ export type CheckResult = {
   message: string;
   detail?: string;
   fix?: string;
+  promptPath?: string;
 };
 
 export type SummaryCounts = {
@@ -32,6 +33,10 @@ export const renderCheck = (theme: Theme, check: CheckResult): string => {
 
   if (check.fix) {
     lines.push(`  ${theme.info("Fix:")} ${check.fix}`);
+  }
+
+  if (check.promptPath) {
+    lines.push(`  ${theme.info("Agent prompt:")} ${check.promptPath}`);
   }
 
   return lines.join("\n");

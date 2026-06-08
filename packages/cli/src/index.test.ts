@@ -339,6 +339,8 @@ test("doctor passes manifest check after init", () => {
 
   expect(result.stdout).toContain(".betterfeedback/manifest.json is valid");
   expect(result.stdout).toContain("Generated files");
+  expect(result.stdout).toContain("Agent prompt: .betterfeedback/prompts/current-user-adapter.md");
+  expect(result.stdout).toContain("Agent prompt: .betterfeedback/prompts/permission-adapter.md");
 });
 
 test("doctor renders JSON checks", () => {
@@ -358,6 +360,27 @@ test("doctor renders JSON checks", () => {
   });
   expect(body.summary).toMatchObject({ fail: 0 });
   expect(Array.isArray(body.checks)).toBe(true);
+  expect(body.checks).toContainEqual(
+    expect.objectContaining({
+      status: "warn",
+      label: "Current user",
+      promptPath: ".betterfeedback/prompts/current-user-adapter.md"
+    })
+  );
+  expect(body.checks).toContainEqual(
+    expect.objectContaining({
+      status: "warn",
+      label: "Permissions",
+      promptPath: ".betterfeedback/prompts/permission-adapter.md"
+    })
+  );
+  expect(body.checks).toContainEqual(
+    expect.objectContaining({
+      status: "warn",
+      label: "Next route",
+      promptPath: ".betterfeedback/prompts/route-handler.md"
+    })
+  );
 });
 
 test("init/status/doctor accept a target directory", () => {

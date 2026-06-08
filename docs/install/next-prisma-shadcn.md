@@ -90,6 +90,9 @@ For CI or agent parsing, use:
 betterfeedback doctor --json
 ```
 
+Warnings and failures include `promptPath` when a generated prompt should be handed to the agent for
+that specific setup area.
+
 The generated prompts cover:
 
 - current-user lookup

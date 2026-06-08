@@ -144,6 +144,9 @@ Use JSON output for agents and CI:
 bunx betterfeedback@latest doctor --json
 ```
 
+Warnings and failures include `promptPath` when a generated setup prompt can help the agent fix
+that specific area.
+
 ## 6. Prove It Locally
 
 The repo includes a runnable first-proof-path example:

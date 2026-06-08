@@ -12,7 +12,7 @@ import {
   type ImportDryRunIssue,
   type UserSnapshotField
 } from "@betterfeedback/core";
-import { renderBox, renderChecks, renderPill, summarizeChecks } from "./render";
+import { renderBox, renderChecks, renderPill, summarizeChecks, type CheckResult } from "./render";
 import { createTheme, type ColorMode } from "./theme";
 import { runDoctorChecks } from "./doctor";
 import { planUninstall, readManifest, upgradeManifest, writeInitialManifest } from "./manifest";
@@ -190,7 +190,7 @@ ${theme.heading("Examples:")}
 
 const renderDoctor = (cwd: string, colorMode: ColorMode): string => {
   const theme = createTheme(colorMode);
-  const checks = runDoctorChecks(cwd);
+  const checks = withDoctorPromptPaths(runDoctorChecks(cwd));
   const summary = summarizeChecks(checks);
   const headline =
     summary.fail > 0
@@ -227,7 +227,7 @@ const runDoctor = (
   colorMode: ColorMode,
   asJson: boolean
 ): { exitCode: number; stdout: string } => {
-  const checks = runDoctorChecks(cwd);
+  const checks = withDoctorPromptPaths(runDoctorChecks(cwd));
   const summary = summarizeChecks(checks);
   const exitCode = summary.fail > 0 ? 1 : 0;
 
@@ -247,6 +247,45 @@ const runDoctor = (
 
   return { exitCode, stdout: renderDoctor(cwd, colorMode) };
 };
+
+const promptPathByDoctorLabel: Record<string, string> = {
+  "Generated files": ".betterfeedback/prompts/doctor-fixes.md",
+  Manifest: ".betterfeedback/prompts/doctor-fixes.md",
+  Packages: ".betterfeedback/prompts/doctor-fixes.md",
+  "shadcn UI": ".betterfeedback/prompts/ui-component.md",
+  "shadcn style": ".betterfeedback/prompts/ui-component.md",
+  "shadcn CSS": ".betterfeedback/prompts/ui-component.md",
+  "shadcn tokens": ".betterfeedback/prompts/ui-component.md",
+  "shadcn aliases": ".betterfeedback/prompts/ui-component.md",
+  "Next route": ".betterfeedback/prompts/route-handler.md",
+  "Prisma CLI": ".betterfeedback/prompts/route-handler.md",
+  "Prisma config": ".betterfeedback/prompts/route-handler.md",
+  "Host Prisma schema": ".betterfeedback/prompts/route-handler.md",
+  "Database scripts": ".betterfeedback/prompts/route-handler.md",
+  "Current user": ".betterfeedback/prompts/current-user-adapter.md",
+  Scope: ".betterfeedback/prompts/scope-resolver.md",
+  Permissions: ".betterfeedback/prompts/permission-adapter.md",
+  "Rate limits": ".betterfeedback/prompts/rate-limit-adapter.md",
+  Attachments: ".betterfeedback/prompts/storage-adapter.md",
+  Notifications: ".betterfeedback/prompts/notification-adapter.md",
+  "Notification preferences": ".betterfeedback/prompts/notification-adapter.md",
+  Repository: ".betterfeedback/prompts/route-handler.md",
+  "Route handlers": ".betterfeedback/prompts/route-handler.md",
+  "Feedback UI": ".betterfeedback/prompts/ui-component.md",
+  "Moderation UI": ".betterfeedback/prompts/ui-component.md",
+  "Prisma schema": ".betterfeedback/prompts/route-handler.md",
+  Migration: ".betterfeedback/prompts/route-handler.md"
+};
+
+const withDoctorPromptPaths = (checks: readonly CheckResult[]): CheckResult[] =>
+  checks.map((check) => {
+    if (check.status === "pass" || check.promptPath) {
+      return check;
+    }
+
+    const promptPath = promptPathByDoctorLabel[check.label];
+    return promptPath ? { ...check, promptPath } : check;
+  });
 
 const runInit = (
   cwd: string,
