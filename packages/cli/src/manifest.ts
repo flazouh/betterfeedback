@@ -292,6 +292,11 @@ export const repository: BetterFeedbackRepository = {
   async updateFeedback() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
+  async mergeFeedbackData() {
+    // Optional but recommended: Prisma supports explicit copy/move merge policies.
+    // Custom repositories may throw to keep copy/move policies unavailable until reviewed.
+    throw new Error("BetterFeedback merge data movement is not wired yet");
+  },
   async setVote() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
@@ -2023,8 +2028,9 @@ Agent task:
 3. Re-export \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, \`DELETE\`, and \`runtime\` from \`betterfeedback/route-handlers.ts\`.
 4. Paste or merge \`.betterfeedback/prisma/schema.prisma\` into the app's Prisma schema.
 5. Review \`.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql\` before running Prisma Migrate.
-6. Add route wiring contract checks that prove \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, and \`DELETE\` reach \`betterfeedback/route-handlers.ts\` instead of bypassing the core service.
-7. Run \`betterfeedback doctor\` and add a small request-level test for signed-in create/list/comment/vote feedback.
+6. If this app uses a custom repository, implement \`mergeFeedbackData\` for explicit copy/move merge policies or keep it unavailable so copy/move requests fail instead of silently moving votes, comments, or attachments.
+7. Add route wiring contract checks that prove \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, and \`DELETE\` reach \`betterfeedback/route-handlers.ts\` instead of bypassing the core service.
+8. Run \`betterfeedback doctor\` and add a small request-level test for signed-in create/list/comment/vote feedback.
 
 Constraints:
 
@@ -2032,7 +2038,7 @@ Constraints:
 - Do not add foreign keys to the app's user table; use user snapshots and host user ids.
 - Keep route handlers on the Node.js runtime for database-backed flows.
 - Fail closed when current user, permissions, or scope cannot be resolved.
-- Contract checks should cover signed-in create/list, signed-out auth-required, denied permission, scoped list isolation when scoped mode is enabled, and malformed payloads returning \`invalid_request\`.
+- Contract checks should cover signed-in create/list, signed-out auth-required, denied permission, scoped list isolation when scoped mode is enabled, explicit merge copy/move policy behavior, and malformed payloads returning \`invalid_request\`.
 `;
 
 const currentUserPromptBody = (): string => `# BetterFeedback Current User Setup Prompt

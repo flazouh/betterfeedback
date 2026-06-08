@@ -46,10 +46,20 @@ test("writes an initial manifest and setup prompts", async () => {
     "route wiring contract checks"
   );
   expect(readFileSync(join(cwd, ".betterfeedback/prompts/route-handler.md"), "utf8")).toContain(
+    "mergeFeedbackData"
+  );
+  expect(readFileSync(join(cwd, ".betterfeedback/prompts/route-handler.md"), "utf8")).toContain(
+    "explicit merge copy/move policy behavior"
+  );
+  expect(readFileSync(join(cwd, ".betterfeedback/prompts/route-handler.md"), "utf8")).toContain(
     "malformed payloads returning `invalid_request`"
   );
   expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
     "export const PATCH = handlers.PATCH"
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/repository.ts"), "utf8")).toContain("async mergeFeedbackData()");
+  expect(readFileSync(join(cwd, "betterfeedback/repository.ts"), "utf8")).toContain(
+    "BetterFeedback merge data movement is not wired yet"
   );
   expect(readFileSync(join(cwd, "betterfeedback/config.ts"), "utf8")).toContain("rateLimit");
   expect(readFileSync(join(cwd, "betterfeedback/config.ts"), "utf8")).toContain("attachments");
