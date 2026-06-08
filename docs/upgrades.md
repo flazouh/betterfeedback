@@ -30,6 +30,7 @@ migration path, schema prefix, forward-only label, backup/review guidance, and c
 
 - Reads `.betterfeedback/manifest.json`.
 - Fails if the manifest is missing or invalid.
+- Fails closed if the manifest version is newer or unsupported by the current CLI.
 - Computes the current required prompt files, app glue files, Prisma schema artifact, and migration artifact.
 - Reports files that would be created.
 - Reports app-owned generated files that differ from their manifest hash.
@@ -94,5 +95,6 @@ Forward compatibility should be additive wherever possible:
 - New feature glue appears as new app-owned files or explicit manifest entries.
 - Existing files are never overwritten without an explicit future diff/regeneration flow.
 - Edited generated files are surfaced during upgrade so agents and humans can preserve local intent.
+- Unsupported future manifest versions are refused until the CLI is upgraded.
 - Schema changes are generated as reviewable artifacts before they touch the database.
 - Doctor explains incomplete setup instead of hiding risk.

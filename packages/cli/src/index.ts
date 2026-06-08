@@ -375,8 +375,13 @@ const renderStatus = (cwd: string, colorMode: ColorMode): { exitCode: number; st
   const result = readManifest(cwd);
 
   if (!result.ok) {
-    const reason = result.reason === "missing" ? "manifest not found" : "manifest invalid";
-    const detail = result.reason === "invalid" ? `\n${theme.dim(result.detail)}` : "";
+    const reason =
+      result.reason === "missing"
+        ? "manifest not found"
+        : result.reason === "unsupported-version"
+        ? "manifest version unsupported"
+        : "manifest invalid";
+    const detail = result.reason === "missing" ? "" : `\n${theme.dim(result.detail)}`;
     return {
       exitCode: result.reason === "missing" ? 0 : 1,
       stdout: `${theme.brand("BetterFeedback Status")} ${theme.dim(`v${version}`)}
@@ -440,7 +445,7 @@ const runStatus = (
         path: result.path
       };
 
-      if (result.reason === "invalid") {
+      if (result.reason !== "missing") {
         body.detail = result.detail;
       }
 
@@ -504,8 +509,10 @@ const runUpgrade = (
     const message =
       result.reason === "missing-manifest"
         ? "BetterFeedback manifest not found"
+        : result.reason === "unsupported-manifest-version"
+        ? "BetterFeedback manifest version is unsupported"
         : "BetterFeedback manifest is invalid";
-    const detail = result.reason === "invalid-manifest" && result.detail ? `\n${theme.dim(result.detail)}` : "";
+    const detail = result.detail ? `\n${theme.dim(result.detail)}` : "";
 
     return {
       exitCode: 1,
@@ -633,8 +640,10 @@ const runUninstall = (
     const message =
       result.reason === "missing-manifest"
         ? "BetterFeedback manifest not found"
+        : result.reason === "unsupported-manifest-version"
+        ? "BetterFeedback manifest version is unsupported"
         : "BetterFeedback manifest is invalid";
-    const detail = result.reason === "invalid-manifest" && result.detail ? `\n${theme.dim(result.detail)}` : "";
+    const detail = result.detail ? `\n${theme.dim(result.detail)}` : "";
 
     return {
       exitCode: 1,

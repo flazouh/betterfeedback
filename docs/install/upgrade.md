@@ -23,6 +23,9 @@ bunx betterfeedback@latest doctor
 changes. It preserves existing app-owned files, including prompts, adapters, route glue, Prisma
 schema artifacts, migration artifacts, and UI components.
 
+If the install manifest was written by a newer BetterFeedback version, older CLIs fail closed with
+an unsupported manifest version error instead of rewriting files they may not understand.
+
 ## Recommended Production Flow
 
 ```bash

@@ -1388,6 +1388,14 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
         "Review or regenerate the migration artifact before applying it."
       )
     );
+  } else if (manifest.reason === "unsupported-version") {
+    checks.push({
+      status: "fail",
+      label: "Manifest",
+      message: ".betterfeedback/manifest.json uses an unsupported version",
+      detail: manifest.detail,
+      fix: "Upgrade the BetterFeedback CLI before changing this install."
+    });
   } else if (manifest.reason === "invalid") {
     checks.push({
       status: "fail",

@@ -292,10 +292,12 @@ test("install upgrade and uninstall docs preserve non-destructive ownership poli
   expect(installUpgrade).toContain("creates only missing files");
   expect(installUpgrade).toContain("data integrity checks");
   expect(installUpgrade).toContain("import dry-run validation");
+  expect(installUpgrade).toContain("unsupported manifest version");
   expect(installUpgrade).toContain("Do not overwrite app-owned edits.");
   expect(installUpgrade).toContain("docs/upgrades.md");
   expect(rootUpgrade).toContain("app-owned files must not be silently overwritten");
   expect(rootUpgrade).toContain("dataIntegrityChecks");
+  expect(rootUpgrade).toContain("manifest version is newer or unsupported");
   expect(rootUpgrade).toContain("Run `betterfeedback export --data ./betterfeedback-data.json`");
   expect(rootUpgrade).toContain("Add `import.run` separately from `export.run`");
   expect(installUpgrade).toContain("make `import.run` distinct from `export.run`");

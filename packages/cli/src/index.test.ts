@@ -20,6 +20,12 @@ type StatusGeneratedFilesJson = {
   }>;
 };
 
+const setManifestVersion = (cwd: string, manifestVersion: string) => {
+  const path = join(cwd, ".betterfeedback/manifest.json");
+  const manifest = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+  writeFileSync(path, `${JSON.stringify({ ...manifest, version: manifestVersion }, null, 2)}\n`);
+};
+
 test("declares the initial CLI commands", () => {
   expect(cliCommands).toEqual(["init", "doctor", "status", "upgrade", "uninstall", "export", "import"]);
 });
@@ -382,6 +388,24 @@ test("status renders JSON", () => {
   });
 });
 
+test("status reports unsupported manifest versions for agents", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+  setManifestVersion(cwd, "9.0.0");
+
+  const result = runCli(["bun", "betterfeedback", "status", "--json"], cwd);
+  const body = parseJson(result.stdout);
+
+  expect(result.exitCode).toBe(1);
+  expect(body).toMatchObject({
+    command: "status",
+    ok: false,
+    reason: "unsupported-version",
+    path: join(cwd, ".betterfeedback/manifest.json")
+  });
+  expect(String(body.detail)).toContain("Manifest version 9.0.0 is not supported");
+});
+
 test("doctor passes manifest check after init", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
@@ -393,6 +417,19 @@ test("doctor passes manifest check after init", () => {
   expect(result.stdout).toContain("Generated files");
   expect(result.stdout).toContain("Agent prompt: .betterfeedback/prompts/current-user-adapter.md");
   expect(result.stdout).toContain("Agent prompt: .betterfeedback/prompts/permission-adapter.md");
+});
+
+test("doctor fails unsupported manifest versions", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+  setManifestVersion(cwd, "9.0.0");
+
+  const result = runCli(["bun", "betterfeedback", "doctor", "--no-color"], cwd);
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toContain(".betterfeedback/manifest.json uses an unsupported version");
+  expect(result.stdout).toContain("Manifest version 9.0.0 is not supported");
 });
 
 test("doctor renders JSON checks", () => {
@@ -538,6 +575,24 @@ test("upgrade dry-run renders JSON without writing", () => {
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(false);
 });
 
+test("upgrade refuses unsupported manifest versions without writing", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+  setManifestVersion(cwd, "9.0.0");
+
+  const result = runCli(["bun", "betterfeedback", "upgrade", "--json"], cwd);
+  const body = parseJson(result.stdout);
+
+  expect(result.exitCode).toBe(1);
+  expect(body).toMatchObject({
+    command: "upgrade",
+    ok: false,
+    reason: "unsupported-manifest-version",
+    path: join(cwd, ".betterfeedback/manifest.json")
+  });
+  expect(String(body.detail)).toContain("Manifest version 9.0.0 is not supported");
+});
+
 test("upgrade apply creates only missing additive files", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
   runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
@@ -641,4 +696,22 @@ test("uninstall reports a missing manifest", () => {
     ok: false,
     reason: "missing-manifest"
   });
+});
+
+test("uninstall refuses unsupported manifest versions", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+  setManifestVersion(cwd, "9.0.0");
+
+  const result = runCli(["bun", "betterfeedback", "uninstall", "--json"], cwd);
+  const body = parseJson(result.stdout);
+
+  expect(result.exitCode).toBe(1);
+  expect(body).toMatchObject({
+    command: "uninstall",
+    ok: false,
+    reason: "unsupported-manifest-version",
+    path: join(cwd, ".betterfeedback/manifest.json")
+  });
+  expect(String(body.detail)).toContain("Manifest version 9.0.0 is not supported");
 });

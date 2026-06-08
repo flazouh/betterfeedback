@@ -300,6 +300,27 @@ test("reports invalid manifests", async () => {
   }
 });
 
+test("reports unsupported manifest versions", async () => {
+  const cwd = await createProject();
+  writeInitialManifest({ cwd });
+  const manifest = JSON.parse(readFileSync(manifestPath(cwd), "utf8")) as Record<string, unknown>;
+  writeFileSync(manifestPath(cwd), `${JSON.stringify({ ...manifest, version: "9.0.0" }, null, 2)}\n`);
+
+  const read = readManifest(cwd);
+  expect(read).toMatchObject({
+    ok: false,
+    reason: "unsupported-version"
+  });
+  if (read.ok || read.reason !== "unsupported-version") return;
+  expect(read.detail).toContain("Manifest version 9.0.0 is not supported");
+
+  const upgrade = upgradeManifest({ cwd });
+  expect(upgrade).toMatchObject({
+    ok: false,
+    reason: "unsupported-manifest-version"
+  });
+});
+
 test("plans additive upgrades without writing files", async () => {
   const cwd = await createProject();
   writeInitialManifest({ cwd });

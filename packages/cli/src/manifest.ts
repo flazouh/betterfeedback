@@ -28,6 +28,7 @@ export const ManifestSchema = Schema.Struct({
 });
 
 export type BetterFeedbackManifest = Schema.Schema.Type<typeof ManifestSchema>;
+export const supportedManifestVersions = ["0.0.0"] as const;
 
 export type InitOptions = {
   cwd: string;
@@ -69,7 +70,12 @@ export type UpgradeResult =
       manifestUpdated: boolean;
       schemaPreflight: SchemaPreflight;
     }
-  | { ok: false; reason: "missing-manifest" | "invalid-manifest"; path: string; detail?: string };
+  | {
+      ok: false;
+      reason: "missing-manifest" | "invalid-manifest" | "unsupported-manifest-version";
+      path: string;
+      detail?: string;
+    };
 
 export type UninstallFilePlan = {
   path: string;
@@ -108,11 +114,17 @@ export type UninstallResult =
       dataRetention: UninstallDataRetention;
       manualSteps: string[];
     }
-  | { ok: false; reason: "missing-manifest" | "invalid-manifest"; path: string; detail?: string };
+  | {
+      ok: false;
+      reason: "missing-manifest" | "invalid-manifest" | "unsupported-manifest-version";
+      path: string;
+      detail?: string;
+    };
 
 export type ManifestReadResult =
   | { ok: true; manifest: BetterFeedbackManifest; path: string }
   | { ok: false; reason: "missing"; path: string }
+  | { ok: false; reason: "unsupported-version"; path: string; detail: string }
   | { ok: false; reason: "invalid"; path: string; detail: string };
 
 export type GeneratedFileStatus = {
@@ -2288,9 +2300,10 @@ Constraints:
 };
 
 const readExistingManifest = (cwd: string): BetterFeedbackManifest | null => {
-  const path = manifestPath(cwd);
-  if (!existsSync(path)) return null;
-  return Schema.decodeUnknownSync(ManifestSchema)(JSON.parse(readFileSync(path, "utf8")));
+  const result = readManifest(cwd);
+  if (result.ok) return result.manifest;
+  if (result.reason === "missing") return null;
+  throw new Error(result.detail);
 };
 
 const requiredGeneratedFilesFor = (
@@ -2329,7 +2342,18 @@ export const readManifest = (cwd: string): ManifestReadResult => {
 
   try {
     const parsed = JSON.parse(readFileSync(path, "utf8"));
-    return { ok: true, manifest: Schema.decodeUnknownSync(ManifestSchema)(parsed), path };
+    const manifest = Schema.decodeUnknownSync(ManifestSchema)(parsed);
+
+    if (!supportedManifestVersions.includes(manifest.version as (typeof supportedManifestVersions)[number])) {
+      return {
+        ok: false,
+        reason: "unsupported-version",
+        path,
+        detail: `Manifest version ${manifest.version} is not supported by this BetterFeedback CLI. Supported versions: ${supportedManifestVersions.join(", ")}.`
+      };
+    }
+
+    return { ok: true, manifest, path };
   } catch (error) {
     return {
       ok: false,
@@ -2433,6 +2457,10 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
       return { ok: false, reason: "missing-manifest", path: read.path };
     }
 
+    if (read.reason === "unsupported-version") {
+      return { ok: false, reason: "unsupported-manifest-version", path: read.path, detail: read.detail };
+    }
+
     return { ok: false, reason: "invalid-manifest", path: read.path, detail: read.detail };
   }
 
@@ -2517,6 +2545,10 @@ export const planUninstall = (cwd: string): UninstallResult => {
   if (!read.ok) {
     if (read.reason === "missing") {
       return { ok: false, reason: "missing-manifest", path: read.path };
+    }
+
+    if (read.reason === "unsupported-version") {
+      return { ok: false, reason: "unsupported-manifest-version", path: read.path, detail: read.detail };
     }
 
     return { ok: false, reason: "invalid-manifest", path: read.path, detail: read.detail };
