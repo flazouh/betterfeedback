@@ -901,6 +901,13 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
   line-height: 1;
 }
 
+.disabledVoteLabel {
+  grid-column: 1 / -1;
+  color: var(--muted-foreground, #696574);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
 .itemBody {
   gap: 8px;
   min-width: 0;
@@ -1288,6 +1295,11 @@ export const BetterFeedbackWidget = () => {
                       >
                         Clear
                       </Button>
+                    ) : null}
+                    {!voteDisplay.canUpvote && !voteDisplay.canDownvote ? (
+                      <span className={styles.disabledVoteLabel} aria-label={"Voting disabled for " + item.title}>
+                        Voting disabled
+                      </span>
                     ) : null}
                   </div>
 

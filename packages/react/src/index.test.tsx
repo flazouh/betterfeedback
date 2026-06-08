@@ -811,6 +811,30 @@ test("starter widget renders voting-disabled interaction failures", async () => 
   );
 });
 
+test("starter widget renders disabled voting as a passive board state", async () => {
+  const { container, root } = withDom();
+
+  await act(async () => {
+    root.render(
+      <FeedbackWidget
+        client={createClient({
+          async listBoards() {
+            return { ok: true, data: { boards: [{ ...board, votingMode: "disabled" }] } };
+          },
+          async list() {
+            return { ok: true, data: { feedback: [feedbackItem] } };
+          }
+        })}
+      />
+    );
+    await waitForEffects();
+  });
+
+  expect(container.textContent).toContain("Voting disabled");
+  expect(container.querySelector('button[aria-label="Upvote Add GitHub issue linking"]')).toBeNull();
+  expect(container.querySelector('button[aria-label="Downvote Add GitHub issue linking"]')).toBeNull();
+});
+
 test("starter widget hides the comment form for locked feedback", async () => {
   const { container, root } = withDom();
 

@@ -100,6 +100,9 @@ test("writes an initial manifest and setup prompts", async () => {
     "formatFeedbackError"
   );
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    "Voting disabled"
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
     "state.setNotificationPreference"
   );
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
@@ -121,6 +124,9 @@ test("writes an initial manifest and setup prompts", async () => {
   );
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.module.css"), "utf8")).toContain(
     ".attachmentError"
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.module.css"), "utf8")).toContain(
+    ".disabledVoteLabel"
   );
   expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
     "state.statuses.length"

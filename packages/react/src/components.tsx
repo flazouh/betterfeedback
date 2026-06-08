@@ -272,6 +272,12 @@ const styles = {
     color: "var(--muted-foreground, #696574)",
     fontSize: 12
   },
+  disabledVoteLabel: {
+    gridColumn: "1 / -1",
+    color: "var(--muted-foreground, #696574)",
+    fontSize: 12,
+    lineHeight: 1.2
+  },
   commentForm: {
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr) auto",
@@ -547,6 +553,11 @@ export const FeedbackWidget = ({
                   >
                     Clear
                   </button>
+                ) : null}
+                {!voteDisplay.canUpvote && !voteDisplay.canDownvote ? (
+                  <span aria-label={`Voting disabled for ${item.title}`} style={styles.disabledVoteLabel}>
+                    Voting disabled
+                  </span>
                 ) : null}
               </div>
               <div>
