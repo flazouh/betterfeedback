@@ -69,6 +69,29 @@ export type ImportDryRunReport = {
   issues: ImportDryRunIssue[];
 };
 
+export type ImportApplyPlanCounts = {
+  boards: number;
+  statuses: number;
+  feedback: number;
+  comments: number;
+  votes: number;
+  attachments: number;
+  notificationPreferences: number;
+  activity: number;
+};
+
+export type PlanBetterFeedbackImportOptions = {
+  includeAttachmentUrls?: boolean;
+};
+
+export type BetterFeedbackImportPlan = {
+  ok: boolean;
+  report: ImportDryRunReport;
+  data: BetterFeedbackData;
+  created: ImportApplyPlanCounts;
+  skipped: ImportApplyPlanCounts;
+};
+
 export type CsvFeedbackImportRow = {
   boardSlug: string;
   title: string;
@@ -123,6 +146,17 @@ const sameScope = (left: ScopeRef | undefined, right: ScopeRef | undefined): boo
 };
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+const emptyData = (): BetterFeedbackData => ({
+  boards: [],
+  statuses: [],
+  feedback: [],
+  votes: [],
+  comments: [],
+  attachments: [],
+  notificationPreferences: [],
+  activity: []
+});
 
 const scopeKey = (scope: ScopeRef) => `${scope.type}:${scope.id}`;
 
@@ -610,6 +644,117 @@ export const dryRunImportBetterFeedbackData = (
     },
     redaction: payload.redaction,
     issues
+  };
+};
+
+const mergeById = <T extends { id: string }>(
+  existing: readonly T[],
+  incoming: readonly T[],
+  options: {
+    transform?: (item: T) => T;
+  } = {}
+): { records: T[]; created: number; skipped: number } => {
+  const records = clone<T[]>([...existing]);
+  const ids = new Set(records.map((item) => item.id));
+  let created = 0;
+  let skipped = 0;
+
+  for (const item of incoming) {
+    if (ids.has(item.id)) {
+      skipped += 1;
+      continue;
+    }
+
+    records.push(options.transform ? options.transform(item) : clone(item));
+    ids.add(item.id);
+    created += 1;
+  }
+
+  return { records, created, skipped };
+};
+
+const stripAttachmentUrls = (attachment: AttachmentRecord): AttachmentRecord => {
+  const next = clone(attachment);
+  delete next.uploadUrl;
+  delete next.accessUrl;
+  return next;
+};
+
+export const planBetterFeedbackImport = (
+  payload: BetterFeedbackExportPayload,
+  existing: BetterFeedbackData = emptyData(),
+  options: PlanBetterFeedbackImportOptions = {}
+): BetterFeedbackImportPlan => {
+  const report = dryRunImportBetterFeedbackData(payload, existing);
+  const base = clone(existing);
+  const zeroCounts: ImportApplyPlanCounts = {
+    boards: 0,
+    statuses: 0,
+    feedback: 0,
+    comments: 0,
+    votes: 0,
+    attachments: 0,
+    notificationPreferences: 0,
+    activity: 0
+  };
+
+  if (!report.ok) {
+    return {
+      ok: false,
+      report,
+      data: base,
+      created: zeroCounts,
+      skipped: zeroCounts
+    };
+  }
+
+  const boards = mergeById(base.boards, payload.data.boards);
+  const statuses = mergeById(base.statuses, payload.data.statuses);
+  const feedback = mergeById(base.feedback, payload.data.feedback);
+  const comments = mergeById(base.comments, payload.data.comments);
+  const votes = mergeById(base.votes, payload.data.votes);
+  const attachments = options.includeAttachmentUrls
+    ? mergeById(base.attachments, payload.data.attachments)
+    : mergeById(base.attachments, payload.data.attachments, { transform: stripAttachmentUrls });
+  const notificationPreferences = mergeById(
+    base.notificationPreferences ?? [],
+    payload.data.notificationPreferences ?? []
+  );
+  const activity = mergeById(base.activity, payload.data.activity);
+
+  return {
+    ok: true,
+    report,
+    data: {
+      boards: boards.records,
+      statuses: statuses.records,
+      feedback: feedback.records,
+      comments: comments.records,
+      votes: votes.records,
+      attachments: attachments.records,
+      notificationPreferences: notificationPreferences.records,
+      activity: activity.records
+    },
+    created: {
+      boards: boards.created,
+      statuses: statuses.created,
+      feedback: feedback.created,
+      comments: comments.created,
+      votes: votes.created,
+      attachments: attachments.created,
+      notificationPreferences: notificationPreferences.created,
+      activity: activity.created
+    },
+    skipped: {
+      boards: boards.skipped,
+      statuses: statuses.skipped,
+      feedback: feedback.skipped,
+      comments: comments.skipped,
+      votes: votes.skipped,
+      attachments: attachments.skipped,
+      notificationPreferences: notificationPreferences.skipped,
+      activity: activity.skipped
+    }
   };
 };
 

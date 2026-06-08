@@ -191,10 +191,18 @@ export type {
   CsvImportDryRunIssue,
   CsvImportDryRunReport,
   ExportBetterFeedbackDataOptions,
+  BetterFeedbackImportPlan,
+  ImportApplyPlanCounts,
   ImportDryRunIssue,
-  ImportDryRunReport
+  ImportDryRunReport,
+  PlanBetterFeedbackImportOptions
 } from "./import-export";
-export { dryRunImportBetterFeedbackCsv, dryRunImportBetterFeedbackData, exportBetterFeedbackData } from "./import-export";
+export {
+  dryRunImportBetterFeedbackCsv,
+  dryRunImportBetterFeedbackData,
+  exportBetterFeedbackData,
+  planBetterFeedbackImport
+} from "./import-export";
 export { createDefaultBetterFeedbackData, InMemoryBetterFeedbackRepository } from "./memory-repository";
 export type {
   NotificationPreferenceTokenApplyOptions,

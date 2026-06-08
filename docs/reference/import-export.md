@@ -82,6 +82,18 @@ checked the caller's export permission.
 imported, but applying data remains app-owned repository code. Route or agent flows should call the
 service wrapper so permission and audit behavior are not skipped.
 
+For app-owned apply flows, use `planBetterFeedbackImport(payload, existingData)` after a successful
+dry run. It returns a non-mutating append-only plan with:
+
+- merged `data`
+- per-table `created` counts
+- per-table `skipped` counts for existing ids
+- the dry-run `report`
+
+Existing records are preserved. Attachment `uploadUrl` and `accessUrl` values are stripped from the
+planned data unless the caller passes `{ includeAttachmentUrls: true }` after an explicit storage and
+privacy review.
+
 ## CSV
 
 Basic CSV import is supported for feedback rows only. Use JSON for full-fidelity moves that include

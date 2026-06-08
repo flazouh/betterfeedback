@@ -4,6 +4,7 @@ import {
   dryRunImportBetterFeedbackCsv,
   dryRunImportBetterFeedbackData,
   exportBetterFeedbackData,
+  planBetterFeedbackImport,
   type BetterFeedbackExportPayload
 } from "./import-export";
 
@@ -297,6 +298,87 @@ test("dry-run import reports counts scopes redaction and non-fatal conflicts", (
       code: "conflicting_board_slug"
     })
   ]);
+});
+
+test("plans append-only JSON import without overwriting existing records", () => {
+  const payload = exportBetterFeedbackData(data(), { generatedAt: now });
+  const existing = {
+    ...data(),
+    boards: [{ ...data().boards[0]!, name: "Existing feedback" }],
+    statuses: [],
+    feedback: [],
+    comments: [],
+    votes: [],
+    attachments: [],
+    notificationPreferences: [],
+    activity: []
+  };
+  const plan = planBetterFeedbackImport(payload, existing);
+
+  expect(plan.ok).toBe(true);
+  expect(plan.created).toEqual({
+    boards: 1,
+    statuses: 2,
+    feedback: 2,
+    comments: 1,
+    votes: 1,
+    attachments: 1,
+    notificationPreferences: 2,
+    activity: 2
+  });
+  expect(plan.skipped).toEqual({
+    boards: 1,
+    statuses: 0,
+    feedback: 0,
+    comments: 0,
+    votes: 0,
+    attachments: 0,
+    notificationPreferences: 0,
+    activity: 0
+  });
+  expect(plan.data.boards.find((board) => board.id === "board_a")?.name).toBe("Existing feedback");
+  expect(plan.data.boards.find((board) => board.id === "board_b")?.name).toBe("Feedback");
+});
+
+test("plans import with attachment URLs stripped unless explicitly allowed", () => {
+  const payload = exportBetterFeedbackData(data(), {
+    generatedAt: now,
+    includeAttachmentUrls: true
+  });
+  const stripped = planBetterFeedbackImport(payload);
+  const preserved = planBetterFeedbackImport(payload, undefined, { includeAttachmentUrls: true });
+
+  expect(stripped.ok).toBe(true);
+  expect(stripped.data.attachments[0]).not.toHaveProperty("uploadUrl");
+  expect(stripped.data.attachments[0]).not.toHaveProperty("accessUrl");
+  expect(preserved.ok).toBe(true);
+  expect(preserved.data.attachments[0]).toMatchObject({
+    uploadUrl: "https://storage.test/upload",
+    accessUrl: "https://storage.test/download"
+  });
+});
+
+test("plans invalid import as a non-mutating failed plan", () => {
+  const payload = exportBetterFeedbackData(data(), { generatedAt: now });
+  const invalidPayload: BetterFeedbackExportPayload = {
+    ...payload,
+    data: {
+      ...payload.data,
+      feedback: [{ ...payload.data.feedback[0]!, statusId: "missing_status" }]
+    }
+  };
+  const existing = data();
+  const plan = planBetterFeedbackImport(invalidPayload, existing);
+
+  expect(plan.ok).toBe(false);
+  expect(plan.created.feedback).toBe(0);
+  expect(plan.data).toEqual(existing);
+  expect(plan.report.issues).toContainEqual(
+    expect.objectContaining({
+      level: "error",
+      code: "missing_status"
+    })
+  );
 });
 
 test("dry-run import reports invalid relationships and attachment URL risk without mutating payload", () => {
