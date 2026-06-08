@@ -10,16 +10,52 @@ declare global {
 
 const createSeededRepository = (): BetterFeedbackRepository => {
   const data = createDefaultBetterFeedbackData("2026-06-07T00:00:00.000Z");
-  data.statuses.push({
-    id: "status_planned",
-    boardId: "board_default",
-    name: "Planned",
-    key: "planned",
-    position: 1,
-    isDefault: false,
-    createdAt: "2026-06-07T00:00:00.000Z",
-    updatedAt: "2026-06-07T00:00:00.000Z"
-  });
+  data.statuses[0] = {
+    ...data.statuses[0]!,
+    name: "Under review"
+  };
+  data.statuses.push(
+    {
+      id: "status_planned",
+      boardId: "board_default",
+      name: "Planned",
+      key: "planned",
+      position: 1,
+      isDefault: false,
+      createdAt: "2026-06-07T00:00:00.000Z",
+      updatedAt: "2026-06-07T00:00:00.000Z"
+    },
+    {
+      id: "status_in_progress",
+      boardId: "board_default",
+      name: "In progress",
+      key: "in_progress",
+      position: 2,
+      isDefault: false,
+      createdAt: "2026-06-07T00:00:00.000Z",
+      updatedAt: "2026-06-07T00:00:00.000Z"
+    },
+    {
+      id: "status_shipped",
+      boardId: "board_default",
+      name: "Shipped",
+      key: "shipped",
+      position: 3,
+      isDefault: false,
+      createdAt: "2026-06-07T00:00:00.000Z",
+      updatedAt: "2026-06-07T00:00:00.000Z"
+    },
+    {
+      id: "status_closed",
+      boardId: "board_default",
+      name: "Closed",
+      key: "closed",
+      position: 4,
+      isDefault: false,
+      createdAt: "2026-06-07T00:00:00.000Z",
+      updatedAt: "2026-06-07T00:00:00.000Z"
+    }
+  );
   data.feedback.push({
     id: "feedback_seed_1",
     boardId: "board_default",

@@ -47,7 +47,7 @@ test("Next example route handlers cover user and moderation feedback flows", asy
     request("PATCH", { notificationPreference: true, feedbackId, channel: "email", enabled: false })
   );
   const mutedBody = await muted.json();
-  const statusChanged = await PATCH(request("PATCH", { feedbackId, statusId: "status_planned" }));
+  const statusChanged = await PATCH(request("PATCH", { feedbackId, statusId: "status_shipped" }));
   const statusChangedBody = await statusChanged.json();
   const hidden = await PATCH(request("PATCH", { feedbackId, action: "hide" }));
   const hiddenBody = await hidden.json();
@@ -66,7 +66,7 @@ test("Next example route handlers cover user and moderation feedback flows", asy
   expect(statusChanged.status).toBe(200);
   expect(statusChangedBody).toMatchObject({
     ok: true,
-    data: { feedback: { id: feedbackId, statusId: "status_planned" } }
+    data: { feedback: { id: feedbackId, statusId: "status_shipped" } }
   });
 
   const canonical = await POST(

@@ -7,7 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 const statusLabels: Record<string, string> = {
   status_new: "Under review",
-  status_planned: "Planned"
+  status_planned: "Planned",
+  status_in_progress: "In progress",
+  status_shipped: "Shipped",
+  status_closed: "Closed"
 };
 
 export const BetterFeedbackWidget = () => {

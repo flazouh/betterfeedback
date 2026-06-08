@@ -6,8 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const statuses = [
-  { id: "status_new", label: "New" },
-  { id: "status_planned", label: "Planned" }
+  { id: "status_new", label: "Under review" },
+  { id: "status_planned", label: "Planned" },
+  { id: "status_in_progress", label: "In progress" },
+  { id: "status_shipped", label: "Shipped" },
+  { id: "status_closed", label: "Closed" }
 ];
 
 type MergeDraft = {
