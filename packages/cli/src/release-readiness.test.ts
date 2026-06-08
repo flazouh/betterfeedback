@@ -53,6 +53,7 @@ test("release checklist maps acceptance examples and external success evidence",
   const readme = read("README.md");
   const productionChecklist = read("docs/security/production-checklist.md");
   const releaseChecklist = read("docs/release-checklist.md");
+  const privateReportsBrowserSpec = read("examples/next-private-reports/tests/private-reports.spec.ts");
 
   expect(readme).toContain("docs/release-checklist.md");
   expect(productionChecklist).toContain("docs/release-checklist.md");
@@ -61,6 +62,8 @@ test("release checklist maps acceptance examples and external success evidence",
   expect(releaseChecklist).toContain("bun run check:doctor");
   expect(releaseChecklist).toContain("bun run test:browser:all");
   expect(releaseChecklist).toContain("example doctor health");
+  expect(privateReportsBrowserSpec).toContain("Get access to private-report.png");
+  expect(privateReportsBrowserSpec).toContain("storage\\.example\\.test\\/download\\/private-reports");
 
   for (let index = 1; index <= 15; index += 1) {
     expect(releaseChecklist).toContain(`AE${index}`);

@@ -96,6 +96,8 @@ test("private reports show the author their own reports and keep other reports o
       attachments: [{ id: attachmentId, feedbackId, fileName: "private-report.png" }]
     }
   });
+  expect(attachmentsBody.data.attachments[0]).not.toHaveProperty("uploadUrl");
+  expect(attachmentsBody.data.attachments[0]).not.toHaveProperty("accessUrl");
 
   const attachmentAccess = await GET(
     new Request(`http://betterfeedback.test/api/betterfeedback/feedback?attachmentId=${attachmentId}`)

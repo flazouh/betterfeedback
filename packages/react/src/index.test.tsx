@@ -715,6 +715,57 @@ test("hook removes deleted attachments from local state", async () => {
   expect(attachmentCount).toBe(0);
 });
 
+test("hook upgrades listed attachment metadata with an access URL", async () => {
+  let attachmentUrl = "";
+  let runAccess: (() => Promise<string | undefined>) | null = null;
+  const { root } = withDom();
+  const client = createClient({
+    async listAttachments() {
+      return {
+        ok: true,
+        data: {
+          attachments: [
+            {
+              id: "attachment_1",
+              feedbackId: "feedback_1",
+              objectKey: "feedback/feedback_1/bug.png",
+              fileName: "bug.png",
+              contentType: "image/png",
+              byteSize: 42,
+              visibility: "visible" as const,
+              createdAt: "2026-06-07T00:00:00.000Z",
+              updatedAt: "2026-06-07T00:00:00.000Z"
+            }
+          ]
+        }
+      };
+    }
+  });
+
+  const HookProbe = () => {
+    const state = useBetterFeedback({ client, autoLoad: false });
+    attachmentUrl = state.attachmentsByFeedbackId.feedback_1?.[0]?.accessUrl ?? "";
+    runAccess = async () => {
+      await state.loadAttachments("feedback_1");
+      const attachment = await state.getAttachmentAccess("attachment_1");
+      return attachment?.accessUrl;
+    };
+    return null;
+  };
+
+  await act(async () => {
+    root.render(<HookProbe />);
+    await waitForEffects();
+  });
+
+  await act(async () => {
+    expect(await runAccess?.()).toBe("https://storage.test/download/bug.png");
+    await waitForEffects();
+  });
+
+  expect(attachmentUrl).toBe("https://storage.test/download/bug.png");
+});
+
 test("hook refreshes visible comments after comment moderation", async () => {
   let commentCount = -1;
   let runModeration: (() => Promise<boolean>) | null = null;

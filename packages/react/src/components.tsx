@@ -423,6 +423,10 @@ export const FeedbackWidget = ({
     }));
   };
 
+  const onAttachmentAccess = async (attachmentId: string) => {
+    await state.getAttachmentAccess(attachmentId);
+  };
+
   return (
     <section
       aria-labelledby={titleId}
@@ -613,11 +617,21 @@ export const FeedbackWidget = ({
                           <a href={attachment.uploadUrl} target="_blank" rel="noreferrer" style={styles.attachmentLink}>
                             Upload
                           </a>
-                        ) : attachment.accessUrl ? (
+                        ) : null}
+                        {attachment.accessUrl ? (
                           <a href={attachment.accessUrl} target="_blank" rel="noreferrer" style={styles.attachmentLink}>
                             Open
                           </a>
-                        ) : null}
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={`Get access to ${attachment.fileName}`}
+                            onClick={() => void onAttachmentAccess(attachment.id)}
+                            style={styles.attachmentLink}
+                          >
+                            Get access
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>

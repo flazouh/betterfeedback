@@ -116,6 +116,11 @@ test("private report author view and moderator triage are reachable", async ({ p
   await expect(lockedUserItem.getByText("Locked", { exact: true })).toBeVisible();
   await expect(lockedUserItem.getByText("Comments are locked.")).toBeVisible();
   await expect(lockedUserItem.getByLabel(`Comment for ${title}`)).toBeHidden();
+  await lockedUserItem.getByRole("button", { name: "Get access to private-report.png" }).click();
+  await expect(lockedUserItem.getByRole("link", { name: "Open" })).toHaveAttribute(
+    "href",
+    /https:\/\/storage\.example\.test\/download\/private-reports\/feedback_\d+\/private-report\.png\?expires=300/
+  );
   await expect(workspace.getByRole("heading", { name: "Other account cannot load exports" })).toBeHidden();
 });
 

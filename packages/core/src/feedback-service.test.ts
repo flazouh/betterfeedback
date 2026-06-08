@@ -1102,6 +1102,8 @@ test("creates lists and authorizes attachment access through host storage", asyn
 
   const listed = await listAttachments(config, { feedbackId: created.feedback.id });
   expect(listed.ok && listed.attachments.map((item) => item.fileName)).toEqual(["bug.png"]);
+  expect(listed.ok && listed.attachments[0]).not.toHaveProperty("uploadUrl");
+  expect(listed.ok && listed.attachments[0]).not.toHaveProperty("accessUrl");
 
   const access = await getAttachmentAccess(config, { attachmentId: "attachment_1" });
   expect(access).toMatchObject({

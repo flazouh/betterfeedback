@@ -370,7 +370,9 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
             item.id === result.data.comment.feedbackId
               ? {
                   ...item,
-                  commentCount: comments.data.comments.filter((comment) => comment.visibility === "visible").length
+                  commentCount: comments.data.comments.filter(
+                    (comment: CommentRecord) => comment.visibility === "visible"
+                  ).length
                 }
               : item
           )
@@ -429,6 +431,17 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
         return null;
       }
 
+      setAttachmentsByFeedbackId((current) => {
+        const next: Record<string, AttachmentRecord[]> = {};
+
+        for (const [feedbackId, attachments] of Object.entries(current)) {
+          next[feedbackId] = attachments.map((attachment) =>
+            attachment.id === result.data.attachment.id ? result.data.attachment : attachment
+          );
+        }
+
+        return next;
+      });
       setError(null);
       return result.data.attachment;
     },

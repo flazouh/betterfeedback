@@ -293,10 +293,12 @@ const redactCommentForPublic = (config: FeedbackServiceConfig, comment: CommentR
 
 const redactAttachmentForPublic = (
   config: FeedbackServiceConfig,
-  attachment: AttachmentRecord
+  attachment: AttachmentRecord,
+  options: { includeUrls?: boolean } = {}
 ): AttachmentRecord => {
   const uploader = redactUserSnapshot(attachment.uploader, publicSnapshotFieldsFor(config));
-  const { uploader: _uploader, ...redacted } = attachment;
+  const { uploader: _uploader, uploadUrl: _uploadUrl, accessUrl: _accessUrl, ...metadata } = attachment;
+  const redacted = options.includeUrls ? attachment : metadata;
   return uploader ? { ...redacted, uploader } : redacted;
 };
 
@@ -1853,7 +1855,7 @@ export const createAttachment = async (
     createdAt: attachment.createdAt
   });
 
-  return { ok: true, attachment: redactAttachmentForPublic(config, attachment) };
+  return { ok: true, attachment: redactAttachmentForPublic(config, attachment, { includeUrls: true }) };
 };
 
 export const listAttachments = async (
@@ -1949,7 +1951,7 @@ export const getAttachmentAccess = async (
     attachment: redactAttachmentForPublic(config, {
       ...attachment,
       accessUrl: access.url
-    })
+    }, { includeUrls: true })
   };
 };
 

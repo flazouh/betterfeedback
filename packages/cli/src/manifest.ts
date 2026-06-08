@@ -1233,6 +1233,10 @@ export const BetterFeedbackWidget = () => {
     }));
   };
 
+  const onAttachmentAccess = async (attachmentId: string) => {
+    await state.getAttachmentAccess(attachmentId);
+  };
+
   return (
     <Card className={styles.widget}>
       <section aria-labelledby="betterfeedback-title" className={styles.section}>
@@ -1415,11 +1419,22 @@ export const BetterFeedbackWidget = () => {
                               <a href={attachment.uploadUrl} target="_blank" rel="noreferrer">
                                 Upload
                               </a>
-                            ) : attachment.accessUrl ? (
+                            ) : null}
+                            {attachment.accessUrl ? (
                               <a href={attachment.accessUrl} target="_blank" rel="noreferrer">
                                 Open
                               </a>
-                            ) : null}
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                aria-label={\`Get access to \${attachment.fileName}\`}
+                                onClick={() => void onAttachmentAccess(attachment.id)}
+                              >
+                                Get access
+                              </Button>
+                            )}
                           </div>
                         ))}
                       </div>
