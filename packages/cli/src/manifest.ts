@@ -1621,6 +1621,69 @@ Constraints:
 - Fail closed when current user, permissions, or scope cannot be resolved.
 `;
 
+const currentUserPromptBody = (): string => `# BetterFeedback Current User Setup Prompt
+
+Wire BetterFeedback to this app's existing authenticated user reference.
+
+Agent task:
+
+1. Replace \`betterfeedback/current-user.ts\` with the host app's current-user lookup.
+2. Keep the exported function named \`currentUser\`.
+3. Return \`null\` for signed-out requests instead of throwing for normal anonymous access.
+4. Return a stable host user id and only the snapshot fields this product intentionally stores: \`displayName\`, \`email\`, \`imageUrl\`, and optional \`customer\` metadata.
+5. Do not query or join BetterFeedback tables to the app's user table; BetterFeedback stores user snapshots and host user ids.
+6. Add a small request-level test covering signed-in create/list and signed-out auth-required behavior for authenticated boards.
+7. Rerun \`betterfeedback doctor\`.
+
+Constraints:
+
+- Keep auth host-owned; BetterFeedback must not own sessions, cookies, users, or organizations.
+- Do not leak private customer metadata into snapshots unless the app explicitly needs it.
+- Preserve the app-owned adapter file during future upgrades.
+`;
+
+const permissionPromptBody = (): string => `# BetterFeedback Permission Adapter Setup Prompt
+
+Wire BetterFeedback actions into this app's capability-based permission system.
+
+Agent task:
+
+1. Replace \`betterfeedback/permissions.ts\` with the host app's authorization checks.
+2. Keep the exported function named \`can\`.
+3. Handle every BetterFeedback action explicitly: \`board.view\`, \`feedback.create\`, \`feedback.vote\`, \`feedback.comment\`, \`attachment.upload\`, \`attachment.view\`, \`moderation.manage\`, and \`notification.preference.manage\`.
+4. Use \`input.user\`, \`input.resource\`, \`input.ctx\`, and resolved scope to decide access.
+5. Return \`{ allow: false, reason }\` for denied, missing, ambiguous, or unsupported decisions.
+6. Add request-level tests proving regular users cannot access moderator actions and authorized moderators can update status or visibility.
+7. Rerun \`betterfeedback doctor\`.
+
+Constraints:
+
+- Fail closed on missing users, missing scope, thrown permission checks, malformed decisions, and unknown resources.
+- Keep permissions app-owned; BetterFeedback should never infer admin access from route names alone.
+- Do not expose private report or scoped feedback across tenants/workspaces/projects.
+`;
+
+const scopePromptBody = (): string => `# BetterFeedback Scope Resolver Setup Prompt
+
+Wire BetterFeedback scope resolution for workspace, tenant, project, or team installs.
+
+Agent task:
+
+1. Replace \`betterfeedback/scope.ts\` when this install uses scoped mode.
+2. Keep the exported function named \`resolveScope\`.
+3. Resolve a stable \`type\` and \`id\` from the host app's route params, session, active workspace, request headers, or server context.
+4. Return \`null\` when scope cannot be resolved; scoped mode must fail closed instead of falling back to global data.
+5. Ensure \`betterfeedback/config.ts\` exports \`mode: "scoped"\` and wires \`scope: resolveScope\`.
+6. Add request-level tests proving feedback from one scope is not listed or moderated from another scope.
+7. Rerun \`betterfeedback doctor\`.
+
+Constraints:
+
+- Do not trust client-supplied scope ids without host authorization.
+- Keep scope resolution host-owned and consistent with the app's existing tenancy model.
+- Single-scope installs may keep the generated resolver, but scoped installs must replace it before production.
+`;
+
 const uiPromptBody = (): string => `# BetterFeedback UI Setup Prompt
 
 Place the app-owned BetterFeedback components where users report bugs and moderators triage them.
@@ -1711,7 +1774,39 @@ Constraints:
 - Keep secrets in the app's existing environment/config system.
 `;
 
+const doctorFixesPromptBody = (): string => `# BetterFeedback Doctor Fixes Prompt
+
+Use doctor output as the setup checklist and fix failed checks before treating the install as production-ready.
+
+Agent task:
+
+1. Run \`betterfeedback doctor --json\` from the host app root.
+2. Fix every \`fail\` check first, then resolve or intentionally document every \`warn\` check.
+3. Use the specific prompt file for the failing area when a generated adapter is still stubbed.
+4. Rerun \`betterfeedback doctor --json\` after each focused setup change.
+5. Add or update request-level tests for any changed auth, permission, scope, route, storage, notification, or UI behavior.
+6. Stop when doctor reports no failures and only deliberate warnings remain.
+
+Constraints:
+
+- Do not silence doctor by deleting generated files, weakening permission checks, or making scoped installs global.
+- Preserve app-owned edits and review the git diff after each fix.
+- Keep database schema and migration application inside the host app's normal review process.
+`;
+
 const promptBody = (purpose: string): string => {
+  if (purpose.includes("current-user")) {
+    return currentUserPromptBody();
+  }
+
+  if (purpose.includes("permission")) {
+    return permissionPromptBody();
+  }
+
+  if (purpose.includes("Scope") || purpose.includes("scope")) {
+    return scopePromptBody();
+  }
+
   if (purpose.includes("Next.js App Router")) {
     return routePromptBody();
   }
@@ -1730,6 +1825,10 @@ const promptBody = (purpose: string): string => {
 
   if (purpose.includes("notification")) {
     return notificationPromptBody();
+  }
+
+  if (purpose.includes("doctor")) {
+    return doctorFixesPromptBody();
   }
 
   return `# BetterFeedback Setup Prompt

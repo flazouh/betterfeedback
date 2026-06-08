@@ -56,6 +56,22 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(readFileSync(join(cwd, ".betterfeedback/prompts/notification-adapter.md"), "utf8")).toContain(
     "createResendNotificationAdapter"
   );
+  const currentUserPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/current-user-adapter.md"), "utf8");
+  expect(currentUserPrompt).toContain("betterfeedback/current-user.ts");
+  expect(currentUserPrompt).toContain("currentUser");
+  expect(currentUserPrompt).toContain("signed-out auth-required");
+  const permissionPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/permission-adapter.md"), "utf8");
+  expect(permissionPrompt).toContain("betterfeedback/permissions.ts");
+  expect(permissionPrompt).toContain("moderation.manage");
+  expect(permissionPrompt).toContain("Fail closed");
+  const scopePrompt = readFileSync(join(cwd, ".betterfeedback/prompts/scope-resolver.md"), "utf8");
+  expect(scopePrompt).toContain("betterfeedback/scope.ts");
+  expect(scopePrompt).toContain('mode: "scoped"');
+  expect(scopePrompt).toContain("one scope is not listed");
+  const doctorPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/doctor-fixes.md"), "utf8");
+  expect(doctorPrompt).toContain("betterfeedback doctor --json");
+  expect(doctorPrompt).toContain("Fix every `fail` check first");
+  expect(doctorPrompt).toContain("Do not silence doctor");
   const uiPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/ui-component.md"), "utf8");
   expect(uiPrompt).toContain("BetterFeedbackWidget");
   expect(uiPrompt).toContain("BetterFeedbackModerationPanel");
