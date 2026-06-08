@@ -16,7 +16,7 @@ bunx betterfeedback@latest doctor
 - missing additive files
 - edited generated files
 - manifest tracking changes
-- migration safety guidance
+- migration safety guidance and structured `schemaPreflight`
 
 `upgrade --apply` creates only missing files and updates the manifest when required file tracking
 changes. It preserves existing app-owned files, including prompts, adapters, route glue, Prisma

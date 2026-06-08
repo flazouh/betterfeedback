@@ -46,6 +46,16 @@ export type UpgradeOptions = {
   apply?: boolean;
 };
 
+export type SchemaPreflight = {
+  status: "review-required";
+  schemaPath: string;
+  migrationPath: string;
+  schemaPrefix: string;
+  forwardOnly: true;
+  databaseMigrationApplied: false;
+  guidance: string[];
+};
+
 export type UpgradeResult =
   | {
       ok: true;
@@ -56,6 +66,7 @@ export type UpgradeResult =
       preserved: string[];
       edited: string[];
       manifestUpdated: boolean;
+      schemaPreflight: SchemaPreflight;
     }
   | { ok: false; reason: "missing-manifest" | "invalid-manifest"; path: string; detail?: string };
 
@@ -1234,6 +1245,20 @@ const hashContent = (body: string): string => `sha256:${createHash("sha256").upd
 const bodyByPathFor = (schemaPrefix: string, mode: "single-scope" | "scoped"): Map<string, string> =>
   new Map(generatedFilesFor(schemaPrefix, mode).map((file) => [file.path, file.body]));
 
+const schemaPreflightFor = (schemaPrefix: string): SchemaPreflight => ({
+  status: "review-required",
+  schemaPath: ".betterfeedback/prisma/schema.prisma",
+  migrationPath: ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql",
+  schemaPrefix,
+  forwardOnly: true,
+  databaseMigrationApplied: false,
+  guidance: [
+    "Review generated Prisma schema and SQL before applying database changes.",
+    "Export or back up BetterFeedback data before running host-owned migrations.",
+    "Apply migrations only through the host app's reviewed migration process."
+  ]
+});
+
 const mergeGeneratedFiles = (
   existing: BetterFeedbackManifest["generatedFiles"],
   required: BetterFeedbackManifest["generatedFiles"]
@@ -1585,7 +1610,8 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
     created,
     preserved,
     edited,
-    manifestUpdated
+    manifestUpdated,
+    schemaPreflight: schemaPreflightFor(nextManifest.schemaPrefix)
   };
 };
 

@@ -169,6 +169,19 @@ test("plans additive upgrades without writing files", async () => {
   expect(result.wouldCreate).toContain("betterfeedback/route-handlers.ts");
   expect(result.created).toEqual([]);
   expect(result.edited).toEqual([]);
+  expect(result.schemaPreflight).toEqual({
+    status: "review-required",
+    schemaPath: ".betterfeedback/prisma/schema.prisma",
+    migrationPath: ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql",
+    schemaPrefix: "betterfeedback_",
+    forwardOnly: true,
+    databaseMigrationApplied: false,
+    guidance: [
+      "Review generated Prisma schema and SQL before applying database changes.",
+      "Export or back up BetterFeedback data before running host-owned migrations.",
+      "Apply migrations only through the host app's reviewed migration process."
+    ]
+  });
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(false);
 });
 

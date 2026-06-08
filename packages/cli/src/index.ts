@@ -450,6 +450,7 @@ ${theme.heading("Next:")} Run ${theme.info("betterfeedback init")} before additi
         edited: result.edited,
         manifestUpdated: result.manifestUpdated,
         safety: upgradeSafety,
+        schemaPreflight: result.schemaPreflight,
         manifest: result.manifest
       })
     };
@@ -476,6 +477,8 @@ ${editedLines}
 
 ${renderBox("Migration safety", [
   "No database migrations were applied by this command.",
+  `Schema preflight: ${result.schemaPreflight.status} for ${result.schemaPreflight.schemaPath} and ${result.schemaPreflight.migrationPath}.`,
+  `Table prefix: ${result.schemaPreflight.schemaPrefix}.`,
   "Generated SQL is a forward migration artifact owned by the app.",
   "Export or back up BetterFeedback data before applying database changes.",
   "If interrupted, rerun upgrade, review the git diff, then run doctor."

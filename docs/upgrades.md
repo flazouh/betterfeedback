@@ -20,7 +20,8 @@ betterfeedback uninstall
 Every upgrade output includes a migration-safety reminder: BetterFeedback does not apply database
 migrations, generated SQL is an app-owned forward migration artifact, and production teams should
 export or back up BetterFeedback data before applying database changes. Use `--json` when an agent or
-CI job needs the same result as structured data, including the safety guidance.
+CI job needs the same result as structured data, including `schemaPreflight` with the schema path,
+migration path, schema prefix, forward-only label, and backup/review guidance.
 
 `uninstall` is a dry-run inventory command for removing BetterFeedback from an app through a reviewed diff. It does not delete files, dependencies, routes, database tables, or data.
 
@@ -31,6 +32,7 @@ CI job needs the same result as structured data, including the safety guidance.
 - Computes the current required prompt files, app glue files, Prisma schema artifact, and migration artifact.
 - Reports files that would be created.
 - Reports app-owned generated files that differ from their manifest hash.
+- Reports a structured `schemaPreflight` for the generated Prisma schema and SQL migration artifacts.
 - With `--apply`, creates only those missing files.
 - Preserves all existing app-owned files.
 - Updates the manifest when required file tracking changes.

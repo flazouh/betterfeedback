@@ -350,6 +350,9 @@ test("upgrade dry-run reports missing additive files without writing", () => {
   expect(result.stdout).toContain("betterfeedback/route-handlers.ts");
   expect(result.stdout).toContain("Edited generated files:");
   expect(result.stdout).toContain("Migration safety");
+  expect(result.stdout).toContain("Schema preflight: review-required");
+  expect(result.stdout).toContain(".betterfeedback/prisma/schema.prisma");
+  expect(result.stdout).toContain(".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql");
   expect(result.stdout).toContain("No database migrations were applied by this command.");
   expect(result.stdout).toContain("Export or back up BetterFeedback data");
   expect(result.stdout).toContain("Agent handoff");
@@ -389,6 +392,19 @@ test("upgrade dry-run renders JSON without writing", () => {
   expect(body.safety).toMatchObject({
     forwardOnlyLabel: "generated SQL artifacts are treated as app-owned forward migrations",
     backupGuidance: "export or back up app-owned BetterFeedback data before applying database changes"
+  });
+  expect(body.schemaPreflight).toEqual({
+    status: "review-required",
+    schemaPath: ".betterfeedback/prisma/schema.prisma",
+    migrationPath: ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql",
+    schemaPrefix: "betterfeedback_",
+    forwardOnly: true,
+    databaseMigrationApplied: false,
+    guidance: [
+      "Review generated Prisma schema and SQL before applying database changes.",
+      "Export or back up BetterFeedback data before running host-owned migrations.",
+      "Apply migrations only through the host app's reviewed migration process."
+    ]
   });
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(false);
 });
