@@ -467,6 +467,36 @@ const rateLimitSetupCheck = (cwd: string): CheckResult => {
   return checked;
 };
 
+const permissionSetupCheck = (cwd: string): CheckResult => {
+  const checked = checkStub(
+    cwd,
+    "betterfeedback/permissions.ts",
+    "Permissions",
+    "BetterFeedback permissions are not wired yet",
+    "permission adapter appears customized",
+    "permission adapter is still fail-closed",
+    "Wire capability checks for board.view, feedback.create, feedback.vote, and feedback.comment."
+  );
+
+  if (checked.status !== "pass") {
+    return checked;
+  }
+
+  const config = readIfExists(cwd, "betterfeedback/config.ts");
+
+  if (!/\bpermissions\s*:/.test(config ?? "")) {
+    return {
+      status: "fail",
+      label: "Permissions",
+      message: "permission adapter is not wired into BetterFeedback",
+      detail: "betterfeedback/config.ts",
+      fix: "Import can from betterfeedback/permissions.ts and pass permissions: can to betterFeedbackConfig."
+    };
+  }
+
+  return checked;
+};
+
 const notificationSetupChecks = (cwd: string): CheckResult[] => {
   const body = readIfExists(cwd, "betterfeedback/notifications.ts");
   const config = readIfExists(cwd, "betterfeedback/config.ts");
@@ -775,15 +805,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       ...prismaSetupChecks(cwd, pkg, manifest.manifest.schemaPrefix),
       currentUserSetupCheck(cwd),
       scopeSetupCheck(cwd, manifest.manifest.mode),
-      checkStub(
-        cwd,
-        "betterfeedback/permissions.ts",
-        "Permissions",
-        "BetterFeedback permissions are not wired yet",
-        "permission adapter appears customized",
-        "permission adapter is still fail-closed",
-        "Wire capability checks for board.view, feedback.create, feedback.vote, and feedback.comment."
-      ),
+      permissionSetupCheck(cwd),
       rateLimitSetupCheck(cwd),
       ...attachmentSetupChecks(cwd),
       ...notificationSetupChecks(cwd),

@@ -191,6 +191,41 @@ export const betterFeedbackConfig = {
   });
 });
 
+test("fails when a customized permission adapter is not wired into config", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/permissions.ts"),
+    `import type { PermissionAdapter } from "@betterfeedback/core";
+export const can: PermissionAdapter = async () => ({ allow: true });
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { currentUser } from "./current-user";
+import { can } from "./permissions";
+import { repository } from "./repository";
+import { resolveScope } from "./scope";
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository,
+  currentUser,
+  scope: resolveScope
+} as const;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Permissions",
+    message: "permission adapter is not wired into BetterFeedback",
+    detail: "betterfeedback/config.ts",
+    fix: "Import can from betterfeedback/permissions.ts and pass permissions: can to betterFeedbackConfig."
+  });
+});
+
 test("warns when Prisma execution setup is missing", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
