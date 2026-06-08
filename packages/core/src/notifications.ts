@@ -1,5 +1,5 @@
 import type { NotificationChannel, NotificationPreferenceAdapter } from "./adapters";
-import type { BetterFeedbackRepository } from "./repository";
+import type { BetterFeedbackRepository, NotificationPreferenceSetRecord } from "./repository";
 
 export type NotificationPreferenceTokenPayload = {
   action: "unsubscribe" | "manage";
@@ -13,6 +13,20 @@ export type NotificationPreferenceTokenPayload = {
 export type VerifyNotificationPreferenceTokenResult =
   | { ok: true; payload: NotificationPreferenceTokenPayload }
   | { ok: false; reason: "invalid" | "expired" };
+
+export type NotificationPreferenceTokenApplyOptions = {
+  recipientId?: string;
+  boardId?: string;
+  feedbackId?: string;
+  enabled?: boolean;
+};
+
+export type NotificationPreferenceTokenApplyResult =
+  | { ok: true; input: NotificationPreferenceSetRecord }
+  | {
+      ok: false;
+      reason: "recipient_mismatch" | "target_mismatch" | "target_missing" | "enabled_required";
+    };
 
 const encoder = new TextEncoder();
 
@@ -120,6 +134,46 @@ export const verifyNotificationPreferenceToken = async (
   } catch {
     return { ok: false, reason: "invalid" };
   }
+};
+
+export const createNotificationPreferenceInputFromToken = (
+  payload: NotificationPreferenceTokenPayload,
+  options: NotificationPreferenceTokenApplyOptions = {}
+): NotificationPreferenceTokenApplyResult => {
+  if (options.recipientId !== undefined && options.recipientId !== payload.recipientId) {
+    return { ok: false, reason: "recipient_mismatch" };
+  }
+
+  if (
+    (options.boardId !== undefined && options.boardId !== payload.boardId) ||
+    (options.feedbackId !== undefined && options.feedbackId !== payload.feedbackId)
+  ) {
+    return { ok: false, reason: "target_mismatch" };
+  }
+
+  if (!payload.boardId && !payload.feedbackId) {
+    return { ok: false, reason: "target_missing" };
+  }
+
+  if (payload.action === "manage" && options.enabled === undefined) {
+    return { ok: false, reason: "enabled_required" };
+  }
+
+  const input: NotificationPreferenceSetRecord = {
+    userId: payload.recipientId,
+    channel: payload.channel,
+    enabled: payload.action === "unsubscribe" ? false : options.enabled!
+  };
+
+  if (payload.boardId !== undefined) {
+    input.boardId = payload.boardId;
+  }
+
+  if (payload.feedbackId !== undefined) {
+    input.feedbackId = payload.feedbackId;
+  }
+
+  return { ok: true, input };
 };
 
 export const createRepositoryNotificationPreferenceAdapter = (

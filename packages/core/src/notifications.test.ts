@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { InMemoryBetterFeedbackRepository } from "./memory-repository";
 import {
+  createNotificationPreferenceInputFromToken,
   createRepositoryNotificationPreferenceAdapter,
   signNotificationPreferenceToken,
   verifyNotificationPreferenceToken
@@ -38,6 +39,67 @@ test("rejects tampered or expired notification preference tokens", async () => {
   await expect(verifyNotificationPreferenceToken(token, "secret_1", new Date("2026-06-10T00:00:00.000Z"))).resolves.toEqual({
     ok: false,
     reason: "expired"
+  });
+});
+
+test("creates only recipient-bound notification preference inputs from tokens", () => {
+  expect(createNotificationPreferenceInputFromToken(payload, { recipientId: "user_1" })).toEqual({
+    ok: true,
+    input: {
+      userId: "user_1",
+      channel: "email",
+      enabled: false,
+      boardId: "board_1",
+      feedbackId: "feedback_1"
+    }
+  });
+
+  expect(createNotificationPreferenceInputFromToken(payload, { recipientId: "user_2" })).toEqual({
+    ok: false,
+    reason: "recipient_mismatch"
+  });
+});
+
+test("preference token inputs cannot be replayed onto another board or feedback item", () => {
+  expect(createNotificationPreferenceInputFromToken(payload, { boardId: "board_2" })).toEqual({
+    ok: false,
+    reason: "target_mismatch"
+  });
+  expect(createNotificationPreferenceInputFromToken(payload, { feedbackId: "feedback_2" })).toEqual({
+    ok: false,
+    reason: "target_mismatch"
+  });
+  expect(
+    createNotificationPreferenceInputFromToken({
+      action: "unsubscribe",
+      recipientId: "user_1",
+      channel: "email"
+    })
+  ).toEqual({
+    ok: false,
+    reason: "target_missing"
+  });
+});
+
+test("manage token inputs require an explicit preference value", () => {
+  const managePayload = {
+    ...payload,
+    action: "manage" as const
+  };
+
+  expect(createNotificationPreferenceInputFromToken(managePayload)).toEqual({
+    ok: false,
+    reason: "enabled_required"
+  });
+  expect(createNotificationPreferenceInputFromToken(managePayload, { enabled: true })).toEqual({
+    ok: true,
+    input: {
+      userId: "user_1",
+      channel: "email",
+      enabled: true,
+      boardId: "board_1",
+      feedbackId: "feedback_1"
+    }
   });
 });
 

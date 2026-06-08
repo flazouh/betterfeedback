@@ -105,8 +105,8 @@ export const notificationPreferences: NotificationPreferenceAdapter = async (inp
   (await canEmailRecipient(input)) ? { allow: true } : { allow: false, reason: "unsubscribed" };
 ```
 
-Use `signNotificationPreferenceToken` and `verifyNotificationPreferenceToken` for host-owned
-unsubscribe/manage routes:
+Use `signNotificationPreferenceToken`, `verifyNotificationPreferenceToken`, and
+`createNotificationPreferenceInputFromToken` for host-owned unsubscribe/manage routes:
 
 ```ts
 const token = await signNotificationPreferenceToken(
@@ -126,6 +126,36 @@ Tokens are signed, recipient-bound, and scoped to an item or board. Verifying a 
 change that recipient's matching item or board preference. Do not render private feedback details
 from an unsubscribe link until the host app has authorized the viewer.
 
+For a one-click unsubscribe route, verify the token, apply host rate limits, then derive the exact
+repository write from the token. The helper refuses recipient or target mismatches:
+
+```ts
+import {
+  createNotificationPreferenceInputFromToken,
+  verifyNotificationPreferenceToken
+} from "@betterfeedback/core";
+
+const verified = await verifyNotificationPreferenceToken(token, env.BETTERFEEDBACK_NOTIFICATION_SECRET);
+
+if (!verified.ok) {
+  return new Response("Invalid link", { status: 400 });
+}
+
+await rateLimit(`betterfeedback:unsubscribe:${verified.payload.recipientId}`);
+
+const preferenceInput = createNotificationPreferenceInputFromToken(verified.payload, {
+  recipientId: verified.payload.recipientId,
+  boardId: verified.payload.boardId,
+  feedbackId: verified.payload.feedbackId
+});
+
+if (!preferenceInput.ok) {
+  return new Response("Invalid preference target", { status: 400 });
+}
+
+await repository.setNotificationPreference(preferenceInput.input);
+```
+
 The generated Next route also exposes a signed-in preference update action through the existing
 feedback endpoint:
 
@@ -138,4 +168,6 @@ await client.setNotificationPreference({
 ```
 
 Host-owned unsubscribe routes can verify a token and call the same repository/service path with
-`enabled: false` after applying their own rate limit and authorization rules.
+`enabled: false` after applying their own rate limit and authorization rules. Manage links that
+change a preference back to enabled should pass an explicit `enabled` value to
+`createNotificationPreferenceInputFromToken`.

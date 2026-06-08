@@ -167,10 +167,13 @@ export type {
 export { dryRunImportBetterFeedbackCsv, dryRunImportBetterFeedbackData, exportBetterFeedbackData } from "./import-export";
 export { createDefaultBetterFeedbackData, InMemoryBetterFeedbackRepository } from "./memory-repository";
 export type {
+  NotificationPreferenceTokenApplyOptions,
+  NotificationPreferenceTokenApplyResult,
   NotificationPreferenceTokenPayload,
   VerifyNotificationPreferenceTokenResult
 } from "./notifications";
 export {
+  createNotificationPreferenceInputFromToken,
   createRepositoryNotificationPreferenceAdapter,
   signNotificationPreferenceToken,
   verifyNotificationPreferenceToken
