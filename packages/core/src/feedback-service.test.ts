@@ -900,6 +900,18 @@ test("creates lists and authorizes attachment access through host storage", asyn
   });
   expect(repository.data.activity.map((event) => event.name)).toContain("attachment.created");
   expect(storageCalls).toHaveLength(2);
+  expect(storageCalls).toMatchObject([
+    {
+      feedbackId: created.feedback.id,
+      feedback: { id: created.feedback.id, boardId: "board_default" },
+      board: { id: "board_default", slug: "feedback" }
+    },
+    {
+      attachment: { id: "attachment_1", feedbackId: created.feedback.id },
+      feedback: { id: created.feedback.id, boardId: "board_default" },
+      board: { id: "board_default", slug: "feedback" }
+    }
+  ]);
 });
 
 test("fails closed when attachment storage or permissions are missing", async () => {

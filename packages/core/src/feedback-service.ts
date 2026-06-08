@@ -1597,6 +1597,9 @@ export const createAttachment = async (
 
   const upload = await config.storage.createUpload({
     feedbackId: resolved.feedback.id,
+    feedback: resolved.feedback,
+    board: resolved.board,
+    ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {}),
     fileName: input.fileName,
     contentType: input.contentType,
     byteSize: input.byteSize,
@@ -1708,6 +1711,9 @@ export const getAttachmentAccess = async (
 
   const access = await config.storage.getDownloadUrl({
     attachment,
+    feedback,
+    board,
+    ...(scope.scope ? { scope: scope.scope } : {}),
     user,
     ctx
   });

@@ -2,13 +2,16 @@ import type { RequestContext } from "./context";
 import type { ActivityEventName } from "./events";
 import type { AttachmentRecord, Board, CommentRecord, FeedbackItem } from "./domain";
 import type { PermissionAction, PermissionAdapter, PermissionResource } from "./permissions";
-import type { ScopeResolver } from "./scope";
+import type { ScopeRef, ScopeResolver } from "./scope";
 import type { CurrentUser } from "./users";
 
 export type CurrentUserAdapter = (ctx: RequestContext) => Promise<CurrentUser | null>;
 
 export type StorageUploadRequest = {
   feedbackId: string;
+  feedback?: FeedbackItem;
+  board?: Board;
+  scope?: ScopeRef;
   fileName: string;
   contentType: string;
   byteSize: number;
@@ -24,6 +27,9 @@ export type StorageUploadResult = {
 
 export type StorageAccessRequest = {
   attachment: AttachmentRecord;
+  feedback?: FeedbackItem;
+  board?: Board;
+  scope?: ScopeRef;
   user: CurrentUser | null;
   ctx: RequestContext;
 };
@@ -36,7 +42,13 @@ export type StorageAccessResult = {
 export type StorageAdapter = {
   createUpload(input: StorageUploadRequest): Promise<StorageUploadResult>;
   getDownloadUrl(input: StorageAccessRequest): Promise<StorageAccessResult>;
-  deleteObject(input: { attachment: AttachmentRecord; ctx: RequestContext }): Promise<void>;
+  deleteObject(input: {
+    attachment: AttachmentRecord;
+    feedback?: FeedbackItem;
+    board?: Board;
+    scope?: ScopeRef;
+    ctx: RequestContext;
+  }): Promise<void>;
 };
 
 export type NotificationRecipient = {
