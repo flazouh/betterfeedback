@@ -98,6 +98,15 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
     "formatFeedbackError"
   );
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    "state.createAttachment"
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    "state.attachmentsByFeedbackId"
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.module.css"), "utf8")).toContain(
+    ".attachmentButton"
+  );
   expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
     "state.statuses.length"
   );

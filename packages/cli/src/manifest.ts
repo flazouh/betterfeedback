@@ -798,6 +798,8 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
 .content,
 .form,
 .itemBody,
+.itemToolbar,
+.attachments,
 .comments,
 .commentForm {
   display: grid;
@@ -949,6 +951,58 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
   gap: 6px;
 }
 
+.itemToolbar {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.attachmentButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  border-radius: calc(var(--radius, 8px) - 4px);
+  padding: 7px 10px;
+  background: var(--secondary, #ede9f7);
+  color: var(--secondary-foreground, #171719);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.attachmentButton input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.attachments {
+  gap: 6px;
+}
+
+.attachment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: calc(var(--radius, 8px) - 2px);
+  padding: 7px 9px;
+  background: var(--background, #f7f4ff);
+  color: var(--foreground, #111113);
+  font-size: 12px;
+}
+
+.attachment a {
+  color: var(--foreground, #111113);
+  font-weight: 500;
+  text-decoration: underline;
+}
+
 .comment {
   display: grid;
   gap: 2px;
@@ -988,6 +1042,10 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
   .commentForm {
     grid-template-columns: 1fr;
   }
+
+  .itemToolbar {
+    grid-template-columns: 1fr;
+  }
 }
 `
   },
@@ -996,7 +1054,7 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
     kind: "react-feedback-widget",
     body: `"use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   formatFeedbackError,
   formatFeedbackVisibility,
@@ -1013,6 +1071,7 @@ export const BetterFeedbackWidget = () => {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [commentBodies, setCommentBodies] = useState<Record<string, string>>({});
+  const [savingAttachments, setSavingAttachments] = useState<Record<string, boolean>>({});
   const statusLabels = useMemo(
     () => Object.fromEntries(state.statuses.map((status) => [status.id, status.name])),
     [state.statuses]
@@ -1047,6 +1106,24 @@ export const BetterFeedbackWidget = () => {
     if (ok) {
       setCommentBodies((current) => ({ ...current, [feedbackId]: "" }));
     }
+  };
+
+  const onAttachmentSelected = async (event: ChangeEvent<HTMLInputElement>, feedbackId: string) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+
+    if (!file) {
+      return;
+    }
+
+    setSavingAttachments((current) => ({ ...current, [feedbackId]: true }));
+    await state.createAttachment({
+      feedbackId,
+      fileName: file.name,
+      contentType: file.type || "application/octet-stream",
+      byteSize: file.size
+    });
+    setSavingAttachments((current) => ({ ...current, [feedbackId]: false }));
   };
 
   return (
@@ -1161,6 +1238,39 @@ export const BetterFeedbackWidget = () => {
                       <span>{item.commentCount} comments</span>
                       {item.lockedAt ? <span>Locked</span> : null}
                     </div>
+
+                    <div className={styles.itemToolbar}>
+                      <label className={styles.attachmentButton}>
+                        {savingAttachments[item.id] === true ? "Preparing..." : "Attach file"}
+                        <input
+                          aria-label={"Attach file to " + item.title}
+                          type="file"
+                          disabled={savingAttachments[item.id] === true}
+                          onChange={(event) => void onAttachmentSelected(event, item.id)}
+                        />
+                      </label>
+                    </div>
+
+                    {(state.attachmentsByFeedbackId[item.id] ?? []).length > 0 ? (
+                      <div className={styles.attachments} aria-label={"Attachments for " + item.title}>
+                        {(state.attachmentsByFeedbackId[item.id] ?? []).map((attachment) => (
+                          <div className={styles.attachment} key={attachment.id}>
+                            <span>
+                              {attachment.fileName} · {Math.ceil(attachment.byteSize / 1024)} KB
+                            </span>
+                            {attachment.uploadUrl ? (
+                              <a href={attachment.uploadUrl} target="_blank" rel="noreferrer">
+                                Upload
+                              </a>
+                            ) : attachment.accessUrl ? (
+                              <a href={attachment.accessUrl} target="_blank" rel="noreferrer">
+                                Open
+                              </a>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
 
                     <div className={styles.comments} aria-label={"Comments for " + item.title}>
                       {(state.commentsByFeedbackId[item.id] ?? []).map((comment) => (
