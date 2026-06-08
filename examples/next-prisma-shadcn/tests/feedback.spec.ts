@@ -11,6 +11,50 @@ const addApiHeader = async (page: Page, name: string, value: string) => {
   });
 };
 
+const expectNoWorkspaceOverlap = async (page: Page) => {
+  const hasHorizontalOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
+  );
+
+  expect(hasHorizontalOverflow).toBe(false);
+
+  const sections = await page
+    .locator("section.intro, section.workspace, section.admin-workspace")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const rect = node.getBoundingClientRect();
+
+        return {
+          label: node.getAttribute("aria-label") ?? node.getAttribute("aria-labelledby") ?? node.className,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+          left: rect.left,
+          width: rect.width,
+          height: rect.height
+        };
+      })
+    );
+
+  expect(sections.length).toBe(3);
+
+  for (const section of sections) {
+    expect(section.width, `${section.label} should have a visible width`).toBeGreaterThan(0);
+    expect(section.height, `${section.label} should have a visible height`).toBeGreaterThan(0);
+  }
+
+  for (let index = 0; index < sections.length; index += 1) {
+    for (let compareIndex = index + 1; compareIndex < sections.length; compareIndex += 1) {
+      const first = sections[index]!;
+      const second = sections[compareIndex]!;
+      const width = Math.max(0, Math.min(first.right, second.right) - Math.max(first.left, second.left));
+      const height = Math.max(0, Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top));
+
+      expect(width * height, `${first.label} should not overlap ${second.label}`).toBe(0);
+    }
+  }
+};
+
 test("user and moderator feedback loops are reachable", async ({ page }, testInfo) => {
   const title = `Browser smoke feedback ${testInfo.project.name} ${Date.now()}`;
   const workspace = page.getByLabel("BetterFeedback workspace");
@@ -20,6 +64,7 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await expect(page.getByRole("heading", { name: "Feedback lives inside the product." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Feedback" })).toBeVisible();
   await expect(workspace.getByRole("heading", { name: "Link in-app reports to GitHub issues" })).toBeVisible();
+  await expectNoWorkspaceOverlap(page);
 
   await page.getByLabel("Feedback title").fill(title);
   await page.getByLabel("Feedback description").fill("The proof app accepts feedback in a real browser.");
