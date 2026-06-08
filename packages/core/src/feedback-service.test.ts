@@ -1197,6 +1197,56 @@ test("moderation paths can resolve hidden feedback while normal item actions can
   expect(shown).toMatchObject({ ok: true, feedback: { visibility: "visible" } });
 });
 
+test("duplicate and merge targets must belong to the same board", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.boards.push({
+    id: "board_bugs",
+    slug: "bugs",
+    name: "Bugs",
+    visibility: "authenticated",
+    submissionMode: "private_report",
+    votingMode: "disabled",
+    votePresentation: "current_user_only",
+    commentsEnabled: true,
+    defaultStatusId: "status_bugs_new",
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  repository.data.statuses.push({
+    id: "status_bugs_new",
+    boardId: "board_bugs",
+    name: "New",
+    key: "under_review",
+    position: 0,
+    isDefault: true,
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  const config = createConfig({ repository });
+  const feedback = await createFeedback(config, { boardSlug: "feedback", title: "Normal feedback" });
+  const bug = await createFeedback(config, { boardSlug: "bugs", title: "Bug report" });
+
+  expect(feedback.ok).toBe(true);
+  expect(bug.ok).toBe(true);
+  if (!feedback.ok || !bug.ok) return;
+
+  const duplicate = await markFeedbackDuplicate(config, {
+    feedbackId: feedback.feedback.id,
+    duplicateOfId: bug.feedback.id
+  });
+  const merged = await mergeFeedback(config, {
+    feedbackId: feedback.feedback.id,
+    targetFeedbackId: bug.feedback.id
+  });
+
+  expect(duplicate).toEqual({ ok: false, reason: "merge_target_not_found" });
+  expect(merged).toEqual({ ok: false, reason: "merge_target_not_found" });
+  const unchanged = repository.data.feedback.find((item) => item.id === feedback.feedback.id);
+  expect(unchanged).toMatchObject({ visibility: "visible" });
+  expect(unchanged).not.toHaveProperty("duplicateOfId");
+  expect(unchanged).not.toHaveProperty("mergedIntoId");
+});
+
 test("sends status-change notification to the feedback author without blocking moderation", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   repository.data.statuses.push({

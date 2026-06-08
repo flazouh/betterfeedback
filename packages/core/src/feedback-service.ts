@@ -1247,6 +1247,10 @@ export const markFeedbackDuplicate = async (
     return { ok: false, reason: "merge_target_not_found" };
   }
 
+  if (duplicateOf.boardId !== resolved.board.id) {
+    return { ok: false, reason: "merge_target_not_found" };
+  }
+
   const allowed = await moderateFeedbackResource(
     config,
     resolved.feedback,
@@ -1289,6 +1293,10 @@ export const mergeFeedback = async (
   });
 
   if (!target) {
+    return { ok: false, reason: "merge_target_not_found" };
+  }
+
+  if (target.boardId !== resolved.board.id) {
     return { ok: false, reason: "merge_target_not_found" };
   }
 
