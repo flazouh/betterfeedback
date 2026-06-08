@@ -1,4 +1,7 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
+import { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   FeedbackWidget,
@@ -6,7 +9,8 @@ import {
   createBetterFeedbackClient,
   sortFeedbackForDisplay
 } from "./index";
-import type { FeedbackItem } from "@betterfeedback/core";
+import type { BetterFeedbackApiError, Board, FeedbackItem } from "@betterfeedback/core";
+import type { BetterFeedbackClient } from "./client";
 
 const feedbackItem: FeedbackItem = {
   id: "feedback_1",
@@ -21,6 +25,171 @@ const feedbackItem: FeedbackItem = {
   createdAt: "2026-06-07T00:00:00.000Z",
   updatedAt: "2026-06-07T00:00:00.000Z"
 };
+
+const board: Board = {
+  id: "board_1",
+  slug: "feedback",
+  name: "Feedback",
+  visibility: "authenticated",
+  submissionMode: "public_post",
+  votingMode: "upvote_downvote",
+  defaultStatusId: "status_1",
+  createdAt: "2026-06-07T00:00:00.000Z",
+  updatedAt: "2026-06-07T00:00:00.000Z"
+};
+
+const waitForEffects = () => new Promise((resolve) => setTimeout(resolve, 10));
+let cleanupDom: (() => Promise<void>) | null = null;
+
+const withDom = () => {
+  const window = new Window({ url: "https://app.test" });
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: globalThis.navigator,
+    HTMLElement: globalThis.HTMLElement,
+    Event: globalThis.Event,
+    IS_REACT_ACT_ENVIRONMENT: (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean })
+      .IS_REACT_ACT_ENVIRONMENT
+  };
+
+  Object.assign(globalThis, {
+    IS_REACT_ACT_ENVIRONMENT: true,
+    window,
+    document: window.document,
+    navigator: window.navigator,
+    HTMLElement: window.HTMLElement,
+    Event: window.Event
+  });
+
+  const container = window.document.createElement("div");
+  window.document.body.appendChild(container);
+  let root: Root | null = createRoot(container as unknown as Element);
+
+  cleanupDom = async () => {
+    await act(async () => {
+      root?.unmount();
+      await waitForEffects();
+    });
+    root = null;
+    window.close();
+    Object.assign(globalThis, previous);
+  };
+
+  return { container, root };
+};
+
+const createClient = (overrides: Partial<BetterFeedbackClient> = {}): BetterFeedbackClient => ({
+  async listBoards() {
+    return { ok: true, data: { boards: [board] } };
+  },
+  async getBoard() {
+    return { ok: true, data: { board } };
+  },
+  async list() {
+    return { ok: true, data: { feedback: [] } };
+  },
+  async create() {
+    return { ok: true, data: { feedback: feedbackItem } };
+  },
+  async vote() {
+    return { ok: true, data: { feedback: feedbackItem } };
+  },
+  async changeStatus() {
+    return { ok: true, data: { feedback: { ...feedbackItem, statusId: "status_planned" } } };
+  },
+  async moderate() {
+    return { ok: true, data: { feedback: { ...feedbackItem, visibility: "hidden" as const } } };
+  },
+  async markDuplicate() {
+    return { ok: true, data: { feedback: { ...feedbackItem, duplicateOfId: "feedback_2" } } };
+  },
+  async merge() {
+    return { ok: true, data: { feedback: { ...feedbackItem, mergedIntoId: "feedback_2" } } };
+  },
+  async setNotificationPreference() {
+    return {
+      ok: true,
+      data: {
+        preference: {
+          id: "preference_1",
+          userId: "user_1",
+          channel: "email",
+          enabled: false,
+          boardId: "board_1",
+          feedbackId: "feedback_1",
+          createdAt: "2026-06-07T00:00:00.000Z",
+          updatedAt: "2026-06-07T00:00:00.000Z"
+        }
+      }
+    };
+  },
+  async listComments() {
+    return { ok: true, data: { comments: [] } };
+  },
+  async comment() {
+    return {
+      ok: true,
+      data: {
+        comment: {
+          id: "comment_1",
+          feedbackId: "feedback_1",
+          body: "Looks good",
+          visibility: "visible",
+          createdAt: "2026-06-07T00:00:00.000Z",
+          updatedAt: "2026-06-07T00:00:00.000Z"
+        }
+      }
+    };
+  },
+  async createAttachment() {
+    return {
+      ok: true,
+      data: {
+        attachment: {
+          id: "attachment_1",
+          feedbackId: "feedback_1",
+          objectKey: "feedback/feedback_1/bug.png",
+          fileName: "bug.png",
+          contentType: "image/png",
+          byteSize: 42,
+          visibility: "visible",
+          uploadUrl: "https://storage.test/upload/bug.png",
+          createdAt: "2026-06-07T00:00:00.000Z",
+          updatedAt: "2026-06-07T00:00:00.000Z"
+        }
+      }
+    };
+  },
+  async listAttachments() {
+    return { ok: true, data: { attachments: [] } };
+  },
+  async getAttachmentAccess() {
+    return {
+      ok: true,
+      data: {
+        attachment: {
+          id: "attachment_1",
+          feedbackId: "feedback_1",
+          objectKey: "feedback/feedback_1/bug.png",
+          fileName: "bug.png",
+          contentType: "image/png",
+          byteSize: 42,
+          visibility: "visible",
+          accessUrl: "https://storage.test/download/bug.png",
+          createdAt: "2026-06-07T00:00:00.000Z",
+          updatedAt: "2026-06-07T00:00:00.000Z"
+        }
+      }
+    };
+  },
+  ...overrides
+});
+
+afterEach(async () => {
+  await cleanupDom?.();
+  cleanupDom = null;
+});
 
 test("declares the headless React surface", () => {
   expect(betterFeedbackReact).toEqual({
@@ -341,6 +510,86 @@ test("sorts feedback by score and recency for display", () => {
       { ...feedbackItem, id: "top", score: 5, createdAt: "2026-06-02T00:00:00.000Z" }
     ]).map((item: FeedbackItem) => item.id)
   ).toEqual(["top", "newer", "older"]);
+});
+
+test("starter widget renders typed load failures", async () => {
+  const cases: BetterFeedbackApiError[] = [
+    {
+      ok: false,
+      state: "auth_required",
+      message: "Sign in before using BetterFeedback."
+    },
+    {
+      ok: false,
+      state: "permission_denied",
+      message: "You do not have permission to perform this BetterFeedback action.",
+      reason: "permission_denied"
+    },
+    {
+      ok: false,
+      state: "rate_limited",
+      message: "Too many BetterFeedback requests. Try again later.",
+      reason: "feedback.create"
+    }
+  ];
+
+  for (const error of cases) {
+    const { container, root } = withDom();
+
+    await act(async () => {
+      root.render(
+        <FeedbackWidget
+          client={createClient({
+            async list() {
+              return error;
+            }
+          })}
+        />
+      );
+      await waitForEffects();
+    });
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(error.message);
+    await cleanupDom?.();
+    cleanupDom = null;
+  }
+});
+
+test("starter widget renders voting-disabled interaction failures", async () => {
+  const { container, root } = withDom();
+
+  await act(async () => {
+    root.render(
+      <FeedbackWidget
+        client={createClient({
+          async list() {
+            return { ok: true, data: { feedback: [feedbackItem] } };
+          },
+          async vote() {
+            return {
+              ok: false,
+              state: "voting_disabled",
+              message: "Voting is disabled for this feedback board."
+            };
+          }
+        })}
+      />
+    );
+    await waitForEffects();
+  });
+
+  const button = container.querySelector('button[aria-label="Downvote Add GitHub issue linking"]');
+
+  expect(button).not.toBeNull();
+
+  await act(async () => {
+    button?.dispatchEvent(new window.Event("click", { bubbles: true }) as never);
+    await waitForEffects();
+  });
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    "Voting is disabled for this feedback board."
+  );
 });
 
 test("renders the starter widget shell", () => {
