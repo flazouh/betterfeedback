@@ -61,6 +61,34 @@ Rules:
 | `export.created` | `export` | An app-owned export flow creates an export payload. |
 | `import.dry_run` | `import` | An app-owned import flow validates an export payload before applying data anywhere. |
 
+## Semantic Status Keys
+
+Status display fields are app-owned. A board can rename `shipped` to `Done`, `Released`,
+`Completed`, or another product-specific label, but BetterFeedback still treats the semantic key as
+the stable behavior contract.
+
+Supported semantic keys:
+
+- `under_review`
+- `planned`
+- `in_progress`
+- `shipped`
+- `closed`
+
+When a moderator changes status, `feedback.status_changed` records the status id and semantic key in
+activity metadata:
+
+```json
+{
+  "statusId": "status_done",
+  "statusKey": "shipped"
+}
+```
+
+Notification routing, future changelog foundations, GitHub issue linking, and background agents
+should use `statusKey`, not the mutable display label, when they need to know whether feedback was
+shipped or closed.
+
 ## Notification Events
 
 Notification delivery is separate from the activity log, but notification adapters currently receive

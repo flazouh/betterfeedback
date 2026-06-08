@@ -1386,10 +1386,11 @@ test("validates attachment content type size and per-feedback limit before creat
 test("moderates feedback status visibility lock duplicate and merge with activity", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   repository.data.statuses.push({
-    id: "status_planned",
+    id: "status_done",
     boardId: "board_default",
-    name: "Planned",
-    key: "planned",
+    name: "Done",
+    key: "shipped",
+    behavior: { closesLoop: true },
     position: 1,
     isDefault: false,
     createdAt: "2026-06-07T00:00:00.000Z",
@@ -1405,7 +1406,7 @@ test("moderates feedback status visibility lock duplicate and merge with activit
 
   const statusChanged = await changeFeedbackStatus(config, {
     feedbackId: source.feedback.id,
-    statusId: "status_planned"
+    statusId: "status_done"
   });
   const hidden = await moderateFeedback(config, { feedbackId: source.feedback.id, action: "hide" });
   const listedAfterHide = await listFeedback(config, { boardSlug: "feedback" });
@@ -1438,7 +1439,7 @@ test("moderates feedback status visibility lock duplicate and merge with activit
     attachments: "leave"
   });
 
-  expect(statusChanged).toMatchObject({ ok: true, feedback: { statusId: "status_planned" } });
+  expect(statusChanged).toMatchObject({ ok: true, feedback: { statusId: "status_done" } });
   expect(hidden).toMatchObject({ ok: true, feedback: { visibility: "hidden" } });
   expect(listedAfterHide.ok && listedAfterHide.feedback.map((item) => item.id)).toEqual([target.feedback.id]);
   expect(moderationListAfterHide.ok && moderationListAfterHide.feedback.map((item) => item.id)).toContain(
@@ -1458,7 +1459,16 @@ test("moderates feedback status visibility lock duplicate and merge with activit
     reason: "invalid_merge_policy",
     detail: { votes: "move", comments: "leave", attachments: "leave" }
   });
-  expect(repository.data.activity.map((event) => event.name)).toContain("feedback.status_changed");
+  const statusChangedEvent = repository.data.activity.find((event) => event.name === "feedback.status_changed");
+  expect(statusChangedEvent).toMatchObject({
+    metadata: {
+      statusId: "status_done",
+      statusKey: "shipped"
+    },
+    after: {
+      statusId: "status_done"
+    }
+  });
   expect(repository.data.activity.map((event) => event.name)).toContain("feedback.hidden");
   expect(repository.data.activity.map((event) => event.name)).toContain("feedback.locked");
   expect(repository.data.activity.map((event) => event.name)).toContain("feedback.duplicate_marked");

@@ -64,6 +64,7 @@ test("release checklist maps acceptance examples and external success evidence",
   expect(releaseChecklist).toContain("bun run test:browser:all");
   expect(releaseChecklist).toContain("avoiding app-user foreign keys");
   expect(releaseChecklist).toContain("example doctor health");
+  expect(releaseChecklist).toContain("status-change activity must record semantic `statusKey`");
   expect(releaseChecklist).toContain("doctor must fail unsafe public attachment URLs for scoped installs or private report boards");
   expect(releaseChecklist).toContain("notification hook payloads must use public snapshot redaction");
   expect(privateReportsBrowserSpec).toContain("Get access to private-report.png");
@@ -247,15 +248,27 @@ test("event reference documents every core activity event name", () => {
   const readme = read("README.md");
   const eventsDoc = read("docs/reference/events.md");
   const eventsSource = read("packages/core/src/events.ts");
+  const domainSource = read("packages/core/src/domain.ts");
   const eventNames = [...eventsSource.matchAll(/\| "([^"]+)"/g)].map((match) => match[1]!);
+  const semanticStatusKeys = [
+    ...(domainSource.match(/export type SemanticStatusKey =([\s\S]*?);/)?.[1] ?? "").matchAll(/"([^"]+)"/g)
+  ].map((match) => match[1]!);
 
   expect(readme).toContain("docs/reference/events.md");
   expect(eventNames.length).toBeGreaterThan(0);
+  expect(semanticStatusKeys.length).toBeGreaterThan(0);
 
   for (const eventName of eventNames) {
     expect(eventsDoc).toContain(`\`${eventName}\``);
   }
 
+  for (const statusKey of semanticStatusKeys) {
+    expect(eventsDoc).toContain(`\`${statusKey}\``);
+  }
+
+  expect(eventsDoc).toContain("A board can rename `shipped` to `Done`");
+  expect(eventsDoc).toContain('"statusKey": "shipped"');
+  expect(eventsDoc).toContain("Notification routing, future changelog foundations, GitHub issue linking, and background agents");
   expect(eventsDoc).toContain("GitHub issue linking");
   expect(eventsDoc).toContain("background agents");
   expect(eventsDoc).toContain("Provider failures must not block feedback writes");

@@ -36,7 +36,7 @@ Both example doctors should report no failures and no warnings.
 | AE4 permission and scope deny cross-scope access | `bun test packages/core/src/permissions.test.ts packages/core/src/feedback-service.test.ts`. |
 | AE5 scoped mode fails closed without a resolver | `bun test packages/core/src/scope.test.ts packages/cli/src/doctor.test.ts`. |
 | AE6 private reports hide other authors from normal views | `bun test examples/next-private-reports/src/route-smoke.test.ts` and `bun run --filter @betterfeedback/example-next-private-reports test:browser`. |
-| AE7 semantic status keys drive shipped/status behavior | `bun test packages/core/src/feedback-service.test.ts`; inspect `docs/reference/events.md`. |
+| AE7 semantic status keys drive shipped/status behavior | `bun test packages/core/src/feedback-service.test.ts packages/cli/src/release-readiness.test.ts`; status-change activity must record semantic `statusKey` even when the app renames the display label. |
 | AE8 voting supports upvote, downvote, clear vote, and presentation | `bun test packages/core/src/feedback-service.test.ts packages/react/src/index.test.tsx` and the public board browser proof. |
 | AE9 duplicate and explicit merge are audited with policy choices | `bun test packages/core/src/feedback-service.test.ts packages/prisma/src/index.test.ts` and the public board browser proof. |
 | AE10 attachments require storage plus validation | `bun test packages/core/src/feedback-service.test.ts packages/cli/src/doctor.test.ts`; doctor must fail unsafe public attachment URLs for scoped installs or private report boards, and private reports browser proof must show configured attachment metadata access. |
