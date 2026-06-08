@@ -822,6 +822,27 @@ const hasBroadWriteSurface = (cwd: string): boolean => {
   return hasBroadVisibility && hasWriteSubmissionMode;
 };
 
+const generatedDataBodies = (cwd: string): string =>
+  [
+    "betterfeedback/repository.ts",
+    "prisma/seed.sql",
+    "prisma/schema.prisma",
+    ".betterfeedback/prisma/schema.prisma",
+    ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql"
+  ]
+    .map((path) => readIfExists(cwd, path))
+    .filter((body): body is string => body !== null)
+    .join("\n");
+
+const hasPrivateReportBoard = (cwd: string): boolean => {
+  const bodies = generatedDataBodies(cwd);
+  return (
+    /\bsubmissionMode\s*:\s*["']private_report["']/.test(bodies) ||
+    /"submissionMode"\s+text\s+NOT NULL\s+DEFAULT\s+'private_report'/.test(bodies) ||
+    /submissionMode\s+String\s+@default\("private_report"\)/.test(bodies)
+  );
+};
+
 const rateLimitAppearsEnforced = (cwd: string): boolean => {
   const body = readIfExists(cwd, "betterfeedback/rate-limit.ts");
   const config = readIfExists(cwd, "betterfeedback/config.ts");
@@ -1164,7 +1185,10 @@ const attachmentValidationIsConfigured = (body: string): boolean => {
 const hasUnsafePublicStorageHint = (body: string): boolean =>
   /public-read|acl:\s*["']public|permanent public|publicUrl|NEXT_PUBLIC_.*BUCKET/i.test(body);
 
-const attachmentSetupChecks = (cwd: string): CheckResult[] => {
+const attachmentSetupChecks = (
+  cwd: string,
+  mode: "single-scope" | "scoped" = "single-scope"
+): CheckResult[] => {
   const config = readIfExists(cwd, "betterfeedback/config.ts");
   const storage = readIfExists(cwd, "betterfeedback/storage.ts");
 
@@ -1221,6 +1245,20 @@ const attachmentSetupChecks = (cwd: string): CheckResult[] => {
   }
 
   if (hasUnsafePublicStorageHint(storage)) {
+    const hasSensitiveAttachmentContext = mode === "scoped" || hasPrivateReportBoard(cwd);
+
+    if (hasSensitiveAttachmentContext) {
+      return [
+        {
+          status: "fail",
+          label: "Attachments",
+          message: "unsafe public attachment URLs are not allowed for private or scoped feedback",
+          detail: mode === "scoped" ? "scoped install" : "private report board",
+          fix: "Replace public attachment URLs with permission-gated access or expiring signed URLs before enabling uploads."
+        }
+      ];
+    }
+
     return [
       {
         status: "warn",
@@ -1339,7 +1377,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       permissionSetupCheck(cwd),
       rateLimitSetupCheck(cwd),
       productionRateLimitCheck(cwd),
-      ...attachmentSetupChecks(cwd),
+      ...attachmentSetupChecks(cwd, manifest.manifest.mode),
       ...notificationSetupChecks(cwd),
       ...repositorySetupChecks(cwd),
       checkFileContains(

@@ -1388,6 +1388,73 @@ export const attachments: AttachmentValidationConfig = {
   });
 });
 
+test("fails unsafe public attachment URLs for scoped installs", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd, mode: "scoped" });
+  writeFileSync(
+    join(cwd, "betterfeedback/storage.ts"),
+    `import type { AttachmentValidationConfig, StorageAdapter } from "@betterfeedback/core";
+export const storage: StorageAdapter = {
+  async createUpload() { return { objectKey: "key", uploadUrl: "https://cdn.test/public/upload" }; },
+  async getDownloadUrl() { return { url: publicUrl("key") }; },
+  async deleteObject() {}
+};
+export const attachments: AttachmentValidationConfig = {
+  allowedContentTypes: ["image/png"],
+  maxByteSize: 1048576,
+  maxPerFeedback: 3
+};
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Attachments",
+    message: "unsafe public attachment URLs are not allowed for private or scoped feedback",
+    detail: "scoped install",
+    fix: "Replace public attachment URLs with permission-gated access or expiring signed URLs before enabling uploads."
+  });
+});
+
+test("fails unsafe public attachment URLs for private report boards", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/repository.ts"),
+    `export const seedBoards = [{
+  id: "board_private",
+  slug: "reports",
+  submissionMode: "private_report"
+}];
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/storage.ts"),
+    `import type { AttachmentValidationConfig, StorageAdapter } from "@betterfeedback/core";
+export const storage: StorageAdapter = {
+  async createUpload() { return { objectKey: "key", uploadUrl: "https://cdn.test/public/upload" }; },
+  async getDownloadUrl() { return { url: publicUrl("key") }; },
+  async deleteObject() {}
+};
+export const attachments: AttachmentValidationConfig = {
+  allowedContentTypes: ["image/png"],
+  maxByteSize: 1048576,
+  maxPerFeedback: 3
+};
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Attachments",
+    message: "unsafe public attachment URLs are not allowed for private or scoped feedback",
+    detail: "private report board",
+    fix: "Replace public attachment URLs with permission-gated access or expiring signed URLs before enabling uploads."
+  });
+});
+
 test("fails when a customized rate-limit adapter is not wired into config", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));

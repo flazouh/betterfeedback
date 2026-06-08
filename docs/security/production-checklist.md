@@ -14,7 +14,7 @@ For release or early-tester handoff, also run the evidence map in
 - Prisma schema and migration artifacts have been reviewed before applying.
 - Route handlers run on the Node.js runtime for database-backed installs.
 - Public/authenticated write surfaces have host rate limits or abuse controls.
-- Attachment uploads are either disabled or have host-owned storage, explicit validation config, and permission-gated or expiring access URLs.
+- Attachment uploads are either disabled or have host-owned storage, explicit validation config, and permission-gated or expiring access URLs. Scoped installs and private report boards must not use permanent public attachment URLs.
 - BetterFeedback writes go through one app-owned service path: route handlers or server actions call the BetterFeedback core service, which calls the host-owned repository. Client components, background jobs, and agents do not write BetterFeedback tables directly.
 - Background jobs or agents that act on feedback use the same current-user, permission, scope, rate-limit, repository, and activity/audit boundaries as request-time code.
 - Enabled email notifications have `notificationPreferences` wired in `betterFeedbackConfig`.

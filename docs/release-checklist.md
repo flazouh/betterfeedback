@@ -39,7 +39,7 @@ Both example doctors should report no failures and no warnings.
 | AE7 semantic status keys drive shipped/status behavior | `bun test packages/core/src/feedback-service.test.ts`; inspect `docs/reference/events.md`. |
 | AE8 voting supports upvote, downvote, clear vote, and presentation | `bun test packages/core/src/feedback-service.test.ts packages/react/src/index.test.tsx` and the public board browser proof. |
 | AE9 duplicate and explicit merge are audited with policy choices | `bun test packages/core/src/feedback-service.test.ts packages/prisma/src/index.test.ts` and the public board browser proof. |
-| AE10 attachments require storage plus validation | `bun test packages/core/src/feedback-service.test.ts packages/cli/src/doctor.test.ts`; private reports browser proof must show configured attachment metadata access. |
+| AE10 attachments require storage plus validation | `bun test packages/core/src/feedback-service.test.ts packages/cli/src/doctor.test.ts`; doctor must fail unsafe public attachment URLs for scoped installs or private report boards, and private reports browser proof must show configured attachment metadata access. |
 | AE11 notifications are optional and preferences use signed tokens | `bun test packages/core/src/notifications.test.ts packages/resend/src/index.test.ts packages/core/src/feedback-service.test.ts`. |
 | AE12 upgrades preserve edited generated files | `bun test packages/cli/src/manifest.test.ts examples/next-prisma-shadcn/src/install-smoke.test.ts`. |
 | AE13 import/export dry-runs validate relationships and redaction | `bun test packages/core/src/import-export.test.ts packages/cli/src/index.test.ts`. |
