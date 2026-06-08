@@ -237,6 +237,7 @@ export type {
   CommentUpdateRecord,
   FeedbackCreateRecord,
   FeedbackListQuery,
+  FeedbackMergeDataRecord,
   NotificationPreferenceListQuery,
   NotificationPreferenceQuery,
   NotificationPreferenceSetRecord,

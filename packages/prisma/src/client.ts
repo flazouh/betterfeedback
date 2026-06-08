@@ -15,6 +15,7 @@ import type {
   FeedbackCreateRecord,
   FeedbackItem,
   FeedbackListQuery,
+  FeedbackMergeDataRecord,
   FeedbackVisibility,
   NotificationPreferenceListQuery,
   NotificationPreferenceQuery,
@@ -626,6 +627,156 @@ export const createPrismaBetterFeedbackRepository = (
     });
 
     return mapFeedback(row);
+  },
+
+  async mergeFeedbackData(input: FeedbackMergeDataRecord) {
+    const run = async (tx: BetterFeedbackPrismaClient): Promise<void> => {
+      const scope = input.scope ? scopeWhere(input.scope, options.scopeJsonEquals) : null;
+
+      if (input.votes === "copy" || input.votes === "move") {
+        const sourceVotes = await tx.betterFeedbackVote.findMany({
+          where: {
+            feedbackId: input.sourceFeedbackId,
+            scope
+          }
+        });
+
+        for (const vote of sourceVotes) {
+          const targetVotes = await tx.betterFeedbackVote.findMany({
+            where: {
+              feedbackId: input.targetFeedbackId,
+              voterId: vote.voterId
+            }
+          });
+
+          if (targetVotes.length > 0) {
+            if (input.votes === "move") {
+              await tx.betterFeedbackVote.deleteMany({
+                where: {
+                  feedbackId: input.sourceFeedbackId,
+                  voterId: vote.voterId
+                }
+              });
+            }
+            continue;
+          }
+
+          if (input.votes === "move") {
+            await tx.betterFeedbackVote.deleteMany({
+              where: {
+                feedbackId: input.sourceFeedbackId,
+                voterId: vote.voterId
+              }
+            });
+          }
+
+          await tx.betterFeedbackVote.upsert({
+            where: {
+              feedbackId_voterId: {
+                feedbackId: input.targetFeedbackId,
+                voterId: vote.voterId
+              }
+            },
+            create: {
+              feedbackId: input.targetFeedbackId,
+              voterId: vote.voterId,
+              value: vote.value,
+              ...(vote.voterSnapshot ? { voterSnapshot: vote.voterSnapshot } : {}),
+              ...(input.scope ? { scope: input.scope } : {})
+            },
+            update: {
+              value: vote.value,
+              ...(vote.voterSnapshot ? { voterSnapshot: vote.voterSnapshot } : {}),
+              ...(input.scope ? { scope: input.scope } : {})
+            }
+          });
+        }
+
+        for (const feedbackId of [input.sourceFeedbackId, input.targetFeedbackId]) {
+          const votes = await tx.betterFeedbackVote.findMany({ where: { feedbackId } });
+          const upvotes = votes.filter((vote) => vote.value === 1).length;
+          const downvotes = votes.filter((vote) => vote.value === -1).length;
+          await tx.betterFeedbackFeedback.update({
+            where: { id: feedbackId },
+            data: {
+              upvotes,
+              downvotes,
+              score: upvotes - downvotes
+            },
+            include: { _count: { select: { comments: true } } }
+          });
+        }
+      }
+
+      if (input.comments === "copy" || input.comments === "move") {
+        const sourceComments = await tx.betterFeedbackComment.findMany({
+          where: {
+            feedbackId: input.sourceFeedbackId,
+            visibility: { not: "deleted" },
+            scope
+          }
+        });
+
+        for (const comment of sourceComments) {
+          if (input.comments === "move") {
+            await tx.betterFeedbackComment.update({
+              where: { id: comment.id },
+              data: {
+                feedbackId: input.targetFeedbackId,
+                updatedAt: new Date()
+              }
+            });
+          } else {
+            await tx.betterFeedbackComment.create({
+              data: {
+                feedbackId: input.targetFeedbackId,
+                body: comment.body,
+                ...(comment.authorSnapshot ? { authorSnapshot: comment.authorSnapshot } : {}),
+                visibility: comment.visibility,
+                ...(input.scope ? { scope: input.scope } : {})
+              }
+            });
+          }
+        }
+      }
+
+      if (input.attachments === "copy" || input.attachments === "move") {
+        const sourceAttachments = await tx.betterFeedbackAttachment.findMany({
+          where: {
+            feedbackId: input.sourceFeedbackId,
+            visibility: "visible",
+            scope
+          }
+        });
+
+        for (const attachment of sourceAttachments) {
+          if (input.attachments === "move") {
+            await tx.betterFeedbackAttachment.update({
+              where: { id: attachment.id },
+              data: {
+                feedbackId: input.targetFeedbackId,
+                updatedAt: new Date()
+              }
+            });
+          } else {
+            await tx.betterFeedbackAttachment.create({
+              data: {
+                feedbackId: input.targetFeedbackId,
+                objectKey: attachment.objectKey,
+                fileName: attachment.fileName,
+                contentType: attachment.contentType,
+                byteSize: attachment.byteSize,
+                ...(attachment.uploaderSnapshot ? { uploaderSnapshot: attachment.uploaderSnapshot } : {}),
+                ...(attachment.uploadUrl ? { uploadUrl: attachment.uploadUrl } : {}),
+                ...(input.scope ? { scope: input.scope } : {})
+              }
+            });
+          }
+        }
+      }
+    };
+
+    return prisma.$transaction ? prisma.$transaction(run) : run(prisma);
   },
 
   async setVote(input: VoteSetRecord) {

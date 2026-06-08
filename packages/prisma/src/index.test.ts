@@ -306,7 +306,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
           body: data.body as string,
           authorSnapshot: data.authorSnapshot ?? null,
           scope: data.scope ?? null,
-          visibility: "visible",
+          visibility: (data.visibility as CommentRow["visibility"] | undefined) ?? "visible",
           createdAt,
           updatedAt: createdAt
         };
@@ -346,13 +346,14 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         );
       },
       async update(args) {
-        const input = args as { where: { id: string }; data: { visibility?: string; updatedAt?: Date } };
+        const input = args as { where: { id: string }; data: { feedbackId?: string; visibility?: string; updatedAt?: Date } };
         const row = comments.find((comment) => comment.id === input.where.id);
 
         if (!row) {
           throw new Error("Comment not found");
         }
 
+        if (input.data.feedbackId) row.feedbackId = input.data.feedbackId;
         if (input.data.visibility) row.visibility = input.data.visibility as CommentRow["visibility"];
         if (input.data.updatedAt) row.updatedAt = input.data.updatedAt;
         return row;
@@ -399,13 +400,14 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         );
       },
       async update(args) {
-        const input = args as { where: { id: string }; data: { visibility?: string; updatedAt?: Date } };
+        const input = args as { where: { id: string }; data: { feedbackId?: string; visibility?: string; updatedAt?: Date } };
         const row = attachments.find((attachment) => attachment.id === input.where.id);
 
         if (!row) {
           throw new Error("Attachment not found");
         }
 
+        if (input.data.feedbackId) row.feedbackId = input.data.feedbackId;
         if (input.data.visibility) row.visibility = input.data.visibility as AttachmentRow["visibility"];
         if (input.data.updatedAt) row.updatedAt = input.data.updatedAt;
         return row;
@@ -994,6 +996,82 @@ test("persists moderation state through the Prisma repository contract", async (
   expect(prisma.feedback[0]?.moderation).toMatchObject({
     duplicateOfId: target.feedback.id,
     mergedIntoId: target.feedback.id
+  });
+});
+
+test("persists explicit merge data movement through the Prisma repository contract", async () => {
+  const prisma = createFakePrisma();
+  const repository = createPrismaBetterFeedbackRepository(prisma);
+  const config = {
+    mode: "scoped" as const,
+    repository,
+    scope: createStaticScopeResolver({ type: "team", id: "team_a" }),
+    currentUser: createStaticUserAdapter({
+      id: "user_1",
+      displayName: "Ada",
+      email: "ada@example.com"
+    }),
+    permissions: createStaticPermissionAdapter({ allow: true })
+  };
+  const source = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Duplicate with data"
+  });
+  const target = await createFeedback(config, {
+    boardSlug: "feedback",
+    title: "Canonical with data"
+  });
+
+  expect(source.ok).toBe(true);
+  expect(target.ok).toBe(true);
+  if (!source.ok || !target.ok) return;
+
+  await voteFeedback(config, { feedbackId: source.feedback.id, value: -1 });
+  await createComment(config, { feedbackId: source.feedback.id, body: "Move me to canonical." });
+  await repository.createAttachment({
+    feedbackId: source.feedback.id,
+    objectKey: "feedback/source/error.log",
+    fileName: "error.log",
+    contentType: "text/plain",
+    byteSize: 128,
+    scope: { type: "team", id: "team_a" }
+  });
+
+  const moved = await mergeFeedback(config, {
+    feedbackId: source.feedback.id,
+    targetFeedbackId: target.feedback.id,
+    votes: "move",
+    comments: "move",
+    attachments: "move"
+  });
+
+  expect(moved).toMatchObject({ ok: true, feedback: { mergedIntoId: target.feedback.id } });
+  expect(prisma.votes.filter((vote) => vote.feedbackId === source.feedback.id)).toHaveLength(0);
+  expect(prisma.votes.filter((vote) => vote.feedbackId === target.feedback.id)).toHaveLength(1);
+  expect(prisma.comments.filter((comment) => comment.feedbackId === source.feedback.id)).toHaveLength(0);
+  expect(prisma.comments.filter((comment) => comment.feedbackId === target.feedback.id)).toHaveLength(1);
+  expect(prisma.attachments.filter((attachment) => attachment.feedbackId === source.feedback.id)).toHaveLength(0);
+  expect(prisma.attachments.filter((attachment) => attachment.feedbackId === target.feedback.id)).toHaveLength(1);
+  expect(prisma.feedback.find((item) => item.id === source.feedback.id)).toMatchObject({
+    upvotes: 0,
+    downvotes: 0,
+    score: 0
+  });
+  expect(prisma.feedback.find((item) => item.id === target.feedback.id)).toMatchObject({
+    upvotes: 0,
+    downvotes: 1,
+    score: -1
+  });
+  expect(prisma.activity.at(-1)).toMatchObject({
+    data: {
+    name: "feedback.merged",
+    metadata: {
+      targetFeedbackId: target.feedback.id,
+      votes: "move",
+      comments: "move",
+      attachments: "move"
+    }
+    }
   });
 });
 
