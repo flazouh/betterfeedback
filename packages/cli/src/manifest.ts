@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { createPostgresMigrationSql, createPrismaSchema } from "@betterfeedback/prisma";
 import { Schema } from "effect";
+import { installedFeatureNames } from "./feature-units";
 
 const GeneratedFileSchema = Schema.Struct({
   path: Schema.String,
@@ -1971,6 +1972,7 @@ const generatedFilesFor = (schemaPrefix: string, mode: "single-scope" | "scoped"
   ] as const;
 
 const mergeUnique = <T>(left: readonly T[], right: readonly T[]): T[] => [...new Set([...left, ...right])];
+const requiredFeatureNames = (): string[] => installedFeatureNames();
 
 const hashContent = (body: string): string => `sha256:${createHash("sha256").update(body).digest("hex")}`;
 
@@ -2337,7 +2339,7 @@ const nextRequiredManifest = (
 ): BetterFeedbackManifest => ({
   ...manifest,
   updatedAt: now,
-  features: mergeUnique(manifest.features, ["cli", "doctor", "prompts", "prisma"]),
+  features: mergeUnique(manifest.features, requiredFeatureNames()),
   generatedFiles: mergeGeneratedFiles(manifest.generatedFiles, requiredGeneratedFilesFor(manifest.schemaPrefix, manifest.mode)),
   prompts: promptFiles.map((prompt) => ({ ...prompt }))
 });
@@ -2414,7 +2416,7 @@ export const writeInitialManifest = (options: InitOptions): InitResult => {
     updatedAt: now,
     schemaPrefix,
     mode,
-    features: ["cli", "doctor", "prompts", "prisma"],
+    features: requiredFeatureNames(),
     generatedFiles: requiredGeneratedFiles,
     prompts: promptFiles.map((prompt) => ({ ...prompt }))
   };

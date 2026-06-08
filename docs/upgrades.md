@@ -17,6 +17,10 @@ betterfeedback uninstall
 
 `upgrade --apply` creates only missing files. Existing files are preserved, including edited prompts, route glue, UI wrappers, adapters, Prisma schema artifacts, and migration artifacts.
 
+Future features should be planned as internal additive feature units before they become installable.
+Each unit declares its schema artifacts, generated files, prompts, doctor checks, docs, tests, and
+upgrade recovery policy. See [docs/architecture/feature-units.md](architecture/feature-units.md).
+
 Every upgrade output includes a migration-safety reminder: BetterFeedback does not apply database
 migrations, generated SQL is an app-owned forward migration artifact, and production teams should
 export or back up BetterFeedback data before applying database changes. Use `--json` when an agent or
@@ -101,7 +105,7 @@ BetterFeedback's moat is not just speed. It is that the app owns the code, schem
 
 Forward compatibility should be additive wherever possible:
 
-- New feature glue appears as new app-owned files or explicit manifest entries.
+- New feature glue appears through internal feature units as new app-owned files or explicit manifest entries.
 - Existing files are never overwritten without an explicit future diff/regeneration flow.
 - Edited generated files are surfaced during upgrade so agents and humans can preserve local intent.
 - Unsupported future manifest versions are refused until the CLI is upgraded.

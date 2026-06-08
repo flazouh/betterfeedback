@@ -3,6 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
+import { installedFeatureNames } from "./feature-units";
 import { manifestPath, readManifest, upgradeManifest, writeInitialManifest } from "./manifest";
 
 const createProject = async () => {
@@ -218,6 +219,7 @@ test("writes an initial manifest and setup prompts", async () => {
   if (manifest.ok) {
     expect(manifest.manifest.mode).toBe("single-scope");
     expect(manifest.manifest.schemaPrefix).toBe("betterfeedback_");
+    expect(manifest.manifest.features).toEqual(installedFeatureNames());
     expect(manifest.manifest.features).toContain("prisma");
     expect(manifest.manifest.prompts.length).toBeGreaterThan(0);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/permissions.ts" && file.owner === "app")).toBe(true);

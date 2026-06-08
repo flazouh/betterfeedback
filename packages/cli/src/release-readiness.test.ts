@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { coreFeedbackFeatureUnit, installedFeatureNames } from "./feature-units";
 import { cliCommands } from "./index";
 
 const root = join(import.meta.dir, "../../..");
@@ -208,10 +209,12 @@ test("compatibility matrix separates generated paths from future boundaries", ()
 test("BetterAuth source notes preserve useful structural inspiration", () => {
   const readme = read("README.md");
   const notes = read("docs/research/betterauth-source-notes.md");
+  const featureUnits = read("docs/architecture/feature-units.md");
   const packageJson = read("packages/test-utils/package.json");
   const testUtilsSource = read("packages/test-utils/src/index.ts");
 
   expect(readme).toContain("docs/research/betterauth-source-notes.md");
+  expect(readme).toContain("docs/architecture/feature-units.md");
   expect(readme).toContain("@betterfeedback/test-utils");
   expect(packageJson).toContain('"name": "@betterfeedback/test-utils"');
   expect(testUtilsSource).toContain("runRepositoryContractSuite");
@@ -226,6 +229,15 @@ test("BetterAuth source notes preserve useful structural inspiration", () => {
   expect(notes).toContain("Postmortems for recurring integration traps");
   expect(notes).toContain("Real-app boundary tests");
   expect(notes).toContain("third-party plugins can wait");
+  expect(featureUnits).toContain("Feature units are BetterFeedback's internal upgrade shape");
+  expect(featureUnits).toContain("GitHub issue linking");
+  expect(featureUnits).toContain("background-agent triage");
+  expect(installedFeatureNames()).toEqual(["cli", "doctor", "prompts", "prisma"]);
+  expect(coreFeedbackFeatureUnit.upgradePolicy).toMatchObject({
+    mode: "additive",
+    preservesAppOwnedFiles: true,
+    requiresReviewBeforeDatabaseApply: true
+  });
   expect(testUtilsSource).toContain("feedback CRUD and scope isolation");
   expect(testUtilsSource).toContain("vote counts and current user vote state");
   expect(testUtilsSource).toContain("attachments and soft deletion");
@@ -315,6 +327,8 @@ test("install upgrade and uninstall docs preserve non-destructive ownership poli
   expect(rootUpgrade).toContain("dataIntegrityChecks");
   expect(rootUpgrade).toContain("failureRecovery");
   expect(rootUpgrade).toContain("manifest version is newer or unsupported");
+  expect(rootUpgrade).toContain("internal additive feature units");
+  expect(rootUpgrade).toContain("docs/architecture/feature-units.md");
   expect(rootUpgrade).toContain("Run `betterfeedback export --data ./betterfeedback-data.json`");
   expect(rootUpgrade).toContain("Add `import.run` separately from `export.run`");
   expect(installUpgrade).toContain("make `import.run` distinct from `export.run`");

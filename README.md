@@ -63,6 +63,7 @@ Release readiness is documented in [docs/release-checklist.md](docs/release-chec
 Import/export behavior is documented in [docs/reference/import-export.md](docs/reference/import-export.md).
 Activity events are documented in [docs/reference/events.md](docs/reference/events.md).
 BetterAuth source inspiration is captured in [docs/research/betterauth-source-notes.md](docs/research/betterauth-source-notes.md).
+Internal additive feature units are documented in [docs/architecture/feature-units.md](docs/architecture/feature-units.md).
 Repository adapter conformance starts in `@betterfeedback/test-utils`.
 
 ## App-Owned Is The Moat
