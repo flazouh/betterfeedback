@@ -55,6 +55,7 @@ export type SchemaPreflight = {
   forwardOnly: true;
   databaseMigrationApplied: false;
   dataIntegrityChecks: string[];
+  failureRecovery: string[];
   guidance: string[];
 };
 
@@ -1988,6 +1989,12 @@ const schemaPreflightFor = (schemaPrefix: string): SchemaPreflight => ({
     "Run betterfeedback export --data ./betterfeedback-data.json before host-owned database migrations.",
     "Run betterfeedback import --file ./betterfeedback-backup.json as a dry-run before restoring or moving data.",
     "Run the host app's repository or route smoke tests for create, list, vote, comment, attachment, moderation, notification preference, and export/import paths."
+  ],
+  failureRecovery: [
+    "If upgrade --apply is interrupted, rerun betterfeedback upgrade before rerunning upgrade --apply.",
+    "Review git diff before applying database migrations or wiring newly created files.",
+    "Restore from ./betterfeedback-backup.json only after betterfeedback import --file ./betterfeedback-backup.json reports a valid dry-run.",
+    "Run betterfeedback doctor after recovery and keep any failed checks blocking."
   ],
   guidance: [
     "Review generated Prisma schema and SQL before applying database changes.",

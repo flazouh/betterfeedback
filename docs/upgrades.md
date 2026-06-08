@@ -22,7 +22,7 @@ migrations, generated SQL is an app-owned forward migration artifact, and produc
 export or back up BetterFeedback data before applying database changes. Use `--json` when an agent or
 CI job needs the same result as structured data, including `schemaPreflight` with the schema path,
 migration path, schema prefix, forward-only label, backup/review guidance, and concrete
-`dataIntegrityChecks`.
+`dataIntegrityChecks` and `failureRecovery` steps.
 
 `uninstall` is a dry-run inventory command for removing BetterFeedback from an app through a reviewed diff. It does not delete files, dependencies, routes, database tables, or data.
 
@@ -49,6 +49,15 @@ Every upgrade report includes a concrete checklist for the human or agent runnin
 - Run `betterfeedback export --data ./betterfeedback-data.json` before host-owned database migrations.
 - Run `betterfeedback import --file ./betterfeedback-backup.json` as a dry-run before restoring or moving data.
 - Run the host app's repository or route smoke tests for create, list, vote, comment, attachment, moderation, notification preference, and export/import paths.
+
+## Failure Recovery
+
+Every upgrade report includes structured `failureRecovery` steps for humans, agents, and CI:
+
+- If `upgrade --apply` is interrupted, rerun `betterfeedback upgrade` before rerunning `betterfeedback upgrade --apply`.
+- Review `git diff` before applying database migrations or wiring newly created files.
+- Restore from `./betterfeedback-backup.json` only after `betterfeedback import --file ./betterfeedback-backup.json` reports a valid dry-run.
+- Run `betterfeedback doctor` after recovery and keep any failed checks blocking.
 
 ## Permission Adapter Additions
 
