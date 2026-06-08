@@ -21,6 +21,13 @@ Run this from the host app root:
 bunx betterfeedback@latest init
 ```
 
+For tenant, workspace, project, or team installs, choose scoped mode before generating schema
+artifacts:
+
+```bash
+bunx betterfeedback@latest init --mode scoped --schema-prefix acme_feedback_
+```
+
 This writes a reviewable `.betterfeedback/manifest.json`, agent prompts under
 `.betterfeedback/prompts`, Prisma schema and migration artifacts under `.betterfeedback/prisma`,
 and app-owned setup files under `betterfeedback/`.

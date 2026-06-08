@@ -85,6 +85,9 @@ betterfeedback uninstall [directory]
 betterfeedback doctor [directory] --json
 ```
 
+Use `betterfeedback init --mode scoped --schema-prefix acme_feedback_` when feedback must be
+isolated by tenant, workspace, project, or team from the first generated migration.
+
 `upgrade` defaults to a dry run. `upgrade --apply` creates only missing BetterFeedback files and preserves existing app-owned edits.
 
 `uninstall` is also a dry run. It inventories tracked files and manual cleanup steps without deleting app-owned code, database tables, dependencies, or routes.

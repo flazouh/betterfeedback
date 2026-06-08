@@ -37,7 +37,7 @@ const parseColorMode = (args: readonly string[]): ColorMode => {
 
 const shouldRenderJson = (args: readonly string[]): boolean => args.includes("--json");
 
-const valueOptions = new Set(["--csv", "--data", "--existing", "--file", "--out", "--snapshot-fields"]);
+const valueOptions = new Set(["--csv", "--data", "--existing", "--file", "--mode", "--out", "--schema-prefix", "--snapshot-fields"]);
 
 const positionalArgs = (args: readonly string[]): string[] => {
   const positionals: string[] = [];
@@ -77,6 +77,33 @@ const optionValue = (args: readonly string[], name: string): string | undefined 
 };
 
 const resolvePath = (cwd: string, path: string): string => (isAbsolute(path) ? path : join(cwd, path));
+
+type InitMode = "single-scope" | "scoped";
+type InitOptions = { mode?: InitMode; schemaPrefix?: string };
+
+const parseInitOptions = (args: readonly string[]): { ok: true; options: InitOptions } | { ok: false; message: string } => {
+  const mode = optionValue(args, "--mode");
+  const schemaPrefix = optionValue(args, "--schema-prefix");
+
+  if (mode && mode !== "single-scope" && mode !== "scoped") {
+    return { ok: false, message: "Invalid --mode. Use single-scope or scoped." };
+  }
+
+  if (schemaPrefix !== undefined && !/^[a-z][a-z0-9_]*$/u.test(schemaPrefix)) {
+    return {
+      ok: false,
+      message: "Invalid --schema-prefix. Use lowercase letters, numbers, and underscores, starting with a letter."
+    };
+  }
+
+  return {
+    ok: true,
+    options: {
+      ...(mode ? { mode: mode as InitMode } : {}),
+      ...(schemaPrefix ? { schemaPrefix } : {})
+    }
+  };
+};
 
 const snapshotFieldValues = ["id", "displayName", "email", "imageUrl", "customer"] as const satisfies readonly UserSnapshotField[];
 
@@ -141,6 +168,9 @@ ${theme.heading("Options:")}
   --color       force colored output
   --no-color    disable colored output, also respects NO_COLOR
   --json        print machine-readable output for agents and CI
+  --mode MODE   init scope mode: single-scope or scoped
+  --schema-prefix PREFIX
+               init database table prefix, for example betterfeedback_
   --data FILE   BetterFeedbackData JSON source for export
   --file FILE   BetterFeedback export payload for import dry-run
   --csv FILE    CSV feedback rows for import dry-run
@@ -149,6 +179,7 @@ ${theme.heading("Options:")}
 
 ${theme.heading("Examples:")}
   bunx betterfeedback@latest init
+  bunx betterfeedback@latest init --mode scoped --schema-prefix acme_feedback_
   bunx betterfeedback@latest doctor ./apps/web
   bunx betterfeedback@latest export --data ./betterfeedback-data.json --out ./betterfeedback-export.json
   bunx betterfeedback@latest import --file ./betterfeedback-export.json
@@ -219,10 +250,26 @@ const runDoctor = (
 
 const runInit = (
   cwd: string,
+  args: readonly string[],
   colorMode: ColorMode,
   asJson: boolean
 ): { exitCode: number; stdout: string } => {
-  const result = writeInitialManifest({ cwd });
+  const parsed = parseInitOptions(args);
+  const theme = createTheme(colorMode);
+
+  if (!parsed.ok) {
+    return {
+      exitCode: 1,
+      stdout: asJson
+        ? json({ command: "init", version, cwd, ok: false, reason: "invalid-options", message: parsed.message })
+        : `${theme.brand("BetterFeedback Init")} ${theme.dim(`v${version}`)}
+
+${theme.warning("!")} ${parsed.message}
+`
+    };
+  }
+
+  const result = writeInitialManifest({ cwd, ...parsed.options });
 
   if (asJson) {
     return {
@@ -244,7 +291,6 @@ const runInit = (
     };
   }
 
-  const theme = createTheme(colorMode);
   const created = result.created.length
     ? result.created.map((path) => `  ${theme.success("+")} ${path}`).join("\n")
     : `  ${theme.dim("No new files created.")}`;
@@ -891,7 +937,7 @@ export const runCli = (argv: readonly string[], cwd = process.cwd()): { exitCode
   }
 
   if (command === "init") {
-    return runInit(targetCwd(args, cwd), colorMode, asJson);
+    return runInit(targetCwd(args, cwd), args, colorMode, asJson);
   }
 
   if (command === "status") {

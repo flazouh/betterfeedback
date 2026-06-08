@@ -21,6 +21,12 @@ From the host app root:
 bunx betterfeedback@latest init
 ```
 
+Use scoped mode up front for tenant, workspace, project, or team installs:
+
+```bash
+bunx betterfeedback@latest init --mode scoped --schema-prefix acme_feedback_
+```
+
 This creates:
 
 - `.betterfeedback/manifest.json`

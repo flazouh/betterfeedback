@@ -25,6 +25,8 @@ test("renders no-color help", () => {
   expect(result.stdout).toContain("export");
   expect(result.stdout).toContain("import");
   expect(result.stdout).toContain("--json");
+  expect(result.stdout).toContain("--mode MODE");
+  expect(result.stdout).toContain("--schema-prefix PREFIX");
   expect(result.stdout).not.toContain("\u001b[");
 });
 
@@ -251,6 +253,48 @@ test("initializes BetterFeedback files as JSON for agents", () => {
   expect(Array.isArray(body.created)).toBe(true);
   expect((body.created as string[])).toContain(".betterfeedback/manifest.json");
   expect(existsSync(join(cwd, ".betterfeedback/manifest.json"))).toBe(true);
+});
+
+test("init accepts scoped mode and custom schema prefixes", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  const result = runCli(["bun", "betterfeedback", "init", "--mode", "scoped", "--schema-prefix", "acme_feedback_", "--json"], cwd);
+  const body = parseJson(result.stdout);
+
+  expect(result.exitCode).toBe(0);
+  expect(body).toMatchObject({
+    command: "init",
+    ok: true,
+    manifest: {
+      mode: "scoped",
+      schemaPrefix: "acme_feedback_"
+    }
+  });
+  expect(readFileSync(join(cwd, "betterfeedback/config.ts"), "utf8")).toContain('mode: "scoped"');
+  expect(readFileSync(join(cwd, ".betterfeedback/prisma/schema.prisma"), "utf8")).toContain(
+    '@@map("acme_feedback_feedback")'
+  );
+});
+
+test("init rejects invalid scope mode and schema prefixes", () => {
+  const modeCwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  const modeResult = runCli(["bun", "betterfeedback", "init", "--mode", "workspace", "--json"], modeCwd);
+  const modeBody = parseJson(modeResult.stdout);
+
+  expect(modeResult.exitCode).toBe(1);
+  expect(modeBody).toMatchObject({
+    command: "init",
+    ok: false,
+    reason: "invalid-options",
+    message: "Invalid --mode. Use single-scope or scoped."
+  });
+  expect(existsSync(join(modeCwd, ".betterfeedback/manifest.json"))).toBe(false);
+
+  const prefixCwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  const prefixResult = runCli(["bun", "betterfeedback", "init", "--schema-prefix", "Bad-Prefix", "--no-color"], prefixCwd);
+
+  expect(prefixResult.exitCode).toBe(1);
+  expect(prefixResult.stdout).toContain("Invalid --schema-prefix");
+  expect(existsSync(join(prefixCwd, ".betterfeedback/manifest.json"))).toBe(false);
 });
 
 test("status reads initialized manifest", () => {
