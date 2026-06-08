@@ -3,8 +3,8 @@
 This is the first BetterFeedback proof path: Next.js App Router, Prisma, Postgres, React, and an app-owned shadcn-style component surface.
 
 When a host app already has shadcn/ui, use its local primitives, tokens, and CSS variables. When it
-does not, BetterFeedback falls back to the Luminar/Godmode starter surface from
-`/Users/ace/personal/godmode`, which is the repo root and canonical Luminar design source of truth:
+does not, BetterFeedback falls back to the Godmode starter surface from
+`/Users/ace/personal/godmode`. Godmode is Luminar: that repo root is the canonical Luminar design source of truth:
 shadcn `new-york` setup from `packages/extension/components.json`, primitive geometry from
 `packages/ui/src/components/{button,card,badge}.tsx`, token-driven colors from
 `packages/ui/src/styles/tokens.css`, landing typography from `packages/landing/src/styles.css` and
@@ -151,7 +151,7 @@ export default function SupportPanel() {
 }
 ```
 
-The wrapper is app-owned. Fresh installs include Luminar/Godmode-shaped fallback Button/Card primitives and
+The wrapper is app-owned. Fresh installs include Godmode fallback Button/Card primitives and
 CSS modules under `betterfeedback/components/ui`, so a no-shadcn app still gets a usable product
 surface. Replace those fallback primitives with local shadcn primitives when the host app already
 has a component system.
@@ -178,9 +178,9 @@ Doctor should pass file/schema checks and warn while app-specific glue is still 
 For shadcn installs, doctor also inspects `components.json`. It checks whether local shadcn config
 is present, whether the style is `new-york`, whether Tailwind CSS and CSS variables are configured,
 and whether component aliases are complete enough for an agent to import local primitives. If
-`components.json` is missing, BetterFeedback uses the generated Luminar/Godmode fallback primitives from
+`components.json` is missing, BetterFeedback uses the generated Godmode fallback primitives from
 `betterfeedback/components/ui` until the app owns a local UI implementation. Use the canonical
-Godmode repo root at `/Users/ace/personal/godmode` as the Luminar comparison source when polishing fallback
+Godmode repo root at `/Users/ace/personal/godmode` as the Luminar source of truth when polishing fallback
 UI: Godmode UI primitives, token stylesheet, landing stylesheet, and Matter font files.
 
 Doctor also checks whether `app/api/betterfeedback/feedback/route.ts` or the `src/app` equivalent
