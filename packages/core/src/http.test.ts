@@ -139,6 +139,7 @@ test("creates and maps board list/detail responses", () => {
     visibility: "authenticated" as const,
     submissionMode: "public_post" as const,
     votingMode: "upvote_downvote" as const,
+    votePresentation: "net_score" as const,
     defaultStatusId: "status_1",
     createdAt: "2026-06-07T00:00:00.000Z",
     updatedAt: "2026-06-07T00:00:00.000Z"
@@ -148,11 +149,11 @@ test("creates and maps board list/detail responses", () => {
   expect(createGetBoardInput("feedback")).toEqual({ boardSlug: "feedback" });
   expect(mapListBoardsResult({ ok: true, boards: [board] })).toMatchObject({
     ok: true,
-    data: { boards: [{ id: "board_1", slug: "feedback" }] }
+    data: { boards: [{ id: "board_1", slug: "feedback", votePresentation: "net_score" }] }
   });
   expect(mapGetBoardResult({ ok: true, board })).toMatchObject({
     ok: true,
-    data: { board: { id: "board_1", slug: "feedback" } }
+    data: { board: { id: "board_1", slug: "feedback", votePresentation: "net_score" } }
   });
 });
 

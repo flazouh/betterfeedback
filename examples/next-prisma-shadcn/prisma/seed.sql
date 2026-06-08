@@ -9,6 +9,7 @@ INSERT INTO "betterfeedback_boards" (
   "visibility",
   "submissionMode",
   "votingMode",
+  "votePresentation",
   "defaultStatusId",
   "metadata",
   "createdAt",
@@ -21,6 +22,7 @@ INSERT INTO "betterfeedback_boards" (
   'authenticated',
   'public_post',
   'upvote_downvote',
+  'net_score',
   'status_new',
   '{"source":"betterfeedback-example"}'::jsonb,
   '2026-06-07T00:00:00.000Z',
@@ -33,6 +35,7 @@ ON CONFLICT ("id") DO UPDATE SET
   "visibility" = EXCLUDED."visibility",
   "submissionMode" = EXCLUDED."submissionMode",
   "votingMode" = EXCLUDED."votingMode",
+  "votePresentation" = EXCLUDED."votePresentation",
   "defaultStatusId" = EXCLUDED."defaultStatusId",
   "metadata" = EXCLUDED."metadata",
   "updatedAt" = EXCLUDED."updatedAt";

@@ -15,7 +15,8 @@ const createSeededRepository = (): BetterFeedbackRepository => {
     name: "Private bug reports",
     description: "Private reports visible to the author and moderators",
     submissionMode: "private_report",
-    votingMode: "disabled"
+    votingMode: "disabled",
+    votePresentation: "current_user_only"
   };
   data.statuses[0] = {
     ...data.statuses[0]!,

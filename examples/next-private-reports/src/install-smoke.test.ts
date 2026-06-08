@@ -72,7 +72,9 @@ test("Next example exposes executable Prisma setup artifacts", () => {
   expect(schema).toContain('provider = "postgresql"');
   expect(schema).not.toContain("DATABASE_URL");
   expect(schema).toContain('@@map("betterfeedback_boards")');
+  expect(schema).toContain('votePresentation String   @default("net_score")');
   expect(migration).toContain('CREATE TABLE "betterfeedback_boards"');
+  expect(migration).toContain('"votePresentation" text NOT NULL DEFAULT \'net_score\'');
   expect(migration).toContain('CREATE TABLE "betterfeedback_activity"');
   expect(seed).toContain("'board_default'");
   expect(seed).toContain("'under_review'");

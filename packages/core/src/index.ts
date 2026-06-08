@@ -51,6 +51,7 @@ export type {
   SetNotificationPreferenceInput,
   Status,
   SubmissionMode,
+  VotePresentation,
   VoteFeedbackInput,
   VoteRecord,
   VoteValue,

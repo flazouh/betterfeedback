@@ -431,6 +431,7 @@ test("lists and gets boards after checking board view permission", async () => {
     visibility: "private",
     submissionMode: "private_report",
     votingMode: "disabled",
+    votePresentation: "current_user_only",
     defaultStatusId: "status_new",
     createdAt,
     updatedAt: createdAt
@@ -465,6 +466,7 @@ test("scoped feedback is isolated by resolved scope", async () => {
         visibility: "authenticated",
         submissionMode: "public_post",
         votingMode: "upvote_downvote",
+        votePresentation: "net_score",
         defaultStatusId: "status_a",
         scope: { type: "team", id: "team_a" },
         createdAt,
@@ -477,6 +479,7 @@ test("scoped feedback is isolated by resolved scope", async () => {
         visibility: "authenticated",
         submissionMode: "public_post",
         votingMode: "upvote_downvote",
+        votePresentation: "net_score",
         defaultStatusId: "status_b",
         scope: { type: "team", id: "team_b" },
         createdAt,

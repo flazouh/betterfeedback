@@ -26,6 +26,7 @@ CREATE TABLE "${prefix}boards" (
   "visibility" text NOT NULL DEFAULT 'authenticated',
   "submissionMode" text NOT NULL DEFAULT 'public_post',
   "votingMode" text NOT NULL DEFAULT 'upvote_downvote',
+  "votePresentation" text NOT NULL DEFAULT 'net_score',
   "defaultStatusId" text,
   "scope" jsonb,
   "metadata" jsonb,

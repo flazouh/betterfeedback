@@ -7,6 +7,8 @@ export type SubmissionMode = "public_post" | "private_report" | "moderated_post"
 
 export type VotingMode = "upvote_downvote" | "upvote_only" | "disabled";
 
+export type VotePresentation = "supporter_count" | "net_score" | "separate_counts" | "current_user_only";
+
 export type SemanticStatusKey = "under_review" | "planned" | "in_progress" | "shipped" | "closed";
 
 export type Board = {
@@ -17,6 +19,7 @@ export type Board = {
   visibility: BoardVisibility;
   submissionMode: SubmissionMode;
   votingMode: VotingMode;
+  votePresentation: VotePresentation;
   defaultStatusId: string;
   scope?: ScopeRef;
   createdAt: string;

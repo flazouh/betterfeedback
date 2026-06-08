@@ -61,6 +61,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
       visibility: "authenticated",
       submissionMode: "public_post",
       votingMode: "upvote_downvote",
+      votePresentation: "net_score",
       defaultStatusId: "status_1",
       scope,
       createdAt,
@@ -437,6 +438,7 @@ test("generates app-owned Prisma schema with default and custom prefixes", () =>
   expect(schema).toContain("model BetterFeedbackVote");
   expect(schema).toContain("model BetterFeedbackAttachment");
   expect(schema).toContain("model BetterFeedbackNotificationPreference");
+  expect(schema).toContain('votePresentation String   @default("net_score")');
   expect(schema).toContain("feedbackId  String?");
   expect(schema).toContain("uploadUrl      String?");
   expect(schema).toContain("visibility     String   @default(\"visible\")");
@@ -448,6 +450,7 @@ test("generates Postgres migration SQL for the MVP persistence surface", () => {
   const sql = createPostgresMigrationSql({ tablePrefix: "acme_feedback_" });
 
   expect(sql).toContain("CREATE TABLE \"acme_feedback_boards\"");
+  expect(sql).toContain("\"votePresentation\" text NOT NULL DEFAULT 'net_score'");
   expect(sql).toContain("CREATE TABLE \"acme_feedback_feedback\"");
   expect(sql).toContain("CREATE TABLE \"acme_feedback_notification_preferences\"");
   expect(sql).toContain("CREATE TABLE \"acme_feedback_activity\"");
@@ -778,6 +781,7 @@ test("persists notification preferences through the Prisma repository contract",
       visibility: "authenticated",
       submissionMode: "public_post",
       votingMode: "upvote_downvote",
+      votePresentation: "net_score",
       defaultStatusId: "status_1",
       scope: { type: "team", id: "team_a" },
       createdAt: createdAt.toISOString(),

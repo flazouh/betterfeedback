@@ -15,6 +15,7 @@ const notification: NotificationRequest = {
     visibility: "authenticated",
     submissionMode: "public_post",
     votingMode: "upvote_downvote",
+    votePresentation: "net_score",
     defaultStatusId: "status_1",
     createdAt: "2026-06-07T00:00:00.000Z",
     updatedAt: "2026-06-07T00:00:00.000Z"

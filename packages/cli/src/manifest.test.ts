@@ -82,8 +82,14 @@ test("writes Prisma artifacts with a custom schema prefix", async () => {
   expect(readFileSync(join(cwd, ".betterfeedback/prisma/schema.prisma"), "utf8")).toContain(
     '@@map("acme_feedback_boards")'
   );
+  expect(readFileSync(join(cwd, ".betterfeedback/prisma/schema.prisma"), "utf8")).toContain(
+    'votePresentation String   @default("net_score")'
+  );
   expect(readFileSync(join(cwd, ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql"), "utf8")).toContain(
     'CREATE TABLE "acme_feedback_feedback"'
+  );
+  expect(readFileSync(join(cwd, ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql"), "utf8")).toContain(
+    '"votePresentation" text NOT NULL DEFAULT \'net_score\''
   );
 });
 

@@ -33,6 +33,7 @@ const board: Board = {
   visibility: "authenticated",
   submissionMode: "public_post",
   votingMode: "upvote_downvote",
+  votePresentation: "net_score",
   defaultStatusId: "status_1",
   createdAt: "2026-06-07T00:00:00.000Z",
   updatedAt: "2026-06-07T00:00:00.000Z"
@@ -608,6 +609,7 @@ test("renders the starter widget shell", () => {
             visibility: "authenticated" as const,
             submissionMode: "public_post" as const,
             votingMode: "upvote_downvote" as const,
+            votePresentation: "net_score" as const,
             defaultStatusId: "status_1",
             createdAt: "2026-06-07T00:00:00.000Z",
             updatedAt: "2026-06-07T00:00:00.000Z"
