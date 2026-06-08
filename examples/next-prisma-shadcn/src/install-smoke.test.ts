@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCli } from "../../../packages/cli/src/index";
@@ -44,4 +44,40 @@ test("Next example install health and upgrade dry-run stay stable", () => {
   expect(upgradeBody.preserved).toContain("betterfeedback/route-handlers.ts");
   expect(upgradeBody.edited).toContain("betterfeedback/components/feedback-widget.tsx");
   expect(readFileSync(manifestPath, "utf8")).toBe(manifestBefore);
+});
+
+test("Next example exposes executable Prisma setup artifacts", () => {
+  const packageJson = parseJson(readFileSync(join(exampleRoot, "package.json"), "utf8"));
+  const configPath = join(exampleRoot, "prisma.config.ts");
+  const schemaPath = join(exampleRoot, "prisma/schema.prisma");
+  const migrationPath = join(exampleRoot, "prisma/migrations/0001_betterfeedback_init/migration.sql");
+  const seedPath = join(exampleRoot, "prisma/seed.sql");
+  const config = readFileSync(configPath, "utf8");
+  const schema = readFileSync(schemaPath, "utf8");
+  const migration = readFileSync(migrationPath, "utf8");
+  const seed = readFileSync(seedPath, "utf8");
+
+  expect(existsSync(configPath)).toBe(true);
+  expect(existsSync(schemaPath)).toBe(true);
+  expect(existsSync(migrationPath)).toBe(true);
+  expect(existsSync(seedPath)).toBe(true);
+  expect(packageJson.scripts).toMatchObject({
+    "db:validate": "bun prisma validate",
+    "db:migrate": "bun prisma migrate deploy",
+    "db:seed": "bun prisma db execute --file prisma/seed.sql",
+    "db:setup": "bun run db:migrate && bun run db:seed"
+  });
+  expect(config).toContain('schema: "prisma/schema.prisma"');
+  expect(config).toContain('url: env("DATABASE_URL")');
+  expect(schema).toContain('provider = "postgresql"');
+  expect(schema).not.toContain("DATABASE_URL");
+  expect(schema).toContain('@@map("betterfeedback_boards")');
+  expect(migration).toContain('CREATE TABLE "betterfeedback_boards"');
+  expect(migration).toContain('CREATE TABLE "betterfeedback_activity"');
+  expect(seed).toContain("'board_default'");
+  expect(seed).toContain("'under_review'");
+  expect(seed).toContain("'planned'");
+  expect(seed).toContain("'in_progress'");
+  expect(seed).toContain("'shipped'");
+  expect(seed).toContain("'closed'");
 });

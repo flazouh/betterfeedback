@@ -8,6 +8,10 @@ This example includes the generated app-owned install surface:
 - `.betterfeedback/prompts/*.md`
 - `.betterfeedback/prisma/schema.prisma`
 - `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql`
+- `prisma/schema.prisma`
+- `prisma/migrations/0001_betterfeedback_init/migration.sql`
+- `prisma/seed.sql`
+- `prisma.config.ts`
 - `betterfeedback/*` adapter, route, scope, and UI files
 - `app/api/betterfeedback/feedback/route.ts`
 - `components.json` with shadcn `new-york` settings
@@ -16,6 +20,15 @@ This example includes the generated app-owned install surface:
 The runtime uses an in-memory repository seeded with feedback and moderation capabilities so the app
 can run without a Postgres service. The Prisma schema and migration artifacts are still present
 because they are the app-owned database handoff for production installs.
+
+To exercise the database handoff against a Postgres database, set `DATABASE_URL`, then run:
+
+```bash
+bun run --filter @betterfeedback/example-next-prisma-shadcn db:setup
+```
+
+That applies the BetterFeedback migration and seeds the default board plus the MVP semantic statuses:
+under review, planned, in progress, shipped, and closed.
 
 The page exercises the user loop: submit feedback, view scoped feedback, upvote, downvote, clear a
 vote, comment, and see semantic status labels. The moderator panel exposes status changes,
