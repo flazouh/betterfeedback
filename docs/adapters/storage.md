@@ -22,17 +22,29 @@ export const storage: StorageAdapter = {
 };
 ```
 
-Attachment-enabled installs must also configure upload validation in BetterFeedback config:
+Attachment-enabled installs must also export upload validation from `betterfeedback/storage.ts`.
+The generated `betterfeedback/config.ts` already imports `storage` and `attachments` when present.
 
 ```ts
-export const betterFeedback = createBetterFeedback({
-  storage,
-  attachments: {
-    allowedContentTypes: ["image/png", "image/jpeg", "application/pdf"],
-    maxByteSize: 5 * 1024 * 1024,
-    maxPerFeedback: 5
+import type { AttachmentValidationConfig, StorageAdapter } from "@betterfeedback/core";
+
+export const storage: StorageAdapter = {
+  async createUpload(input) {
+    return createSignedUpload(input);
+  },
+  async getDownloadUrl(input) {
+    return createSignedDownload(input);
+  },
+  async deleteObject(input) {
+    await deleteFromHostBucket(input);
   }
-});
+};
+
+export const attachments: AttachmentValidationConfig = {
+  allowedContentTypes: ["image/png", "image/jpeg", "application/pdf"],
+  maxByteSize: 5 * 1024 * 1024,
+  maxPerFeedback: 5
+};
 ```
 
 Production rules:

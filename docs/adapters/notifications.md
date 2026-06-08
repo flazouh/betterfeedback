@@ -29,6 +29,8 @@ When email is intentionally off, make that explicit so doctor can distinguish a 
 state from unfinished setup:
 
 ```ts
+import type { NotificationAdapter } from "@betterfeedback/core";
+
 export const notificationsDisabled = true;
 
 export const notifications: NotificationAdapter = {
@@ -44,6 +46,8 @@ Provider delivery and recipient selection are separate. Add `notificationRecipie
 app wants configured moderator/admin recipients to receive triage events:
 
 ```ts
+import type { NotificationRecipientAdapter } from "@betterfeedback/core";
+
 export const notificationRecipients: NotificationRecipientAdapter = async (input) => {
   if (input.event !== "feedback.created") {
     return [];
@@ -95,6 +99,8 @@ export const notificationPreferences = createRepositoryNotificationPreferenceAda
 If the host app already owns preference storage, implement the same adapter directly:
 
 ```ts
+import type { NotificationPreferenceAdapter } from "@betterfeedback/core";
+
 export const notificationPreferences: NotificationPreferenceAdapter = async (input) =>
   (await canEmailRecipient(input)) ? { allow: true } : { allow: false, reason: "unsubscribed" };
 ```
