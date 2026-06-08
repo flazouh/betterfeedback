@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   createAuthRequired,
   createGetBoardInput,
+  createListCommentsInput,
   createListBoardsInput,
   decodeCreateAttachmentInput,
   decodeChangeFeedbackStatusInput,
@@ -149,6 +150,10 @@ test("creates and maps board list/detail responses", () => {
 
   expect(createListBoardsInput()).toEqual({});
   expect(createGetBoardInput("feedback")).toEqual({ boardSlug: "feedback" });
+  expect(createListCommentsInput("feedback_1", true)).toEqual({
+    feedbackId: "feedback_1",
+    includeModerated: true
+  });
   expect(mapListBoardsResult({ ok: true, boards: [board] })).toMatchObject({
     ok: true,
     data: { boards: [{ id: "board_1", slug: "feedback", votePresentation: "net_score" }] }

@@ -209,7 +209,7 @@ export const createBetterFeedbackRouteHandlers = (
       }
 
       if (feedbackId) {
-        const result = await listComments(config, createListCommentsInput(feedbackId), ctx);
+        const result = await listComments(config, createListCommentsInput(feedbackId, includeModerated), ctx);
         return jsonResponse<FeedbackCommentsPayload>(mapListCommentsResult(result));
       }
 

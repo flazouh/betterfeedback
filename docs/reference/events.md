@@ -52,8 +52,8 @@ Rules:
 | `vote.updated` | `vote` | A signed-in user changes an existing vote. |
 | `vote.cleared` | `vote` | A signed-in user clears their vote. |
 | `comment.created` | `comment` | A signed-in user adds a comment to unlocked feedback. |
-| `comment.hidden` | `comment` | A future moderation flow hides or shows a comment. |
-| `comment.deleted` | `comment` | A future moderation flow soft-deletes a comment. |
+| `comment.hidden` | `comment` | A moderator hides or shows a comment. |
+| `comment.deleted` | `comment` | A moderator soft-deletes a comment. |
 | `attachment.created` | `attachment` | Attachment metadata is created after validation and storage adapter setup. |
 | `attachment.deleted` | `attachment` | Attachment metadata is soft-deleted after the host storage adapter deletes the object. |
 | `notification.preference_changed` | `notification` | A user changes an item or board notification preference. |

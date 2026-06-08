@@ -822,6 +822,14 @@ test("moderates comments with hide show and soft delete", async () => {
   const hidden = await moderateComment(config, { commentId: comment.comment.id, action: "hide" });
   expect(hidden).toMatchObject({ ok: true, comment: { id: comment.comment.id, visibility: "hidden" } });
   const hiddenList = await listComments(config, { feedbackId: created.feedback.id });
+  const moderationListAfterHide = await listComments(config, {
+    feedbackId: created.feedback.id,
+    includeModerated: true
+  });
+  expect(moderationListAfterHide).toMatchObject({
+    ok: true,
+    comments: [{ id: comment.comment.id, visibility: "hidden" }]
+  });
   const shown = await moderateComment(config, { commentId: comment.comment.id, action: "show" });
   expect(shown).toMatchObject({ ok: true, comment: { id: comment.comment.id, visibility: "visible" } });
   const shownList = await listComments(config, { feedbackId: created.feedback.id });

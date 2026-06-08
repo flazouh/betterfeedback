@@ -104,7 +104,10 @@ export type BetterFeedbackClient = {
   setNotificationPreference(
     input: BetterFeedbackNotificationPreferenceRequest
   ): Promise<BetterFeedbackApiResponse<NotificationPreferencePayload>>;
-  listComments(feedbackId: string): Promise<BetterFeedbackApiResponse<FeedbackCommentsPayload>>;
+  listComments(
+    feedbackId: string,
+    options?: { moderation?: boolean }
+  ): Promise<BetterFeedbackApiResponse<FeedbackCommentsPayload>>;
   comment(input: BetterFeedbackCommentRequest): Promise<BetterFeedbackApiResponse<FeedbackCommentPayload>>;
   moderateComment(input: BetterFeedbackCommentModerationRequest): Promise<BetterFeedbackApiResponse<FeedbackCommentPayload>>;
   createAttachment(input: BetterFeedbackAttachmentRequest): Promise<BetterFeedbackApiResponse<FeedbackAttachmentPayload>>;
@@ -270,8 +273,14 @@ export const createBetterFeedbackClient = (
       );
     },
 
-    async listComments(feedbackId) {
-      const url = `${endpoint}?feedbackId=${encodeURIComponent(feedbackId)}`;
+    async listComments(feedbackId, commentOptions) {
+      const params = new URLSearchParams({ feedbackId });
+
+      if (commentOptions?.moderation) {
+        params.set("moderation", "1");
+      }
+
+      const url = `${endpoint}?${params.toString()}`;
       return parseJson<FeedbackCommentsPayload>(
         await fetcher(url, {
           method: "GET",

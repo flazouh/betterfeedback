@@ -138,7 +138,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
       await Promise.all(
         sorted.map(async (item) => {
           const [comments, attachments] = await Promise.all([
-            client.listComments(item.id),
+            client.listComments(item.id, options.moderation ? { moderation: true } : undefined),
             client.listAttachments(item.id)
           ]);
 
@@ -288,7 +288,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
 
   const loadComments = useCallback(
     async (feedbackId: string) => {
-      const result = await client.listComments(feedbackId);
+      const result = await client.listComments(feedbackId, options.moderation ? { moderation: true } : undefined);
 
       if (!result.ok) {
         setError(result);
@@ -337,7 +337,10 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
         return false;
       }
 
-      const comments = await client.listComments(result.data.comment.feedbackId);
+      const comments = await client.listComments(
+        result.data.comment.feedbackId,
+        options.moderation ? { moderation: true } : undefined
+      );
 
       if (comments.ok) {
         setCommentsByFeedbackId((current) => ({
@@ -346,7 +349,12 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
         }));
         setFeedback((current) =>
           current.map((item) =>
-            item.id === result.data.comment.feedbackId ? { ...item, commentCount: comments.data.comments.length } : item
+            item.id === result.data.comment.feedbackId
+              ? {
+                  ...item,
+                  commentCount: comments.data.comments.filter((comment) => comment.visibility === "visible").length
+                }
+              : item
           )
         );
       }
@@ -354,7 +362,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
       setError(null);
       return true;
     },
-    [client]
+    [client, options.moderation]
   );
 
   const loadAttachments = useCallback(

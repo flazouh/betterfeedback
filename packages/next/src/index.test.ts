@@ -423,6 +423,9 @@ test("PATCH moderates comments through the core service", async () => {
   const listedAfterHide = await handlers.GET(
     new Request(`https://app.test/api/betterfeedback/feedback?feedbackId=${feedbackId}`)
   );
+  const moderationListedAfterHide = await handlers.GET(
+    new Request(`https://app.test/api/betterfeedback/feedback?feedbackId=${feedbackId}&moderation=1`)
+  );
   const deleted = await handlers.PATCH(
     new Request("https://app.test/api/betterfeedback/feedback", {
       method: "PATCH",
@@ -444,6 +447,10 @@ test("PATCH moderates comments through the core service", async () => {
   expect(await json(listedAfterHide)).toMatchObject({
     ok: true,
     data: { comments: [] }
+  });
+  expect(await json(moderationListedAfterHide)).toMatchObject({
+    ok: true,
+    data: { comments: [{ id: commentId, visibility: "hidden" }] }
   });
   expect(deleted.status).toBe(200);
   expect(await json(deleted)).toMatchObject({

@@ -500,6 +500,10 @@ test("client lists and creates feedback through the configured endpoint", async 
     ok: true,
     data: { comments: [{ id: "comment_1" }] }
   });
+  await expect(client.listComments("feedback_1", { moderation: true })).resolves.toMatchObject({
+    ok: true,
+    data: { comments: [{ id: "comment_1" }] }
+  });
   await expect(
     client.createAttachment({
       feedbackId: "feedback_1",
@@ -544,6 +548,7 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback", "PUT"],
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback?feedbackId=feedback_1", "GET"],
+    ["/custom-feedback?feedbackId=feedback_1&moderation=1", "GET"],
     ["/custom-feedback", "PUT"],
     ["/custom-feedback?feedbackId=feedback_1&attachments=1", "GET"],
     ["/custom-feedback?attachmentId=attachment_1", "GET"],
@@ -584,7 +589,7 @@ test("client lists and creates feedback through the configured endpoint", async 
   );
   expect(calls[16]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
   expect(calls[17]?.init?.body).toBe(JSON.stringify({ commentId: "comment_1", action: "hide" }));
-  expect(calls[19]?.init?.body).toBe(
+  expect(calls[20]?.init?.body).toBe(
     JSON.stringify({
       feedbackId: "feedback_1",
       fileName: "bug.png",
@@ -607,6 +612,7 @@ test("client returns invalid_request for malformed API JSON", async () => {
 
 test("hook loads feedback for the configured board slug", async () => {
   const listCalls: Array<{ boardSlug?: string; moderation?: boolean } | undefined> = [];
+  const commentListCalls: Array<{ moderation?: boolean } | undefined> = [];
   let renderedStatusName = "";
   const { root } = withDom();
   const client = createClient({
@@ -622,6 +628,10 @@ test("hook loads feedback for the configured board slug", async () => {
     },
     async getBoard(boardSlug) {
       return { ok: true, data: { board: { ...board, slug: boardSlug } } };
+    },
+    async listComments(_feedbackId, options) {
+      commentListCalls.push(options);
+      return { ok: true, data: { comments: [] } };
     }
   });
 
@@ -641,6 +651,7 @@ test("hook loads feedback for the configured board slug", async () => {
   });
 
   expect(listCalls).toEqual([{ boardSlug: "bugs", moderation: true }]);
+  expect(commentListCalls).toEqual([{ moderation: true }]);
   expect(renderedStatusName).toBe("Needs triage");
 });
 
@@ -759,6 +770,70 @@ test("hook refreshes visible comments after comment moderation", async () => {
   });
 
   expect(commentCount).toBe(0);
+});
+
+test("hook keeps hidden comments available in moderation mode", async () => {
+  let commentVisibility = "";
+  let runModeration: (() => Promise<boolean>) | null = null;
+  let listCalls = 0;
+  const { root } = withDom();
+  const client = createClient({
+    async listComments() {
+      listCalls += 1;
+      return {
+        ok: true,
+        data: {
+          comments: [
+            {
+              id: "comment_1",
+              feedbackId: "feedback_1",
+              body: "Needs moderation",
+              visibility: listCalls === 1 ? ("visible" as const) : ("hidden" as const),
+              createdAt: "2026-06-07T00:00:00.000Z",
+              updatedAt: "2026-06-07T00:00:00.000Z"
+            }
+          ]
+        }
+      };
+    },
+    async moderateComment() {
+      return {
+        ok: true,
+        data: {
+          comment: {
+            id: "comment_1",
+            feedbackId: "feedback_1",
+            body: "Needs moderation",
+            visibility: "hidden" as const,
+            createdAt: "2026-06-07T00:00:00.000Z",
+            updatedAt: "2026-06-07T00:00:00.000Z"
+          }
+        }
+      };
+    }
+  });
+
+  const HookProbe = () => {
+    const state = useBetterFeedback({ client, autoLoad: false, moderation: true });
+    commentVisibility = state.commentsByFeedbackId.feedback_1?.[0]?.visibility ?? "";
+    runModeration = async () => {
+      await state.loadComments("feedback_1");
+      return state.moderateComment({ commentId: "comment_1", action: "hide" });
+    };
+    return null;
+  };
+
+  await act(async () => {
+    root.render(<HookProbe />);
+    await waitForEffects();
+  });
+
+  await act(async () => {
+    expect(await runModeration?.()).toBe(true);
+    await waitForEffects();
+  });
+
+  expect(commentVisibility).toBe("hidden");
 });
 
 test("sorts feedback by score and recency for display", () => {

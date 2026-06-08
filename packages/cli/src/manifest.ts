@@ -1627,6 +1627,43 @@ export const BetterFeedbackModerationPanel = () => {
                     ) : (
                       <p style={mutedStyle}>No votes yet.</p>
                     )}
+                    {(state.commentsByFeedbackId[item.id] ?? []).length > 0 ? (
+                      <div style={stack} aria-label={"Comments for " + item.title}>
+                        {(state.commentsByFeedbackId[item.id] ?? []).map((comment) => (
+                          <div key={comment.id} style={stack}>
+                            <p style={{ margin: 0 }}>
+                              {comment.body}
+                              {comment.visibility !== "visible" ? " (" + comment.visibility + ")" : ""}
+                            </p>
+                            <div style={rowStyle}>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() =>
+                                  void state.moderateComment({
+                                    commentId: comment.id,
+                                    action: comment.visibility === "hidden" ? "show" : "hide"
+                                  })
+                                }
+                              >
+                                {comment.visibility === "hidden" ? "Show comment" : "Hide comment"}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => void state.moderateComment({ commentId: comment.id, action: "delete" })}
+                              >
+                                Delete comment
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p style={mutedStyle}>No comments yet.</p>
+                    )}
                   </div>
 
                   <div style={controlsStyle}>

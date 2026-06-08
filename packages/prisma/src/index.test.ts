@@ -319,12 +319,15 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         );
       },
       async findMany(args) {
-        const where = (args as { where: { feedbackId: string; visibility: string; scope: unknown } }).where;
+        const where = (args as { where: { feedbackId: string; visibility: string | { not: string }; scope: unknown } }).where;
         return comments.filter(
-          (comment) =>
-            comment.feedbackId === where.feedbackId &&
-            comment.visibility === where.visibility &&
-            equalJson(comment.scope, where.scope)
+          (comment) => {
+            const visibilityMatches =
+              typeof where.visibility === "string"
+                ? comment.visibility === where.visibility
+                : comment.visibility !== where.visibility.not;
+            return comment.feedbackId === where.feedbackId && visibilityMatches && equalJson(comment.scope, where.scope);
+          }
         );
       },
       async update(args) {
@@ -693,6 +696,10 @@ test("persists comments through the Prisma repository contract", async () => {
     ? await moderateComment(config, { commentId: commented.comment.id, action: "hide" })
     : commented;
   const listedAfterHide = await listComments(config, { feedbackId: created.feedback.id });
+  const moderationListedAfterHide = await listComments(config, {
+    feedbackId: created.feedback.id,
+    includeModerated: true
+  });
   const deleted = commented.ok
     ? await moderateComment(config, { commentId: commented.comment.id, action: "delete" })
     : commented;
@@ -719,6 +726,10 @@ test("persists comments through the Prisma repository contract", async () => {
   expect(listedAfterHide).toMatchObject({
     ok: true,
     comments: []
+  });
+  expect(moderationListedAfterHide).toMatchObject({
+    ok: true,
+    comments: [{ id: "comment_1", visibility: "hidden" }]
   });
   expect(deleted).toMatchObject({
     ok: true,

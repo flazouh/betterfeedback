@@ -465,7 +465,10 @@ export const decodeCreateAttachmentInput = (value: unknown): CreateAttachmentInp
   return decoded.right;
 };
 
-export const createListCommentsInput = (feedbackId: string): ListCommentsInput => ({ feedbackId });
+export const createListCommentsInput = (feedbackId: string, includeModerated = false): ListCommentsInput => ({
+  feedbackId,
+  ...(includeModerated ? { includeModerated: true } : {})
+});
 
 export const createListAttachmentsInput = (feedbackId: string): ListAttachmentsInput => ({ feedbackId });
 

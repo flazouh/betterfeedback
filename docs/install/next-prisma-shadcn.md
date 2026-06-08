@@ -135,6 +135,7 @@ Handlers:
 
 - `GET /api/betterfeedback/feedback` lists feedback.
 - `GET /api/betterfeedback/feedback?feedbackId=...` lists comments.
+- `GET /api/betterfeedback/feedback?feedbackId=...&moderation=1` lists visible and hidden comments for moderator review.
 - `POST /api/betterfeedback/feedback` creates feedback.
 - `PUT /api/betterfeedback/feedback` creates a comment.
 - `DELETE /api/betterfeedback/feedback?attachmentId=...` soft-deletes attachment metadata after the host storage adapter deletes the object.

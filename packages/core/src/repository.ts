@@ -53,6 +53,7 @@ export type CommentCreateRecord = {
 
 export type CommentListQuery = {
   feedbackId: string;
+  includeModerated?: boolean;
   scope?: ScopeRef;
 };
 

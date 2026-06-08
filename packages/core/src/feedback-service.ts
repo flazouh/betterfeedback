@@ -1514,7 +1514,12 @@ export const listComments = async (
   input: ListCommentsInput,
   ctx: RequestContext = {}
 ): Promise<ListCommentsResult> => {
-  const resolved = await resolveFeedbackResource(config, input.feedbackId, ctx);
+  const resolved = await resolveFeedbackResource(
+    config,
+    input.feedbackId,
+    ctx,
+    input.includeModerated ? { includeModerated: true } : {}
+  );
 
   if (!resolved.ok) {
     return resolved;
@@ -1524,7 +1529,7 @@ export const listComments = async (
   const permission = await evaluatePermission(
     config.permissions,
     user,
-    "feedback.view",
+    input.includeModerated ? "comment.moderate" : "feedback.view",
     resourceForFeedback(resolved.feedback, resolved.board, resolved.scope.scope),
     { ...ctx, scope: resolved.scope.scope }
   );
@@ -1537,6 +1542,7 @@ export const listComments = async (
     ok: true,
     comments: await config.repository.listComments({
       feedbackId: resolved.feedback.id,
+      ...(input.includeModerated ? { includeModerated: true } : {}),
       ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
     })
   };

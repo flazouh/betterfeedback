@@ -327,7 +327,7 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
     return this.data.comments.filter(
       (comment) =>
         comment.feedbackId === query.feedbackId &&
-        comment.visibility === "visible" &&
+        (query.includeModerated ? comment.visibility !== "deleted" : comment.visibility === "visible") &&
         sameScope(comment.scope, query.scope)
     );
   }

@@ -146,6 +146,7 @@ export type CreateCommentInput = {
 
 export type ListCommentsInput = {
   feedbackId: string;
+  includeModerated?: boolean;
 };
 
 export type ModerateCommentAction = "hide" | "show" | "delete";
