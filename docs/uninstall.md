@@ -16,6 +16,8 @@ betterfeedback uninstall --json
 - tracked files that are present
 - tracked files that are already missing
 - generated setup prompts
+- `safety` fields proving no files, tables, packages, routes, or data were removed
+- `dataRetention` fields for schema prefix, data surfaces, backup command, and import dry-run command
 - manual cleanup steps for imports, routes, dependencies, database tables, and data
 
 ## What It Does Not Do
@@ -33,3 +35,11 @@ betterfeedback uninstall --json
 ```
 
 Give the JSON output to a coding agent and ask it to prepare a reviewed removal diff. Database cleanup should require a separate export, backup, and approval step.
+
+The JSON output includes:
+
+- `safety.requiresReviewedDiff: true`
+- `safety.requiresExportOrBackupBeforeDataDeletion: true`
+- `dataRetention.exportCommand`
+- `dataRetention.importDryRunCommand`
+- `dataRetention.trackedDataSurfaces`

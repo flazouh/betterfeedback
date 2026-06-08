@@ -569,6 +569,11 @@ test("uninstall previews tracked cleanup without deleting files", () => {
   expect(result.stdout).toContain("BetterFeedback Uninstall v0.0.0");
   expect(result.stdout).toContain("Dry run only");
   expect(result.stdout).toContain("No files, database tables, package dependencies, or routes were removed.");
+  expect(result.stdout).toContain("Export or back up BetterFeedback data");
+  expect(result.stdout).toContain("before deleting rows or dropping");
+  expect(result.stdout).toContain("Data retention");
+  expect(result.stdout).toContain("betterfeedback export --data ./betterfeedback-data.json --out");
+  expect(result.stdout).toContain("./betterfeedback-backup.json");
   expect(result.stdout).toContain(".betterfeedback/manifest.json");
   expect(result.stdout).toContain("betterfeedback/config.ts");
   expect(result.stdout).toContain("Manual cleanup:");
@@ -593,6 +598,21 @@ test("uninstall renders JSON inventory for agents", () => {
   expect((body.present as string[])).toContain("betterfeedback/config.ts");
   expect(Array.isArray(body.files)).toBe(true);
   expect(Array.isArray(body.manualSteps)).toBe(true);
+  expect(body.safety).toMatchObject({
+    destructiveActions: false,
+    removesFiles: false,
+    dropsTables: false,
+    removesPackages: false,
+    editsRoutes: false,
+    requiresReviewedDiff: true,
+    requiresExportOrBackupBeforeDataDeletion: true
+  });
+  expect(body.dataRetention).toMatchObject({
+    schemaPrefix: "betterfeedback_",
+    exportCommand: "betterfeedback export --data ./betterfeedback-data.json --out ./betterfeedback-backup.json",
+    importDryRunCommand: "betterfeedback import --file ./betterfeedback-backup.json"
+  });
+  expect((body.dataRetention as { trackedDataSurfaces: string[] }).trackedDataSurfaces).toContain("notification preferences");
 });
 
 test("uninstall reports a missing manifest", () => {

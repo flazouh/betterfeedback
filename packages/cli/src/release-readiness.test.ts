@@ -168,6 +168,10 @@ test("install upgrade and uninstall docs preserve non-destructive ownership poli
   expect(installUninstall).toContain("bunx betterfeedback@latest uninstall");
   expect(installUninstall).toContain("dry-run inventory");
   expect(installUninstall).toContain("It does not delete files, drop tables, remove packages, edit routes, or delete feedback data.");
+  expect(installUninstall).toContain("structured `safety` fields");
+  expect(installUninstall).toContain("structured `dataRetention` fields");
   expect(installUninstall).toContain("docs/uninstall.md");
   expect(rootUninstall).toContain("It does not delete files.");
+  expect(rootUninstall).toContain("safety.requiresReviewedDiff");
+  expect(rootUninstall).toContain("dataRetention.exportCommand");
 });

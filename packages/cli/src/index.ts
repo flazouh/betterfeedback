@@ -654,6 +654,8 @@ ${theme.heading("Next:")} Run ${theme.info("betterfeedback status")} in an initi
         files: result.files,
         present: result.present,
         missing: result.missing,
+        safety: result.safety,
+        dataRetention: result.dataRetention,
         manualSteps: result.manualSteps,
         manifest: result.manifest
       })
@@ -680,17 +682,28 @@ ${theme.dim(cwd)}
 ${renderBox("Dry run only", [
   `${renderPill(theme, "present", result.present.length)}   ${renderPill(theme, "missing", result.missing.length)}`,
   "No files, database tables, package dependencies, or routes were removed.",
-  "Review this inventory before deleting app-owned code."
+  "Review this inventory before deleting app-owned code.",
+  result.safety.requiresExportOrBackupBeforeDataDeletion
+    ? "Export or back up BetterFeedback data before deleting rows or dropping tables."
+    : "Data deletion requires separate review."
 ])}
 
 ${theme.heading("Tracked files:")}
 ${fileLines}
+
+${renderBox("Data retention", [
+  `Schema prefix: ${result.dataRetention.schemaPrefix}`,
+  `Tracked data: ${result.dataRetention.trackedDataSurfaces.join(", ")}`,
+  `Backup: ${result.dataRetention.exportCommand}`,
+  `Restore dry-run: ${result.dataRetention.importDryRunCommand}`
+])}
 
 ${theme.heading("Manual cleanup:")}
 ${manualLines}
 
 ${renderBox("Agent handoff", [
   "Use this uninstall plan to prepare a reviewed diff. Do not delete database tables without export or backup approval.",
+  "Preserve app-owned files until imports, routes, package usage, and retained data have been reviewed.",
   agentCommand(cwd)
 ])}
 `

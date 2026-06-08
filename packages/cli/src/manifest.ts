@@ -78,6 +78,25 @@ export type UninstallFilePlan = {
   exists: boolean;
 };
 
+export type UninstallSafety = {
+  destructiveActions: false;
+  removesFiles: false;
+  dropsTables: false;
+  removesPackages: false;
+  editsRoutes: false;
+  requiresReviewedDiff: true;
+  requiresExportOrBackupBeforeDataDeletion: true;
+  guidance: string[];
+};
+
+export type UninstallDataRetention = {
+  schemaPrefix: string;
+  trackedDataSurfaces: string[];
+  exportCommand: string;
+  importDryRunCommand: string;
+  tableReview: string;
+};
+
 export type UninstallResult =
   | {
       ok: true;
@@ -85,6 +104,8 @@ export type UninstallResult =
       files: UninstallFilePlan[];
       present: string[];
       missing: string[];
+      safety: UninstallSafety;
+      dataRetention: UninstallDataRetention;
       manualSteps: string[];
     }
   | { ok: false; reason: "missing-manifest" | "invalid-manifest"; path: string; detail?: string };
@@ -1837,6 +1858,40 @@ const schemaPreflightFor = (schemaPrefix: string): SchemaPreflight => ({
   ]
 });
 
+const uninstallSafetyFor = (): UninstallSafety => ({
+  destructiveActions: false,
+  removesFiles: false,
+  dropsTables: false,
+  removesPackages: false,
+  editsRoutes: false,
+  requiresReviewedDiff: true,
+  requiresExportOrBackupBeforeDataDeletion: true,
+  guidance: [
+    "Treat uninstall output as an inventory for a reviewed diff, not as an automatic cleanup.",
+    "Export or back up BetterFeedback data before deleting rows, dropping tables, or removing migrations.",
+    "Remove app imports, route wiring, rendered widgets, and package dependencies only after reviewing usage.",
+    "Run doctor or app-owned smoke tests after removal to catch stale imports and routes."
+  ]
+});
+
+const uninstallDataRetentionFor = (schemaPrefix: string): UninstallDataRetention => ({
+  schemaPrefix,
+  trackedDataSurfaces: [
+    "boards",
+    "statuses",
+    "feedback",
+    "comments",
+    "votes",
+    "attachment metadata",
+    "moderation state",
+    "activity events",
+    "notification preferences"
+  ],
+  exportCommand: "betterfeedback export --data ./betterfeedback-data.json --out ./betterfeedback-backup.json",
+  importDryRunCommand: "betterfeedback import --file ./betterfeedback-backup.json",
+  tableReview: `Review database tables and migrations that use the ${schemaPrefix} prefix before dropping anything.`
+});
+
 const mergeGeneratedFiles = (
   existing: BetterFeedbackManifest["generatedFiles"],
   required: BetterFeedbackManifest["generatedFiles"]
@@ -2362,6 +2417,7 @@ export const planUninstall = (cwd: string): UninstallResult => {
     ...file,
     exists: existsSync(join(cwd, file.path))
   }));
+  const dataRetention = uninstallDataRetentionFor(read.manifest.schemaPrefix);
 
   return {
     ok: true,
@@ -2369,9 +2425,11 @@ export const planUninstall = (cwd: string): UninstallResult => {
     files,
     present: files.filter((file) => file.exists).map((file) => file.path),
     missing: files.filter((file) => !file.exists).map((file) => file.path),
+    safety: uninstallSafetyFor(),
+    dataRetention,
     manualSteps: [
       "Remove BetterFeedback imports, route re-exports, and rendered widgets from the host app.",
-      `Review database tables and migrations that use the ${read.manifest.schemaPrefix} prefix before dropping anything.`,
+      dataRetention.tableReview,
       "Remove BetterFeedback package dependencies only after app code no longer imports them.",
       "Archive or export feedback data before deleting database rows or tables."
     ]
