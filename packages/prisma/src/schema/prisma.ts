@@ -28,6 +28,7 @@ model BetterFeedbackBoard {
   submissionMode  String   @default("public_post")
   votingMode      String   @default("upvote_downvote")
   votePresentation String   @default("net_score")
+  commentsEnabled Boolean  @default(true)
   defaultStatusId String?
   scope           Json?
   metadata        Json?

@@ -50,6 +50,7 @@ export const createDefaultBetterFeedbackData = (createdAt = now()): BetterFeedba
         submissionMode: "public_post",
         votingMode: "upvote_downvote",
         votePresentation: "net_score",
+        commentsEnabled: true,
         defaultStatusId: statusId,
         createdAt,
         updatedAt: createdAt

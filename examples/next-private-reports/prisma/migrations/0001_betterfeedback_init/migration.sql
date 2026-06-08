@@ -10,6 +10,7 @@ CREATE TABLE "betterfeedback_boards" (
   "submissionMode" text NOT NULL DEFAULT 'public_post',
   "votingMode" text NOT NULL DEFAULT 'upvote_downvote',
   "votePresentation" text NOT NULL DEFAULT 'net_score',
+  "commentsEnabled" boolean NOT NULL DEFAULT true,
   "defaultStatusId" text,
   "scope" jsonb,
   "metadata" jsonb,

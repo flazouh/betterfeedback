@@ -278,6 +278,11 @@ test("decodes and maps comment responses", () => {
     ok: true,
     data: { comments: [{ id: "comment_1", body: "Needs repro steps" }] }
   });
+  expect(mapFeedbackFailure({ ok: false, reason: "comments_disabled" })).toEqual({
+    ok: false,
+    state: "comments_disabled",
+    message: "Comments are disabled for this feedback board."
+  });
 });
 
 test("decodes and maps attachment responses", () => {

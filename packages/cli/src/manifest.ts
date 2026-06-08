@@ -1244,14 +1244,10 @@ export const BetterFeedbackWidget = () => {
           {state.feedback.length > 0 ? (
             <ul className={styles.list}>
               {state.feedback.map((item) => {
-                const voteDisplay = formatVotePresentation(
-                  item,
-                  state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId)
-                );
-                const visibilityDisplay = formatFeedbackVisibility(
-                  item,
-                  state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId)
-                );
+                const boardForItem = state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId);
+                const voteDisplay = formatVotePresentation(item, boardForItem);
+                const visibilityDisplay = formatFeedbackVisibility(item, boardForItem);
+                const commentsEnabled = boardForItem?.commentsEnabled !== false;
 
                 return (
                 <li className={styles.item} key={item.id}>
@@ -1383,7 +1379,9 @@ export const BetterFeedbackWidget = () => {
                       ))}
                     </div>
 
-                    {item.lockedAt ? (
+                    {!commentsEnabled ? (
+                      <p className={styles.muted}>Comments are disabled.</p>
+                    ) : item.lockedAt ? (
                       <p className={styles.muted}>Comments are locked.</p>
                     ) : (
                       <form

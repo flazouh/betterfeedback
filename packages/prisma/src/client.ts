@@ -37,6 +37,7 @@ type PrismaBoardRow = {
   submissionMode: Board["submissionMode"];
   votingMode: Board["votingMode"];
   votePresentation: Board["votePresentation"];
+  commentsEnabled?: boolean | null;
   defaultStatusId: string | null;
   scope: JsonValue | null;
   createdAt: Date | string;
@@ -230,6 +231,7 @@ const mapBoard = (row: PrismaBoardRow): Board => {
     submissionMode: row.submissionMode,
     votingMode: row.votingMode,
     votePresentation: row.votePresentation,
+    commentsEnabled: row.commentsEnabled ?? true,
     defaultStatusId: row.defaultStatusId ?? "",
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)

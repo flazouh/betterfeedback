@@ -671,6 +671,26 @@ test("fails closed when commenting permission is denied", async () => {
   expect(repository.data.comments).toHaveLength(0);
 });
 
+test("fails closed when board comments are disabled", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.boards[0] = { ...repository.data.boards[0]!, commentsEnabled: false };
+  const created = await createFeedback(createConfig({ repository }), {
+    boardSlug: "feedback",
+    title: "Comments disabled"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const denied = await createComment(createConfig({ repository }), {
+    feedbackId: created.feedback.id,
+    body: "This should not be stored"
+  });
+
+  expect(denied).toEqual({ ok: false, reason: "comments_disabled" });
+  expect(repository.data.comments).toHaveLength(0);
+});
+
 test("creates lists and authorizes attachment access through host storage", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   const storageCalls: unknown[] = [];

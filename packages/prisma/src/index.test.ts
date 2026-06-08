@@ -445,6 +445,7 @@ test("generates app-owned Prisma schema with default and custom prefixes", () =>
   expect(schema).toContain("model BetterFeedbackAttachment");
   expect(schema).toContain("model BetterFeedbackNotificationPreference");
   expect(schema).toContain('votePresentation String   @default("net_score")');
+  expect(schema).toContain("commentsEnabled Boolean  @default(true)");
   expect(schema).toContain("feedbackId  String?");
   expect(schema).toContain("uploadUrl      String?");
   expect(schema).toContain("visibility     String   @default(\"visible\")");
@@ -457,6 +458,7 @@ test("generates Postgres migration SQL for the MVP persistence surface", () => {
 
   expect(sql).toContain("CREATE TABLE \"acme_feedback_boards\"");
   expect(sql).toContain("\"votePresentation\" text NOT NULL DEFAULT 'net_score'");
+  expect(sql).toContain("\"commentsEnabled\" boolean NOT NULL DEFAULT true");
   expect(sql).toContain("CREATE TABLE \"acme_feedback_feedback\"");
   expect(sql).toContain("CREATE TABLE \"acme_feedback_notification_preferences\"");
   expect(sql).toContain("CREATE TABLE \"acme_feedback_activity\"");

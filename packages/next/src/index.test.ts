@@ -337,7 +337,8 @@ test("PATCH moderates feedback through the core service", async () => {
 });
 
 test("PUT creates comments and GET lists comments for feedback", async () => {
-  const config = createConfig();
+  const repository = new InMemoryBetterFeedbackRepository();
+  const config = createConfig({ repository });
   const handlers = createBetterFeedbackRouteHandlers(config);
 
   const createdResponse = await handlers.POST(
@@ -373,6 +374,21 @@ test("PUT creates comments and GET lists comments for feedback", async () => {
   expect(await json(commentsResponse)).toMatchObject({
     ok: true,
     data: { comments: [{ feedbackId, body: "Please link this to an issue." }] }
+  });
+
+  repository.data.boards[0] = { ...repository.data.boards[0]!, commentsEnabled: false };
+  const disabledResponse = await handlers.PUT(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PUT",
+      body: JSON.stringify({ feedbackId, body: "This should be disabled." })
+    })
+  );
+
+  expect(disabledResponse.status).toBe(409);
+  expect(await json(disabledResponse)).toMatchObject({
+    ok: false,
+    state: "comments_disabled",
+    message: "Comments are disabled for this feedback board."
   });
 });
 

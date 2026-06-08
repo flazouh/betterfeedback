@@ -103,6 +103,9 @@ test("writes an initial manifest and setup prompts", async () => {
     "Voting disabled"
   );
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    "Comments are disabled."
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
     "state.setNotificationPreference"
   );
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(

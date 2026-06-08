@@ -114,6 +114,7 @@ export type BetterFeedbackApiErrorState =
   | "permission_denied"
   | "scope_required"
   | "voting_disabled"
+  | "comments_disabled"
   | "feedback_locked"
   | "storage_required"
   | "rate_limited";
@@ -216,6 +217,8 @@ const messageForFailure = (failure: FeedbackServiceFailure): string => {
       return "BetterFeedback could not resolve the active scope.";
     case "voting_disabled":
       return "Voting is disabled for this feedback board.";
+    case "comments_disabled":
+      return "Comments are disabled for this feedback board.";
     case "feedback_locked":
       return "This feedback item is locked.";
     case "storage_adapter_missing":

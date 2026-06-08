@@ -114,6 +114,7 @@ const statusFor = (body: BetterFeedbackApiResponse<unknown>): number => {
     case "default_status_missing":
     case "scope_required":
     case "voting_disabled":
+    case "comments_disabled":
     case "feedback_locked":
     case "storage_required":
       return 409;

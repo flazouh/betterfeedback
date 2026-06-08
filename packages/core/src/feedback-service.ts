@@ -51,6 +51,7 @@ export type FeedbackServiceFailure =
   | { ok: false; reason: "default_status_missing" }
   | { ok: false; reason: "current_user_required" }
   | { ok: false; reason: "voting_disabled" }
+  | { ok: false; reason: "comments_disabled" }
   | { ok: false; reason: "feedback_locked" }
   | { ok: false; reason: "storage_adapter_missing" }
   | { ok: false; reason: "attachment_not_found" }
@@ -120,6 +121,7 @@ export type CreateCommentResult =
           | "feedback_not_found"
           | "board_not_found"
           | "current_user_required"
+          | "comments_disabled"
           | "feedback_locked"
           | "scope_resolution_failed"
           | "permission_denied";
@@ -815,6 +817,10 @@ export const createComment = async (
 
   if (!resolved.ok) {
     return resolved;
+  }
+
+  if (resolved.board.commentsEnabled === false) {
+    return { ok: false, reason: "comments_disabled" };
   }
 
   if (resolved.feedback.lockedAt) {

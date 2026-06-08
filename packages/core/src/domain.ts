@@ -20,6 +20,7 @@ export type Board = {
   submissionMode: SubmissionMode;
   votingMode: VotingMode;
   votePresentation: VotePresentation;
+  commentsEnabled?: boolean;
   defaultStatusId: string;
   scope?: ScopeRef;
   createdAt: string;

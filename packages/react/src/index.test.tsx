@@ -865,6 +865,29 @@ test("starter widget hides the comment form for locked feedback", async () => {
   expect(container.querySelector('form[aria-label="Comment on Add GitHub issue linking"]')).toBeNull();
 });
 
+test("starter widget renders disabled comments as a passive board state", async () => {
+  const { container, root } = withDom();
+
+  await act(async () => {
+    root.render(
+      <FeedbackWidget
+        client={createClient({
+          async listBoards() {
+            return { ok: true, data: { boards: [{ ...board, commentsEnabled: false }] } };
+          },
+          async list() {
+            return { ok: true, data: { feedback: [feedbackItem] } };
+          }
+        })}
+      />
+    );
+    await waitForEffects();
+  });
+
+  expect(container.textContent).toContain("Comments are disabled.");
+  expect(container.querySelector('form[aria-label="Comment on Add GitHub issue linking"]')).toBeNull();
+});
+
 test("starter widget renders item-local attachment failure states", async () => {
   const { container, root } = withDom();
 
