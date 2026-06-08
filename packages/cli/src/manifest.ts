@@ -484,25 +484,25 @@ export const DELETE = handlers.DELETE;
 }
 
 .size_default {
-  min-height: 36px;
+  height: 36px;
   padding: 8px 16px;
 }
 
 .size_xs {
-  min-height: 24px;
+  height: 24px;
   gap: 4px;
   padding: 4px 8px;
   font-size: 12px;
 }
 
 .size_sm {
-  min-height: 32px;
+  height: 32px;
   gap: 6px;
   padding: 6px 12px;
 }
 
 .size_lg {
-  min-height: 40px;
+  height: 40px;
   padding: 10px 24px;
 }
 
@@ -602,11 +602,13 @@ export const DELETE = handlers.DELETE;
   background: var(--bf-card);
   color: var(--bf-card-foreground);
   font-family: var(--bf-font-sans);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
 }
 
 .cardHeader {
   display: grid;
+  grid-template-rows: auto auto;
+  align-items: start;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding-inline: 24px;
@@ -618,7 +620,6 @@ export const DELETE = handlers.DELETE;
 
 .cardTitle {
   margin: 0;
-  font-family: var(--bf-font-display);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0;

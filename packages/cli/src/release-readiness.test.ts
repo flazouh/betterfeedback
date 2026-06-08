@@ -59,7 +59,7 @@ test("docs keep generated fallback UI inventory aligned", () => {
   expect(manifestSource).toContain("packages/ui/src/styles/tokens.css");
   expect(manifestSource).toContain("packages/landing/src/styles.css");
   expect(manifestSource).toContain(":global(.dark) .button");
-  expect(manifestSource).toContain("box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.1)");
+  expect(manifestSource).toContain("box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1)");
   expect(quickstart).toContain("Generated files become app-owned.");
   expect(quickstart).toContain("only missing files and preserves existing edits");
 });

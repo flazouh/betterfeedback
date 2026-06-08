@@ -152,6 +152,11 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.module.css"), "utf8")).toContain(
     ".disabledVoteLabel"
   );
+  const godmodeFallbackCss = readFileSync(join(cwd, "betterfeedback/components/ui/godmode-ui.module.css"), "utf8");
+  expect(godmodeFallbackCss).toContain("height: 36px;");
+  expect(godmodeFallbackCss).toContain("box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);");
+  expect(godmodeFallbackCss).toContain("grid-template-rows: auto auto;");
+  expect(godmodeFallbackCss).not.toContain("font-family: var(--bf-font-display);");
   expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
     "state.statuses.length"
   );
