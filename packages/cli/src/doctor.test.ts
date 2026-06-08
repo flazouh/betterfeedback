@@ -387,6 +387,81 @@ export const notifications: NotificationAdapter = { async send() { return { id: 
   });
 });
 
+test("fails when a customized notification adapter is not wired into config", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/notifications.ts"),
+    `import type { NotificationAdapter } from "@betterfeedback/core";
+export const notifications: NotificationAdapter = { async send() { return { id: "email_1" }; } };
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { currentUser } from "./current-user";
+import { can } from "./permissions";
+import { repository } from "./repository";
+import { resolveScope } from "./scope";
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository,
+  currentUser,
+  permissions: can,
+  scope: resolveScope
+} as const;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Notifications",
+    message: "notification adapter is not wired into BetterFeedback",
+    detail: "betterfeedback/config.ts",
+    fix: "Import notifications from betterfeedback/notifications.ts and pass notifications to betterFeedbackConfig."
+  });
+});
+
+test("warns when notification recipients are exported but not wired into config", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/notifications.ts"),
+    `import type { NotificationAdapter, NotificationRecipientAdapter } from "@betterfeedback/core";
+export const notifications: NotificationAdapter = { async send() { return { id: "email_1" }; } };
+export const notificationRecipients: NotificationRecipientAdapter = async () => [{ email: "triage@example.com" }];
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { currentUser } from "./current-user";
+import { notifications } from "./notifications";
+import { can } from "./permissions";
+import { repository } from "./repository";
+import { resolveScope } from "./scope";
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository,
+  currentUser,
+  notifications,
+  permissions: can,
+  scope: resolveScope
+} as const;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "warn",
+    label: "Notification recipients",
+    message: "notification recipient adapter is not wired into BetterFeedback",
+    detail: "betterfeedback/config.ts",
+    fix: "Import notificationRecipients from betterfeedback/notifications.ts and pass notificationRecipients to betterFeedbackConfig."
+  });
+});
+
 test("passes when enabled notifications wire preference filtering", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));

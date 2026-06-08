@@ -586,8 +586,28 @@ const notificationSetupChecks = (cwd: string): CheckResult[] => {
     }
   ];
 
+  if (!configReferencesAdapter(config, "notifications")) {
+    checks.push({
+      status: "fail",
+      label: "Notifications",
+      message: "notification adapter is not wired into BetterFeedback",
+      detail: "betterfeedback/config.ts",
+      fix: "Import notifications from betterfeedback/notifications.ts and pass notifications to betterFeedbackConfig."
+    });
+  }
+
+  if (body.includes("notificationRecipients") && !configReferencesAdapter(config, "notificationRecipients")) {
+    checks.push({
+      status: "warn",
+      label: "Notification recipients",
+      message: "notification recipient adapter is not wired into BetterFeedback",
+      detail: "betterfeedback/config.ts",
+      fix: "Import notificationRecipients from betterfeedback/notifications.ts and pass notificationRecipients to betterFeedbackConfig."
+    });
+  }
+
   checks.push(
-    referencesIdentifier(config, "notificationPreferences")
+    configReferencesAdapter(config, "notificationPreferences")
       ? {
           status: "pass",
           label: "Notification preferences",
