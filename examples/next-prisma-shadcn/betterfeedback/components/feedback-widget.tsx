@@ -5,6 +5,11 @@ import { useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
+const statusLabels: Record<string, string> = {
+  status_new: "Under review",
+  status_planned: "Planned"
+};
+
 export const BetterFeedbackWidget = () => {
   const state = useBetterFeedback();
   const [title, setTitle] = useState("");
@@ -109,9 +114,24 @@ export const BetterFeedbackWidget = () => {
                     >
                       -
                     </Button>
+                    {item.currentUserVote !== null ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        className="feedback-widget__clear-vote"
+                        aria-label={`Clear vote for ${item.title}`}
+                        onClick={() => void state.vote({ feedbackId: item.id, value: null })}
+                      >
+                        Clear
+                      </Button>
+                    ) : null}
                   </div>
                   <div className="feedback-widget__item-body">
-                    <h3>{item.title}</h3>
+                    <div className="feedback-widget__item-heading">
+                      <h3>{item.title}</h3>
+                      <span>{statusLabels[item.statusId] ?? item.statusId}</span>
+                    </div>
                     {item.description ? <p>{item.description}</p> : null}
                     <div className="feedback-widget__meta">
                       <span>{item.author?.displayName ?? "Anonymous"}</span>

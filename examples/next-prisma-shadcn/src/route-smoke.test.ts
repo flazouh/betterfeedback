@@ -32,6 +32,15 @@ test("Next example route handlers create vote and comment on feedback", async ()
   expect(votedBody.ok).toBe(true);
   expect(votedBody.data.feedback.upvotes).toBe(1);
 
+  const clearedVote = await PATCH(request("PATCH", { feedbackId, value: null }));
+  const clearedVoteBody = await clearedVote.json();
+
+  expect(clearedVote.status).toBe(200);
+  expect(clearedVoteBody).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, upvotes: 0, downvotes: 0, score: 0, currentUserVote: null } }
+  });
+
   const commented = await PUT(request("PUT", { feedbackId, body: "Confirmed in the example smoke test." }));
   const commentedBody = await commented.json();
   const statusChanged = await PATCH(request("PATCH", { feedbackId, statusId: "status_planned" }));

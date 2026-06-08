@@ -398,6 +398,11 @@ h1 {
   align-items: center;
 }
 
+.feedback-widget__clear-vote {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
 .feedback-widget__score span {
   display: grid;
   place-items: center;
@@ -415,15 +420,32 @@ h1 {
   gap: 6px;
 }
 
-.feedback-widget__item-body h3,
+.feedback-widget__item-heading h3,
 .feedback-widget__item-body p {
   margin: 0;
 }
 
-.feedback-widget__item-body h3 {
+.feedback-widget__item-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.feedback-widget__item-heading h3 {
   overflow-wrap: anywhere;
   font-size: 15px;
   line-height: 1.35;
+}
+
+.feedback-widget__item-heading span {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 3px 7px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .feedback-widget__item-body p {
