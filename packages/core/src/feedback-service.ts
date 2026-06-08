@@ -35,7 +35,7 @@ import type { ScopeRef, ScopeResolution } from "./scope";
 import { resolveScope } from "./scope";
 import type { ActivityEventName } from "./events";
 import type { CurrentUser } from "./users";
-import { snapshotUser } from "./users";
+import { redactUserSnapshot, snapshotUser, type UserSnapshotField } from "./users";
 import {
   dryRunImportBetterFeedbackData,
   exportBetterFeedbackData,
@@ -273,6 +273,32 @@ const eventId = () => `event_${Date.now()}_${Math.random().toString(36).slice(2,
 
 const snapshotFor = (config: FeedbackServiceConfig, user: CurrentUser) =>
   snapshotUser(user, config.privacy?.snapshotFields);
+
+const defaultPublicSnapshotFields = ["id", "displayName", "imageUrl"] as const satisfies readonly UserSnapshotField[];
+
+const publicSnapshotFieldsFor = (config: FeedbackServiceConfig): readonly UserSnapshotField[] =>
+  config.privacy?.publicSnapshotFields ?? defaultPublicSnapshotFields;
+
+const redactFeedbackForPublic = (config: FeedbackServiceConfig, feedback: FeedbackItem): FeedbackItem => {
+  const author = redactUserSnapshot(feedback.author, publicSnapshotFieldsFor(config));
+  const { author: _author, ...redacted } = feedback;
+  return author ? { ...redacted, author } : redacted;
+};
+
+const redactCommentForPublic = (config: FeedbackServiceConfig, comment: CommentRecord): CommentRecord => {
+  const author = redactUserSnapshot(comment.author, publicSnapshotFieldsFor(config));
+  const { author: _author, ...redacted } = comment;
+  return author ? { ...redacted, author } : redacted;
+};
+
+const redactAttachmentForPublic = (
+  config: FeedbackServiceConfig,
+  attachment: AttachmentRecord
+): AttachmentRecord => {
+  const uploader = redactUserSnapshot(attachment.uploader, publicSnapshotFieldsFor(config));
+  const { uploader: _uploader, ...redacted } = attachment;
+  return uploader ? { ...redacted, uploader } : redacted;
+};
 
 const resourceForBoard = (
   board: Pick<Board, "id" | "visibility" | "submissionMode">,
@@ -759,7 +785,7 @@ export const createFeedback = async (
     ctx
   );
 
-  return { ok: true, feedback };
+  return { ok: true, feedback: redactFeedbackForPublic(config, feedback) };
 };
 
 export const listBoards = async (
@@ -881,7 +907,9 @@ export const listFeedback = async (
   if (!input.includeModerated) {
     return {
       ok: true,
-      feedback: feedback.filter((item) => shouldListFeedbackForUser(board, item, user)),
+      feedback: feedback
+        .filter((item) => shouldListFeedbackForUser(board, item, user))
+        .map((item) => redactFeedbackForPublic(config, item)),
       statuses
     };
   }
@@ -992,7 +1020,7 @@ export const voteFeedback = async (
     createdAt: nextFeedback.updatedAt
   });
 
-  return { ok: true, feedback: nextFeedback };
+  return { ok: true, feedback: redactFeedbackForPublic(config, nextFeedback) };
 };
 
 const requireCurrentUser = async (
@@ -1115,7 +1143,7 @@ export const createComment = async (
     ctx
   );
 
-  return { ok: true, comment };
+  return { ok: true, comment: redactCommentForPublic(config, comment) };
 };
 
 const moderateFeedbackResource = async (
@@ -1590,11 +1618,11 @@ export const listComments = async (
 
   return {
     ok: true,
-    comments: await config.repository.listComments({
+    comments: (await config.repository.listComments({
       feedbackId: resolved.feedback.id,
       ...(input.includeModerated ? { includeModerated: true } : {}),
       ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
-    })
+    })).map((comment) => (input.includeModerated ? comment : redactCommentForPublic(config, comment)))
   };
 };
 
@@ -1810,7 +1838,7 @@ export const createAttachment = async (
     createdAt: attachment.createdAt
   });
 
-  return { ok: true, attachment };
+  return { ok: true, attachment: redactAttachmentForPublic(config, attachment) };
 };
 
 export const listAttachments = async (
@@ -1839,10 +1867,10 @@ export const listAttachments = async (
 
   return {
     ok: true,
-    attachments: await config.repository.listAttachments({
+    attachments: (await config.repository.listAttachments({
       feedbackId: resolved.feedback.id,
       ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
-    })
+    })).map((attachment) => redactAttachmentForPublic(config, attachment))
   };
 };
 
@@ -1903,10 +1931,10 @@ export const getAttachmentAccess = async (
 
   return {
     ok: true,
-    attachment: {
+    attachment: redactAttachmentForPublic(config, {
       ...attachment,
       accessUrl: access.url
-    }
+    })
   };
 };
 

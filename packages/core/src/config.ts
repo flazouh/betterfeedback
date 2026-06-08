@@ -7,6 +7,7 @@ export const ScopeModeSchema = Schema.Literal("single-scope", "scoped");
 
 export type PrivacyConfig = {
   snapshotFields?: readonly UserSnapshotField[];
+  publicSnapshotFields?: readonly UserSnapshotField[];
 };
 
 export type AttachmentValidationConfig = {

@@ -215,7 +215,6 @@ test("creates feedback with an author snapshot and activity event", async () => 
     author: {
       id: "user_1",
       displayName: "Ada",
-      email: "ada@example.com",
       imageUrl: null
     },
     upvotes: 0,
@@ -225,6 +224,12 @@ test("creates feedback with an author snapshot and activity event", async () => 
   });
 
   expect(repository.data.activity).toHaveLength(1);
+  expect(repository.data.feedback[0]?.author).toMatchObject({
+    id: "user_1",
+    displayName: "Ada",
+    email: "ada@example.com",
+    imageUrl: null
+  });
   expect(repository.data.activity[0]).toMatchObject({
     name: "feedback.created",
     resource: { type: "feedback", id: "feedback_1" },
@@ -246,7 +251,8 @@ test("applies privacy snapshot fields when creating feedback", async () => {
         }
       }),
       privacy: {
-        snapshotFields: ["id", "displayName", "customer"]
+        snapshotFields: ["id", "displayName", "email", "customer"],
+        publicSnapshotFields: ["id", "displayName"]
       }
     }),
     {
@@ -261,17 +267,111 @@ test("applies privacy snapshot fields when creating feedback", async () => {
 
   expect(result.feedback.author).toEqual({
     id: "user_1",
+    displayName: "Ada"
+  });
+  expect(repository.data.feedback[0]?.author).toEqual({
+    id: "user_1",
     displayName: "Ada",
+    email: "ada@example.com",
     customer: {
       plan: "pro"
     }
   });
-  expect(repository.data.activity[0]?.actor).toEqual(result.feedback.author);
+  expect(repository.data.activity[0]?.actor).toEqual(repository.data.feedback[0]?.author);
 });
 
-test("omits customer metadata from user snapshots by default", async () => {
+test("redacts rich customer snapshots from public responses while preserving moderation context", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const privacy = {
+    snapshotFields: ["id", "displayName", "email", "customer"] as const,
+    publicSnapshotFields: ["id", "displayName"] as const
+  };
+  const authorConfig = createConfig({
+    repository,
+    privacy,
+    currentUser: createStaticUserAdapter({
+      id: "author_1",
+      displayName: "Ada",
+      email: "ada@example.com",
+      customer: { plan: "enterprise" }
+    })
+  });
+  const voterConfig = createConfig({
+    repository,
+    privacy,
+    currentUser: createStaticUserAdapter({
+      id: "voter_1",
+      displayName: "Grace",
+      email: "grace@example.com",
+      customer: { plan: "team" }
+    })
+  });
+  const moderatorConfig = createConfig({
+    repository,
+    privacy,
+    currentUser: createStaticUserAdapter({
+      id: "moderator_1",
+      displayName: "Moderator",
+      email: "moderator@example.com"
+    })
+  });
+
+  const created = await createFeedback(authorConfig, {
+    boardSlug: "feedback",
+    title: "Keep runtime privacy tight"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  await voteFeedback(voterConfig, { feedbackId: created.feedback.id, value: 1 });
+
+  const publicList = await listFeedback(authorConfig, { boardSlug: "feedback" });
+  const moderationList = await listFeedback(moderatorConfig, { boardSlug: "feedback", includeModerated: true });
+
+  expect(publicList).toMatchObject({
+    ok: true,
+    feedback: [
+      {
+        author: {
+          id: "author_1",
+          displayName: "Ada"
+        }
+      }
+    ]
+  });
+  expect(publicList.ok && publicList.feedback[0]?.author).not.toHaveProperty("email");
+  expect(publicList.ok && publicList.feedback[0]?.author).not.toHaveProperty("customer");
+  expect(moderationList).toMatchObject({
+    ok: true,
+    feedback: [
+      {
+        author: {
+          id: "author_1",
+          email: "ada@example.com",
+          customer: { plan: "enterprise" }
+        }
+      }
+    ],
+    votesByFeedbackId: {
+      [created.feedback.id]: [
+        {
+          voter: {
+            id: "voter_1",
+            email: "grace@example.com",
+            customer: { plan: "team" }
+          }
+        }
+      ]
+    }
+  });
+});
+
+test("omits email and customer metadata from public snapshots by default", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
   const result = await createFeedback(
     createConfig({
+      repository,
       currentUser: createStaticUserAdapter({
         id: "user_1",
         displayName: "Ada",
@@ -293,10 +393,16 @@ test("omits customer metadata from user snapshots by default", async () => {
 
   expect(result.feedback.author).toMatchObject({
     id: "user_1",
+    displayName: "Ada"
+  });
+  expect(result.feedback.author).not.toHaveProperty("email");
+  expect(result.feedback.author).not.toHaveProperty("customer");
+  expect(repository.data.feedback[0]?.author).toMatchObject({
+    id: "user_1",
     displayName: "Ada",
     email: "ada@example.com"
   });
-  expect(result.feedback.author).not.toHaveProperty("customer");
+  expect(repository.data.feedback[0]?.author).not.toHaveProperty("customer");
 });
 
 test("does not block feedback creation when notifications fail", async () => {

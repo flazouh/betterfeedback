@@ -577,10 +577,15 @@ test("persists feedback through the Prisma repository contract", async () => {
     author: {
       id: "user_1",
       displayName: "Ada",
-      email: "ada@example.com",
       imageUrl: null
     },
     scope: { type: "team", id: "team_a" }
+  });
+  expect(prisma.feedback[0]?.authorSnapshot).toMatchObject({
+    id: "user_1",
+    displayName: "Ada",
+    email: "ada@example.com",
+    imageUrl: null
   });
   expect(listed.feedback.map((item) => item.title)).toEqual(["Link GitHub issues from feedback"]);
   expect(prisma.activity).toHaveLength(1);

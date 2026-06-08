@@ -20,13 +20,28 @@ opt in through `privacy.snapshotFields`:
 export const betterFeedbackConfig = {
   // ...
   privacy: {
-    snapshotFields: ["id", "displayName", "customer"]
+    snapshotFields: ["id", "displayName", "email", "customer"]
   }
 };
 ```
 
 The `id` field is always retained for ownership, audit, voting, and permission checks, even if it
 is omitted from the configured list.
+
+Runtime API responses use a separate public allowlist. By default, normal user-facing responses keep
+`id`, `displayName`, and `imageUrl`, while `email` and `customer` stay out of public/headless UI
+payloads. Moderator responses, audit records, notifications, and exports still follow their own
+permission and redaction boundaries.
+
+```ts
+export const betterFeedbackConfig = {
+  // ...
+  privacy: {
+    snapshotFields: ["id", "displayName", "email", "customer"],
+    publicSnapshotFields: ["id", "displayName"]
+  }
+};
+```
 
 ## Redaction
 
