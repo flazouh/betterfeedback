@@ -13,6 +13,8 @@
     "typecheck": "tsc -b",
     "test": "bun test packages/*/src examples/*/src",
     "test:browser": "playwright test",
+    "test:browser:private-reports": "playwright test --config playwright.private-reports.config.ts",
+    "test:browser:all": "bun run test:browser && bun run test:browser:private-reports",
     "lint": "bun run lint:packages",
     "lint:packages": "bun run --filter './packages/*' lint",
     "build:examples": "bun run --filter './examples/*' build",

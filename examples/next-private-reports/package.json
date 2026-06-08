@@ -11,7 +11,8 @@
     "db:validate": "bun prisma validate",
     "db:migrate": "bun prisma migrate deploy",
     "db:seed": "bun prisma db execute --file prisma/seed.sql",
-    "db:setup": "bun run db:migrate && bun run db:seed"
+    "db:setup": "bun run db:migrate && bun run db:seed",
+    "test:browser": "node ../../node_modules/.bin/playwright test --config ../../playwright.private-reports.config.ts"
   },
   "dependencies": {
     "@betterfeedback/core": "workspace:*",
