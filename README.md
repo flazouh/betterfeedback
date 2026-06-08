@@ -56,6 +56,7 @@ See [docs/install/compatibility.md](docs/install/compatibility.md) for generated
 
 Privacy defaults are documented in [docs/security/privacy.md](docs/security/privacy.md).
 Import/export behavior is documented in [docs/reference/import-export.md](docs/reference/import-export.md).
+Activity events are documented in [docs/reference/events.md](docs/reference/events.md).
 
 ## App-Owned Is The Moat
 

@@ -70,3 +70,22 @@ test("compatibility matrix separates generated paths from future boundaries", ()
   expect(compatibility).toContain("Core must stay framework-agnostic.");
   expect(compatibility).toContain("upgrade` must stay additive");
 });
+
+test("event reference documents every core activity event name", () => {
+  const readme = read("README.md");
+  const eventsDoc = read("docs/reference/events.md");
+  const eventsSource = read("packages/core/src/events.ts");
+  const eventNames = [...eventsSource.matchAll(/\| "([^"]+)"/g)].map((match) => match[1]!);
+
+  expect(readme).toContain("docs/reference/events.md");
+  expect(eventNames.length).toBeGreaterThan(0);
+
+  for (const eventName of eventNames) {
+    expect(eventsDoc).toContain(`\`${eventName}\``);
+  }
+
+  expect(eventsDoc).toContain("GitHub issue linking");
+  expect(eventsDoc).toContain("background agents");
+  expect(eventsDoc).toContain("Provider failures must not block feedback writes");
+  expect(eventsDoc).toContain("Never write BetterFeedback tables directly from an agent");
+});
