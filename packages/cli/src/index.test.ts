@@ -166,13 +166,26 @@ test("import dry-run validates an export payload", () => {
   expect(body).toMatchObject({
     command: "import",
     ok: true,
-    dryRun: true
+    dryRun: true,
+    applyHelper: "planBetterFeedbackImport"
   });
   expect((body.report as any).counts).toMatchObject({
     boards: 1,
     feedback: 1,
     attachments: 1
   });
+});
+
+test("import dry-run names the append-only apply helper", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  writeFileSync(join(cwd, "data.json"), JSON.stringify(betterFeedbackData()));
+  runCli(["bun", "betterfeedback", "export", "--data", "data.json", "--out", "export.json"], cwd);
+
+  const result = runCli(["bun", "betterfeedback", "import", "--file", "export.json", "--no-color"], cwd);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toContain("planBetterFeedbackImport(payload, existingData)");
+  expect(result.stdout).toContain("append-only");
 });
 
 test("import dry-run validates CSV feedback rows", () => {

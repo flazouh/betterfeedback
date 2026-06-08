@@ -29,6 +29,7 @@ export const terminalUiPrinciples = {
 } as const;
 
 const version = "0.0.0";
+const importApplyHelper = "planBetterFeedbackImport";
 
 const parseColorMode = (args: readonly string[]): ColorMode => {
   if (args.includes("--color")) return "always";
@@ -936,6 +937,7 @@ ${theme.heading("Next:")} Run ${theme.info("betterfeedback import --file ./bette
           ok: report.ok,
           dryRun: true,
           file: resolvePath(cwd, filePath),
+          applyHelper: importApplyHelper,
           report
         })
       };
@@ -966,7 +968,11 @@ ${renderBox("Dry-run report", [
 ${theme.heading("Issues:")}
 ${issueLines}
 
-${theme.heading("Next:")} ${report.ok ? "Review the dry-run report before applying through app-owned repository code." : "Fix errors, then rerun import dry-run."}
+${theme.heading("Next:")} ${
+        report.ok
+          ? `Review the dry-run report, then apply append-only through ${theme.info(`${importApplyHelper}(payload, existingData)`)} in app-owned repository code.`
+          : "Fix errors, then rerun import dry-run."
+      }
 `
     };
   } catch (error) {
