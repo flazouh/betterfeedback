@@ -65,6 +65,8 @@ test("docs keep generated fallback UI inventory aligned", () => {
   const install = read("docs/install/next-prisma-shadcn.md");
   const quickstart = read("docs/install/quickstart.md");
   const manifestSource = read("packages/cli/src/manifest.ts");
+  const nextExampleCss = read("examples/next-prisma-shadcn/betterfeedback/components/ui/godmode-ui.module.css");
+  const privateReportsExampleCss = read("examples/next-private-reports/betterfeedback/components/ui/godmode-ui.module.css");
   const expected = [
     "betterfeedback/components/feedback-widget.tsx",
     "betterfeedback/components/moderation-panel.tsx",
@@ -92,7 +94,9 @@ test("docs keep generated fallback UI inventory aligned", () => {
   expect(manifestSource).toContain("packages/ui/src/styles/tokens.css");
   expect(manifestSource).toContain("packages/landing/src/styles.css");
   expect(manifestSource).toContain(":global(.dark) .button");
-  expect(manifestSource).toContain("box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1)");
+  for (const source of [manifestSource, nextExampleCss, privateReportsExampleCss]) {
+    expect(source).toContain("box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1)");
+  }
   expect(quickstart).toContain("Generated files become app-owned.");
   expect(quickstart).toContain("only missing files and preserves existing edits");
 });
