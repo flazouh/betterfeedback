@@ -53,6 +53,10 @@ must not be claimed until recorded. Use
 [docs/release-evidence/early-tester-template.md](release-evidence/early-tester-template.md) for each
 real host app install.
 
+External app trials:
+
+- [Godmode worktree test - 2026-06-08](release-evidence/godmode-worktree-2026-06-08.md)
+
 | Success criterion | Evidence to record |
 |---|---|
 | Median init-to-visible-board time under 15 minutes | Three timed installs with start/end timestamps, app stack, scope mode, and unresolved warnings. |
