@@ -1619,6 +1619,33 @@ export const repository: BetterFeedbackRepository = {
   });
 });
 
+test("passes in-memory repository adapters that already support merge data movement", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/repository.ts"),
+    `import { InMemoryBetterFeedbackRepository } from "@betterfeedback/core";
+export const repository = new InMemoryBetterFeedbackRepository();
+`
+  );
+
+  const checks = runDoctorChecks(cwd);
+
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Repository",
+    message: "repository adapter appears customized"
+  });
+  expect(checks).not.toContainEqual({
+    status: "warn",
+    label: "Repository merge policies",
+    message: "custom repository does not advertise merge data movement",
+    detail: "betterfeedback/repository.ts",
+    fix: "Implement mergeFeedbackData for explicit copy/move merge policies, or document that this app only supports leave-in-place merges."
+  });
+});
+
 test("passes customized setup glue checks", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));

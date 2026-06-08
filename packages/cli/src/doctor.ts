@@ -745,10 +745,12 @@ const repositorySetupChecks = (cwd: string): CheckResult[] => {
 
   const repositoryBody = readIfExists(cwd, "betterfeedback/repository.ts") ?? "";
   const repositoryCode = withoutComments(repositoryBody);
-  const usesPrismaAdapter = repositoryCode.includes("createPrismaBetterFeedbackRepository");
+  const usesKnownMergeCapableAdapter =
+    repositoryCode.includes("createPrismaBetterFeedbackRepository") ||
+    repositoryCode.includes("InMemoryBetterFeedbackRepository");
   const supportsMergeData = /\bmergeFeedbackData\b/.test(repositoryCode);
 
-  if (!usesPrismaAdapter && !supportsMergeData) {
+  if (!usesKnownMergeCapableAdapter && !supportsMergeData) {
     return [
       checked,
       {
