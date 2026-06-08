@@ -4,7 +4,7 @@ Runnable app-style demo for the BetterFeedback React surface.
 
 The demo uses the Godmode visual system from `/Users/ace/personal/godmode`. Godmode is Luminar:
 that repo root is the canonical Luminar design source of truth. It provides shadcn `new-york` geometry from `packages/extension/components.json`,
-primitive geometry from `packages/ui/src/components/{button,card,badge}.tsx`, shared tokens from
+the injected product surface from `packages/extension/src/styles/app.css`, primitive geometry from `packages/ui/src/components/{button,card,badge}.tsx`, shared tokens from
 `packages/ui/src/styles/tokens.css`, landing typography from `packages/landing/src/styles.css` and
 `packages/landing/public/fonts/Matter-*.woff2`, borderless surfaces, tight controls, and iris
 accents. This is the intended starter/fallback style when a host app does not already provide a

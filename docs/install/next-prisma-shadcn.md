@@ -6,7 +6,7 @@ When a host app already has shadcn/ui, use its local primitives, tokens, and CSS
 does not, BetterFeedback falls back to the Godmode starter surface from
 `/Users/ace/personal/godmode`. Godmode is Luminar: that repo root is the canonical Luminar design source of truth:
 shadcn `new-york` setup from `packages/extension/components.json`, primitive geometry from
-`packages/ui/src/components/{button,card,badge}.tsx`, token-driven colors from
+`packages/extension/src/styles/app.css` and `packages/ui/src/components/{button,card,badge}.tsx`, token-driven colors from
 `packages/ui/src/styles/tokens.css`, landing typography from `packages/landing/src/styles.css` and
 `packages/landing/public/fonts/Matter-*.woff2`, borderless cards, tight radius, and the iris
 gradient reserved for brand accents.

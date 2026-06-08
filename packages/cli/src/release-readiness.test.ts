@@ -54,6 +54,7 @@ test("docs keep generated fallback UI inventory aligned", () => {
   expect(quickstart).toContain("Godmode is Luminar");
   expect(manifestSource).toContain("Godmode is Luminar");
   expect(manifestSource).toContain("packages/extension/components.json");
+  expect(manifestSource).toContain("packages/extension/src/styles/app.css");
   expect(manifestSource).toContain("packages/ui/src/components/{button,card,badge}.tsx");
   expect(manifestSource).toContain("packages/ui/src/styles/tokens.css");
   expect(manifestSource).toContain("packages/landing/src/styles.css");

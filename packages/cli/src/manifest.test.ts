@@ -83,6 +83,7 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(uiPrompt).toContain("Godmode is Luminar");
   expect(uiPrompt).toContain("canonical Luminar design source of truth");
   expect(uiPrompt).toContain("betterfeedback/components/ui");
+  expect(uiPrompt).toContain("packages/extension/src/styles/app.css");
   expect(uiPrompt).toContain("packages/ui/src/components/{button,card,badge}.tsx");
   expect(uiPrompt).toContain("packages/ui/src/styles/tokens.css");
   expect(uiPrompt).toContain("packages/landing/src/styles.css");
