@@ -1,0 +1,49 @@
+# Upgrade Guide
+
+BetterFeedback upgrades are additive and review-first. Once files are generated into the host app,
+they are app-owned and must not be silently overwritten.
+
+## Commands
+
+```bash
+bunx betterfeedback@latest upgrade
+bunx betterfeedback@latest upgrade --apply
+bunx betterfeedback@latest doctor
+```
+
+`upgrade` is a dry run. It reports:
+
+- missing additive files
+- edited generated files
+- manifest tracking changes
+- migration safety guidance
+
+`upgrade --apply` creates only missing files and updates the manifest when required file tracking
+changes. It preserves existing app-owned files, including prompts, adapters, route glue, Prisma
+schema artifacts, migration artifacts, and UI components.
+
+## Recommended Production Flow
+
+```bash
+bunx betterfeedback@latest upgrade
+bunx betterfeedback@latest export --data ./betterfeedback-data.json --out ./betterfeedback-backup.json
+bunx betterfeedback@latest upgrade --apply
+bunx betterfeedback@latest doctor
+```
+
+Then review the git diff and apply database migrations only through the host app's normal migration
+process. BetterFeedback does not apply database migrations for you.
+
+## Agent Handoff
+
+Use this prompt when asking an agent to help with an upgrade:
+
+```text
+Review the BetterFeedback upgrade output and git diff.
+Create only missing additive files or wire newly generated files into the host app.
+Do not overwrite app-owned edits.
+Preserve current auth, permissions, scope, route, repository, storage, notification, and UI decisions.
+Run betterfeedback doctor and report any failed checks.
+```
+
+For the detailed policy, see `docs/upgrades.md`.

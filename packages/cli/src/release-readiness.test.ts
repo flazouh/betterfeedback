@@ -128,3 +128,26 @@ test("permissions and scope guide documents runtime contracts", () => {
   expect(guide).toContain("denies protected actions");
   expect(guide).toContain("Do not let agents write BetterFeedback tables directly");
 });
+
+test("install upgrade and uninstall docs preserve non-destructive ownership policy", () => {
+  const readme = read("README.md");
+  const installUpgrade = read("docs/install/upgrade.md");
+  const installUninstall = read("docs/install/uninstall.md");
+  const rootUpgrade = read("docs/upgrades.md");
+  const rootUninstall = read("docs/uninstall.md");
+
+  expect(readme).toContain("docs/install/upgrade.md");
+  expect(readme).toContain("docs/install/uninstall.md");
+  expect(installUpgrade).toContain("bunx betterfeedback@latest upgrade");
+  expect(installUpgrade).toContain("upgrade --apply");
+  expect(installUpgrade).toContain("creates only missing files");
+  expect(installUpgrade).toContain("Do not overwrite app-owned edits.");
+  expect(installUpgrade).toContain("docs/upgrades.md");
+  expect(rootUpgrade).toContain("app-owned files must not be silently overwritten");
+
+  expect(installUninstall).toContain("bunx betterfeedback@latest uninstall");
+  expect(installUninstall).toContain("dry-run inventory");
+  expect(installUninstall).toContain("It does not delete files, drop tables, remove packages, edit routes, or delete feedback data.");
+  expect(installUninstall).toContain("docs/uninstall.md");
+  expect(rootUninstall).toContain("It does not delete files.");
+});

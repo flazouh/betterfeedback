@@ -90,8 +90,8 @@ betterfeedback doctor [directory] --json
 
 Use `--json` with `init`, `doctor`, `status`, `upgrade`, or `uninstall` when a coding agent or CI job needs structured output.
 
-See [docs/upgrades.md](docs/upgrades.md).
-See [docs/uninstall.md](docs/uninstall.md).
+See [docs/install/upgrade.md](docs/install/upgrade.md) and [docs/upgrades.md](docs/upgrades.md).
+See [docs/install/uninstall.md](docs/install/uninstall.md) and [docs/uninstall.md](docs/uninstall.md).
 
 ## Demo
 
