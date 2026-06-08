@@ -96,6 +96,16 @@ bun run --filter @betterfeedback/example-next-prisma-shadcn test:browser
 
 The Next.js proof app exercises the install surface, user loop, moderator loop, and typed setup failures: submit feedback, view scoped feedback, upvote, downvote, clear a vote, comment, see semantic status labels, change status, hide, lock, soft delete, mark duplicates, merge feedback with explicit policies, and render auth-required, permission-denied, and rate-limited states.
 
+Next.js private reports proof path:
+
+```bash
+bun run --filter @betterfeedback/example-next-private-reports dev
+bun run --filter @betterfeedback/example-next-private-reports doctor
+bun test examples/next-private-reports/src
+```
+
+The private reports example uses the same app-owned Next.js, React, Prisma, and shadcn install surface, but configures the board for author-only report visibility with a separate moderator triage path.
+
 React headless demo:
 
 ```bash

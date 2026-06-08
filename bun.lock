@@ -40,6 +40,27 @@
         "typescript": "^5.9.3",
       },
     },
+    "examples/next-private-reports": {
+      "name": "@betterfeedback/example-next-private-reports",
+      "version": "0.0.0",
+      "dependencies": {
+        "@betterfeedback/core": "workspace:*",
+        "@betterfeedback/next": "workspace:*",
+        "@betterfeedback/prisma": "workspace:*",
+        "@betterfeedback/react": "workspace:*",
+        "effect": "^3.21.3",
+        "next": "^16.0.7",
+        "react": "^19.2.1",
+        "react-dom": "^19.2.1",
+      },
+      "devDependencies": {
+        "@types/node": "^25.9.2",
+        "@types/react": "^19.2.7",
+        "@types/react-dom": "^19.2.3",
+        "prisma": "^7.8.0",
+        "typescript": "^5.9.3",
+      },
+    },
     "examples/react-headless": {
       "name": "@betterfeedback/example-react-headless",
       "version": "0.0.0",
@@ -227,6 +248,8 @@
     "@betterfeedback/drizzle": ["@betterfeedback/drizzle@workspace:packages/drizzle"],
 
     "@betterfeedback/example-next-prisma-shadcn": ["@betterfeedback/example-next-prisma-shadcn@workspace:examples/next-prisma-shadcn"],
+
+    "@betterfeedback/example-next-private-reports": ["@betterfeedback/example-next-private-reports@workspace:examples/next-private-reports"],
 
     "@betterfeedback/example-react-headless": ["@betterfeedback/example-react-headless@workspace:examples/react-headless"],
 
