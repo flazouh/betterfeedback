@@ -14,6 +14,7 @@ import type {
   FeedbackModerationPayload,
   MergeDataPolicy,
   MergeSourceState,
+  ModerateCommentAction,
   ModerateFeedbackAction,
   NotificationPreferencePayload,
   FeedbackVotePayload,
@@ -45,6 +46,11 @@ export type BetterFeedbackVoteRequest = {
 export type BetterFeedbackCommentRequest = {
   feedbackId: string;
   body: string;
+};
+
+export type BetterFeedbackCommentModerationRequest = {
+  commentId: string;
+  action: ModerateCommentAction;
 };
 
 export type BetterFeedbackAttachmentRequest = {
@@ -100,6 +106,7 @@ export type BetterFeedbackClient = {
   ): Promise<BetterFeedbackApiResponse<NotificationPreferencePayload>>;
   listComments(feedbackId: string): Promise<BetterFeedbackApiResponse<FeedbackCommentsPayload>>;
   comment(input: BetterFeedbackCommentRequest): Promise<BetterFeedbackApiResponse<FeedbackCommentPayload>>;
+  moderateComment(input: BetterFeedbackCommentModerationRequest): Promise<BetterFeedbackApiResponse<FeedbackCommentPayload>>;
   createAttachment(input: BetterFeedbackAttachmentRequest): Promise<BetterFeedbackApiResponse<FeedbackAttachmentPayload>>;
   listAttachments(feedbackId: string): Promise<BetterFeedbackApiResponse<FeedbackAttachmentsPayload>>;
   getAttachmentAccess(attachmentId: string): Promise<BetterFeedbackApiResponse<FeedbackAttachmentPayload>>;
@@ -277,6 +284,19 @@ export const createBetterFeedbackClient = (
       return parseJson<FeedbackCommentPayload>(
         await fetcher(endpoint, {
           method: "PUT",
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify(input)
+        })
+      );
+    },
+
+    async moderateComment(input) {
+      return parseJson<FeedbackCommentPayload>(
+        await fetcher(endpoint, {
+          method: "PATCH",
           headers: {
             accept: "application/json",
             "content-type": "application/json"

@@ -13,6 +13,7 @@ import {
   listFeedback,
   markFeedbackDuplicate,
   mergeFeedback,
+  moderateComment,
   moderateFeedback,
   runBetterFeedbackExport,
   runBetterFeedbackImportDryRun,
@@ -793,6 +794,62 @@ test("creates and lists comments on feedback", async () => {
     ok: true,
     feedback: [{ id: "feedback_1", commentCount: 1 }]
   });
+});
+
+test("moderates comments with hide show and soft delete", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const permissionCalls: unknown[] = [];
+  const config = createConfig({
+    repository,
+    permissions: async (user, action, resource) => {
+      permissionCalls.push({ user, action, resource });
+      return { allow: true };
+    }
+  });
+  const created = await createFeedback(config, { boardSlug: "feedback", title: "Moderate comments" });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const comment = await createComment(config, {
+    feedbackId: created.feedback.id,
+    body: "Needs moderation"
+  });
+
+  expect(comment.ok).toBe(true);
+  if (!comment.ok) return;
+
+  const hidden = await moderateComment(config, { commentId: comment.comment.id, action: "hide" });
+  expect(hidden).toMatchObject({ ok: true, comment: { id: comment.comment.id, visibility: "hidden" } });
+  const hiddenList = await listComments(config, { feedbackId: created.feedback.id });
+  const shown = await moderateComment(config, { commentId: comment.comment.id, action: "show" });
+  expect(shown).toMatchObject({ ok: true, comment: { id: comment.comment.id, visibility: "visible" } });
+  const shownList = await listComments(config, { feedbackId: created.feedback.id });
+  const deleted = await moderateComment(config, { commentId: comment.comment.id, action: "delete" });
+  expect(deleted).toMatchObject({ ok: true, comment: { id: comment.comment.id, visibility: "deleted" } });
+  const deletedList = await listComments(config, { feedbackId: created.feedback.id });
+  const deleteAgain = await moderateComment(config, { commentId: comment.comment.id, action: "delete" });
+  const feedback = await listFeedback(config, { boardSlug: "feedback" });
+
+  expect(hiddenList.ok && hiddenList.comments).toEqual([]);
+  expect(shownList.ok && shownList.comments).toHaveLength(1);
+  expect(deletedList.ok && deletedList.comments).toEqual([]);
+  expect(deleteAgain).toEqual({ ok: false, reason: "comment_not_found" });
+  expect(feedback).toMatchObject({ ok: true, feedback: [{ id: created.feedback.id, commentCount: 0 }] });
+  expect(permissionCalls).toContainEqual(
+    expect.objectContaining({
+      action: "comment.moderate",
+      resource: expect.objectContaining({
+        type: "comment",
+        id: comment.comment.id,
+        boardId: "board_default",
+        feedbackId: created.feedback.id
+      }),
+      user: { id: "user_1", displayName: "Ada", email: "ada@example.com" }
+    })
+  );
+  expect(repository.data.activity.map((event) => event.name)).toContain("comment.hidden");
+  expect(repository.data.activity.map((event) => event.name)).toContain("comment.deleted");
 });
 
 test("fails closed when commenting permission is denied", async () => {

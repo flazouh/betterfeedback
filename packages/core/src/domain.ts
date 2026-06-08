@@ -148,6 +148,13 @@ export type ListCommentsInput = {
   feedbackId: string;
 };
 
+export type ModerateCommentAction = "hide" | "show" | "delete";
+
+export type ModerateCommentInput = {
+  commentId: string;
+  action: ModerateCommentAction;
+};
+
 export type CreateAttachmentInput = {
   feedbackId: string;
   fileName: string;

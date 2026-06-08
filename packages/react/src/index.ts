@@ -2,6 +2,7 @@ export type {
   BetterFeedbackClient,
   BetterFeedbackAttachmentRequest,
   BetterFeedbackClientOptions,
+  BetterFeedbackCommentModerationRequest,
   BetterFeedbackCommentRequest,
   BetterFeedbackCreateRequest,
   BetterFeedbackDuplicateRequest,

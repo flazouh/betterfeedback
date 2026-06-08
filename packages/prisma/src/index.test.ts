@@ -15,6 +15,7 @@ import {
   listFeedback,
   markFeedbackDuplicate,
   mergeFeedback,
+  moderateComment,
   moderateFeedback,
   voteFeedback,
   type ScopeRef,
@@ -297,6 +298,26 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         comments.push(row);
         return row;
       },
+      async findFirst(args) {
+        const where = (args as {
+          where: { id?: string; visibility?: string | { not: string }; scope: unknown };
+        }).where;
+        return (
+          comments.find((comment) => {
+            const visibilityMatches =
+              typeof where.visibility === "string"
+                ? comment.visibility === where.visibility
+                : where.visibility
+                  ? comment.visibility !== where.visibility.not
+                  : true;
+            return (
+              (!where.id || comment.id === where.id) &&
+              visibilityMatches &&
+              equalJson(comment.scope, where.scope)
+            );
+          }) ?? null
+        );
+      },
       async findMany(args) {
         const where = (args as { where: { feedbackId: string; visibility: string; scope: unknown } }).where;
         return comments.filter(
@@ -305,6 +326,18 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
             comment.visibility === where.visibility &&
             equalJson(comment.scope, where.scope)
         );
+      },
+      async update(args) {
+        const input = args as { where: { id: string }; data: { visibility?: string; updatedAt?: Date } };
+        const row = comments.find((comment) => comment.id === input.where.id);
+
+        if (!row) {
+          throw new Error("Comment not found");
+        }
+
+        if (input.data.visibility) row.visibility = input.data.visibility as CommentRow["visibility"];
+        if (input.data.updatedAt) row.updatedAt = input.data.updatedAt;
+        return row;
       }
     },
     betterFeedbackAttachment: {
@@ -656,6 +689,14 @@ test("persists comments through the Prisma repository contract", async () => {
     body: "This needs a screenshot and a reproduction."
   });
   const listed = await listComments(config, { feedbackId: created.feedback.id });
+  const hidden = commented.ok
+    ? await moderateComment(config, { commentId: commented.comment.id, action: "hide" })
+    : commented;
+  const listedAfterHide = await listComments(config, { feedbackId: created.feedback.id });
+  const deleted = commented.ok
+    ? await moderateComment(config, { commentId: commented.comment.id, action: "delete" })
+    : commented;
+  const listedAfterDelete = await listComments(config, { feedbackId: created.feedback.id });
   const feedback = await listFeedback(config, { boardSlug: "feedback" });
 
   expect(commented).toMatchObject({
@@ -671,11 +712,28 @@ test("persists comments through the Prisma repository contract", async () => {
   expect(listed.ok && listed.comments.map((comment) => comment.body)).toEqual([
     "This needs a screenshot and a reproduction."
   ]);
+  expect(hidden).toMatchObject({
+    ok: true,
+    comment: { id: "comment_1", visibility: "hidden" }
+  });
+  expect(listedAfterHide).toMatchObject({
+    ok: true,
+    comments: []
+  });
+  expect(deleted).toMatchObject({
+    ok: true,
+    comment: { id: "comment_1", visibility: "deleted" }
+  });
+  expect(listedAfterDelete).toMatchObject({
+    ok: true,
+    comments: []
+  });
   expect(feedback).toMatchObject({
     ok: true,
-    feedback: [{ id: "feedback_1", commentCount: 1 }]
+    feedback: [{ id: "feedback_1", commentCount: 0 }]
   });
   expect(prisma.comments).toHaveLength(1);
+  expect(prisma.comments[0]).toMatchObject({ visibility: "deleted" });
 });
 
 test("persists attachments through the Prisma repository contract", async () => {

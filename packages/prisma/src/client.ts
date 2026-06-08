@@ -10,6 +10,7 @@ import type {
   CommentCreateRecord,
   CommentListQuery,
   CommentRecord,
+  CommentUpdateRecord,
   CommentVisibility,
   FeedbackCreateRecord,
   FeedbackItem,
@@ -151,7 +152,9 @@ type VoteDelegate = {
 
 type CommentDelegate = {
   create(args: unknown): Promise<PrismaCommentRow>;
+  findFirst(args: unknown): Promise<PrismaCommentRow | null>;
   findMany(args: unknown): Promise<PrismaCommentRow[]>;
+  update(args: unknown): Promise<PrismaCommentRow>;
 };
 
 type AttachmentDelegate = Delegate<PrismaAttachmentRow> & {
@@ -681,6 +684,30 @@ export const createPrismaBetterFeedbackRepository = (
     });
 
     return rows.map(mapComment);
+  },
+
+  async getCommentById(id, scope) {
+    const row = await prisma.betterFeedbackComment.findFirst({
+      where: {
+        id,
+        visibility: { not: "deleted" },
+        scope: scopeWhere(scope ?? undefined, options.scopeJsonEquals)
+      }
+    });
+
+    return row ? mapComment(row) : null;
+  },
+
+  async updateComment(input: CommentUpdateRecord) {
+    const row = await prisma.betterFeedbackComment.update({
+      where: { id: input.commentId },
+      data: {
+        ...(input.visibility ? { visibility: input.visibility } : {}),
+        updatedAt: new Date()
+      }
+    });
+
+    return mapComment(row);
   },
 
   async createAttachment(input: AttachmentCreateRecord) {

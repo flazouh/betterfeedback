@@ -9,6 +9,7 @@ import {
   decodeCreateFeedbackInput,
   decodeMarkFeedbackDuplicateInput,
   decodeMergeFeedbackInput,
+  decodeModerateCommentInput,
   decodeModerateFeedbackInput,
   decodeSetNotificationPreferenceInput,
   decodeVoteFeedbackInput,
@@ -21,6 +22,7 @@ import {
   mapListBoardsResult,
   mapListAttachmentsResult,
   mapListCommentsResult,
+  mapModerateCommentResult,
   mapModerateFeedbackResult,
   mapSetNotificationPreferenceResult,
   mapVoteFeedbackResult
@@ -360,6 +362,14 @@ test("decodes and maps moderation responses", () => {
     feedbackId: "feedback_1",
     action: "lock"
   });
+  expect(decodeModerateCommentInput({ commentId: "comment_1", action: "hide" })).toEqual({
+    commentId: "comment_1",
+    action: "hide"
+  });
+  expect(decodeModerateCommentInput({ commentId: "comment_1", action: "lock" })).toMatchObject({
+    ok: false,
+    state: "invalid_request"
+  });
   expect(decodeMarkFeedbackDuplicateInput({ feedbackId: "feedback_1", duplicateOfId: "feedback_2" })).toEqual({
     feedbackId: "feedback_1",
     duplicateOfId: "feedback_2"
@@ -415,6 +425,27 @@ test("decodes and maps moderation responses", () => {
   expect(mapModerateFeedbackResult({ ok: true, feedback })).toMatchObject({
     ok: true,
     data: { feedback: { id: "feedback_1", visibility: "hidden" } }
+  });
+  expect(
+    mapModerateCommentResult({
+      ok: true,
+      comment: {
+        id: "comment_1",
+        feedbackId: "feedback_1",
+        body: "Moderated",
+        visibility: "hidden",
+        createdAt: "2026-06-07T00:00:00.000Z",
+        updatedAt: "2026-06-07T00:00:00.000Z"
+      }
+    })
+  ).toMatchObject({
+    ok: true,
+    data: { comment: { id: "comment_1", visibility: "hidden" } }
+  });
+  expect(mapFeedbackFailure({ ok: false, reason: "comment_not_found" })).toEqual({
+    ok: false,
+    state: "comment_not_found",
+    message: "The requested comment was not found."
   });
   expect(mapFeedbackFailure({ ok: false, reason: "feedback_locked" })).toEqual({
     ok: false,

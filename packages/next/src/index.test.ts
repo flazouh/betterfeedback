@@ -392,6 +392,73 @@ test("PUT creates comments and GET lists comments for feedback", async () => {
   });
 });
 
+test("PATCH moderates comments through the core service", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const config = createConfig({ repository });
+  const handlers = createBetterFeedbackRouteHandlers(config);
+
+  const createdResponse = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ title: "Moderate route comments" })
+    })
+  );
+  const created = await json(createdResponse);
+  const feedbackId = (created.data as { feedback: { id: string } }).feedback.id;
+  const commentResponse = await handlers.PUT(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PUT",
+      body: JSON.stringify({ feedbackId, body: "Hide this until reviewed." })
+    })
+  );
+  const comment = await json(commentResponse);
+  const commentId = (comment.data as { comment: { id: string } }).comment.id;
+
+  const hidden = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({ commentId, action: "hide" })
+    })
+  );
+  const listedAfterHide = await handlers.GET(
+    new Request(`https://app.test/api/betterfeedback/feedback?feedbackId=${feedbackId}`)
+  );
+  const deleted = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({ commentId, action: "delete" })
+    })
+  );
+  const deleteAgain = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({ commentId, action: "delete" })
+    })
+  );
+
+  expect(hidden.status).toBe(200);
+  expect(await json(hidden)).toMatchObject({
+    ok: true,
+    data: { comment: { id: commentId, visibility: "hidden" } }
+  });
+  expect(await json(listedAfterHide)).toMatchObject({
+    ok: true,
+    data: { comments: [] }
+  });
+  expect(deleted.status).toBe(200);
+  expect(await json(deleted)).toMatchObject({
+    ok: true,
+    data: { comment: { id: commentId, visibility: "deleted" } }
+  });
+  expect(deleteAgain.status).toBe(404);
+  expect(await json(deleteAgain)).toMatchObject({
+    ok: false,
+    state: "comment_not_found"
+  });
+  expect(repository.data.activity.map((event) => event.name)).toContain("comment.hidden");
+  expect(repository.data.activity.map((event) => event.name)).toContain("comment.deleted");
+});
+
 test("PUT creates attachments GET lists access and DELETE removes through storage", async () => {
   const storageCalls: unknown[] = [];
   const config = createConfig({

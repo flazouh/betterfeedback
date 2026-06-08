@@ -18,6 +18,7 @@ import type {
   ListFeedbackInput,
   MarkFeedbackDuplicateInput,
   MergeFeedbackInput,
+  ModerateCommentInput,
   ModerateFeedbackInput,
   NotificationPreferenceRecord,
   SetNotificationPreferenceInput,
@@ -60,6 +61,7 @@ export type FeedbackServiceFailure =
   | { ok: false; reason: "current_user_required" }
   | { ok: false; reason: "voting_disabled" }
   | { ok: false; reason: "comments_disabled" }
+  | { ok: false; reason: "comment_not_found" }
   | { ok: false; reason: "feedback_locked" }
   | { ok: false; reason: "storage_adapter_missing" }
   | { ok: false; reason: "attachment_not_found" }
@@ -141,6 +143,21 @@ export type ListCommentsResult =
   | Extract<
       FeedbackServiceFailure,
       { reason: "feedback_not_found" | "board_not_found" | "scope_resolution_failed" | "permission_denied" }
+    >;
+
+export type ModerateCommentResult =
+  | { ok: true; comment: CommentRecord }
+  | Extract<
+      FeedbackServiceFailure,
+      {
+        reason:
+          | "comment_not_found"
+          | "feedback_not_found"
+          | "board_not_found"
+          | "current_user_required"
+          | "scope_resolution_failed"
+          | "permission_denied";
+      }
     >;
 
 export type CreateAttachmentResult =
@@ -305,6 +322,28 @@ const resourceForAttachment = (
     id: attachment.id,
     boardId: feedback.boardId,
     feedbackId: attachment.feedbackId,
+    visibility: board.visibility,
+    submissionMode: board.submissionMode
+  };
+
+  if (scope) {
+    resource.scope = scope;
+  }
+
+  return resource;
+};
+
+const resourceForComment = (
+  comment: Pick<CommentRecord, "id" | "feedbackId" | "scope">,
+  feedback: Pick<FeedbackItem, "boardId">,
+  board: Pick<Board, "visibility" | "submissionMode">,
+  scope: PermissionResource["scope"]
+): PermissionResource => {
+  const resource: PermissionResource = {
+    type: "comment",
+    id: comment.id,
+    boardId: feedback.boardId,
+    feedbackId: comment.feedbackId,
     visibility: board.visibility,
     submissionMode: board.submissionMode
   };
@@ -1501,6 +1540,77 @@ export const listComments = async (
       ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {})
     })
   };
+};
+
+export const moderateComment = async (
+  config: FeedbackServiceConfig,
+  input: ModerateCommentInput,
+  ctx: RequestContext = {}
+): Promise<ModerateCommentResult> => {
+  const scope = await resolveScope(config.mode, config.scope, ctx);
+
+  if (!scope.ok) {
+    return { ok: false, reason: "scope_resolution_failed", detail: scope };
+  }
+
+  const comment = await config.repository.getCommentById(input.commentId, scope.scope);
+
+  if (!comment) {
+    return { ok: false, reason: "comment_not_found" };
+  }
+
+  const feedback = await config.repository.getFeedbackById(comment.feedbackId, scope.scope, {
+    includeModerated: true
+  });
+
+  if (!feedback) {
+    return { ok: false, reason: "feedback_not_found" };
+  }
+
+  const board = await config.repository.getBoardById(feedback.boardId, scope.scope);
+
+  if (!board) {
+    return { ok: false, reason: "board_not_found" };
+  }
+
+  const user = await config.currentUser(ctx);
+
+  if (!user) {
+    return { ok: false, reason: "current_user_required" };
+  }
+
+  const permission = await evaluatePermission(
+    config.permissions,
+    user,
+    "comment.moderate",
+    resourceForComment(comment, feedback, board, scope.scope),
+    { ...ctx, scope: scope.scope }
+  );
+
+  if (!permission.allow) {
+    return { ok: false, reason: "permission_denied", detail: permission };
+  }
+
+  const visibility = input.action === "show" ? "visible" : input.action === "hide" ? "hidden" : "deleted";
+  const nextComment = await config.repository.updateComment({
+    commentId: comment.id,
+    visibility,
+    ...(scope.scope ? { scope: scope.scope } : {})
+  });
+
+  await config.repository.recordActivity({
+    id: eventId(),
+    name: input.action === "delete" ? "comment.deleted" : "comment.hidden",
+    actor: snapshotFor(config, user),
+    resource: { type: "comment", id: nextComment.id },
+    ...(scope.scope ? { scope: scope.scope } : {}),
+    before: comment,
+    after: nextComment,
+    metadata: { action: input.action },
+    createdAt: nextComment.updatedAt
+  });
+
+  return { ok: true, comment: nextComment };
 };
 
 export const createAttachment = async (

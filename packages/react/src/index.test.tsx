@@ -149,6 +149,21 @@ const createClient = (overrides: Partial<BetterFeedbackClient> = {}): BetterFeed
       }
     };
   },
+  async moderateComment() {
+    return {
+      ok: true,
+      data: {
+        comment: {
+          id: "comment_1",
+          feedbackId: "feedback_1",
+          body: "Looks good",
+          visibility: "hidden",
+          createdAt: "2026-06-07T00:00:00.000Z",
+          updatedAt: "2026-06-07T00:00:00.000Z"
+        }
+      }
+    };
+  },
   async createAttachment() {
     return {
       ok: true,
@@ -246,6 +261,17 @@ test("client lists and creates feedback through the configured endpoint", async 
                     enabled: false,
                     boardId: "board_1",
                     feedbackId: "feedback_1",
+                    createdAt: "2026-06-07T00:00:00.000Z",
+                    updatedAt: "2026-06-07T00:00:00.000Z"
+                  }
+                }
+              : init?.method === "PATCH" && String(init.body).includes("commentId")
+              ? {
+                  comment: {
+                    id: "comment_1",
+                    feedbackId: "feedback_1",
+                    body: "Exactly this",
+                    visibility: "hidden",
                     createdAt: "2026-06-07T00:00:00.000Z",
                     updatedAt: "2026-06-07T00:00:00.000Z"
                   }
@@ -466,6 +492,10 @@ test("client lists and creates feedback through the configured endpoint", async 
     ok: true,
     data: { comment: { id: "comment_1" } }
   });
+  await expect(client.moderateComment({ commentId: "comment_1", action: "hide" })).resolves.toMatchObject({
+    ok: true,
+    data: { comment: { id: "comment_1", visibility: "hidden" } }
+  });
   await expect(client.listComments("feedback_1")).resolves.toMatchObject({
     ok: true,
     data: { comments: [{ id: "comment_1" }] }
@@ -512,6 +542,7 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PUT"],
+    ["/custom-feedback", "PATCH"],
     ["/custom-feedback?feedbackId=feedback_1", "GET"],
     ["/custom-feedback", "PUT"],
     ["/custom-feedback?feedbackId=feedback_1&attachments=1", "GET"],
@@ -552,7 +583,8 @@ test("client lists and creates feedback through the configured endpoint", async 
     })
   );
   expect(calls[16]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
-  expect(calls[18]?.init?.body).toBe(
+  expect(calls[17]?.init?.body).toBe(JSON.stringify({ commentId: "comment_1", action: "hide" }));
+  expect(calls[19]?.init?.body).toBe(
     JSON.stringify({
       feedbackId: "feedback_1",
       fileName: "bug.png",
@@ -660,6 +692,73 @@ test("hook removes deleted attachments from local state", async () => {
   });
 
   expect(attachmentCount).toBe(0);
+});
+
+test("hook refreshes visible comments after comment moderation", async () => {
+  let commentCount = -1;
+  let runModeration: (() => Promise<boolean>) | null = null;
+  let listCalls = 0;
+  const { root } = withDom();
+  const client = createClient({
+    async listComments() {
+      listCalls += 1;
+      return {
+        ok: true,
+        data: {
+          comments:
+            listCalls === 1
+              ? [
+                  {
+                    id: "comment_1",
+                    feedbackId: "feedback_1",
+                    body: "Needs moderation",
+                    visibility: "visible" as const,
+                    createdAt: "2026-06-07T00:00:00.000Z",
+                    updatedAt: "2026-06-07T00:00:00.000Z"
+                  }
+                ]
+              : []
+        }
+      };
+    },
+    async moderateComment() {
+      return {
+        ok: true,
+        data: {
+          comment: {
+            id: "comment_1",
+            feedbackId: "feedback_1",
+            body: "Needs moderation",
+            visibility: "hidden" as const,
+            createdAt: "2026-06-07T00:00:00.000Z",
+            updatedAt: "2026-06-07T00:00:00.000Z"
+          }
+        }
+      };
+    }
+  });
+
+  const HookProbe = () => {
+    const state = useBetterFeedback({ client, autoLoad: false });
+    commentCount = state.commentsByFeedbackId.feedback_1?.length ?? 0;
+    runModeration = async () => {
+      await state.loadComments("feedback_1");
+      return state.moderateComment({ commentId: "comment_1", action: "hide" });
+    };
+    return null;
+  };
+
+  await act(async () => {
+    root.render(<HookProbe />);
+    await waitForEffects();
+  });
+
+  await act(async () => {
+    expect(await runModeration?.()).toBe(true);
+    await waitForEffects();
+  });
+
+  expect(commentCount).toBe(0);
 });
 
 test("sorts feedback by score and recency for display", () => {
@@ -1137,6 +1236,21 @@ test("renders the starter widget shell", () => {
             feedbackId: "feedback_1",
             body: "Looks good",
             visibility: "visible" as const,
+            createdAt: "2026-06-07T00:00:00.000Z",
+            updatedAt: "2026-06-07T00:00:00.000Z"
+          }
+        }
+      };
+    },
+    async moderateComment() {
+      return {
+        ok: true as const,
+        data: {
+          comment: {
+            id: "comment_1",
+            feedbackId: "feedback_1",
+            body: "Looks good",
+            visibility: "hidden" as const,
             createdAt: "2026-06-07T00:00:00.000Z",
             updatedAt: "2026-06-07T00:00:00.000Z"
           }

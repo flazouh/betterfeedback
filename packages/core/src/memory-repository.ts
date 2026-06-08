@@ -17,6 +17,7 @@ import type {
   BoardListQuery,
   CommentCreateRecord,
   CommentListQuery,
+  CommentUpdateRecord,
   FeedbackCreateRecord,
   FeedbackListQuery,
   FeedbackUpdateRecord,
@@ -329,6 +330,50 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
         comment.visibility === "visible" &&
         sameScope(comment.scope, query.scope)
     );
+  }
+
+  async getCommentById(id: string, scope?: ScopeRef | null): Promise<CommentRecord | null> {
+    const normalizedScope = scope ?? undefined;
+    return (
+      this.data.comments.find(
+        (comment) =>
+          comment.id === id &&
+          comment.visibility !== "deleted" &&
+          sameScope(comment.scope, normalizedScope)
+      ) ?? null
+    );
+  }
+
+  async updateComment(input: CommentUpdateRecord): Promise<CommentRecord> {
+    const comment = this.data.comments.find(
+      (item) =>
+        item.id === input.commentId &&
+        item.visibility !== "deleted" &&
+        sameScope(item.scope, input.scope)
+    );
+
+    if (!comment) {
+      throw new Error("Comment not found");
+    }
+
+    const timestamp = now();
+
+    if (input.visibility) {
+      comment.visibility = input.visibility;
+    }
+
+    comment.updatedAt = timestamp;
+
+    const feedback = this.data.feedback.find(
+      (item) => item.id === comment.feedbackId && sameScope(item.scope, input.scope)
+    );
+
+    if (feedback) {
+      feedback.commentCount = this.#visibleCommentCount(feedback.id, input.scope);
+      feedback.updatedAt = timestamp;
+    }
+
+    return comment;
   }
 
   async createAttachment(input: AttachmentCreateRecord): Promise<AttachmentRecord> {

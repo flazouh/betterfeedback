@@ -71,6 +71,7 @@ test("writes an initial manifest and setup prompts", async () => {
   const permissionPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/permission-adapter.md"), "utf8");
   expect(permissionPrompt).toContain("betterfeedback/permissions.ts");
   expect(permissionPrompt).toContain("feedback.moderate");
+  expect(permissionPrompt).toContain("comment.moderate");
   expect(permissionPrompt).toContain("attachment.delete");
   expect(permissionPrompt).toContain("Fail closed");
   expect(permissionPrompt).toContain("permission contract checks");

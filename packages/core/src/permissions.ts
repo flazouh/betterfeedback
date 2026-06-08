@@ -11,6 +11,7 @@ export type PermissionAction =
   | "feedback.moderate"
   | "feedback.merge"
   | "feedback.delete"
+  | "comment.moderate"
   | "attachment.upload"
   | "attachment.read"
   | "attachment.delete"

@@ -56,6 +56,12 @@ export type CommentListQuery = {
   scope?: ScopeRef;
 };
 
+export type CommentUpdateRecord = {
+  commentId: string;
+  visibility?: CommentRecord["visibility"];
+  scope?: ScopeRef;
+};
+
 export type VoteListQuery = {
   feedbackId: string;
   scope?: ScopeRef;
@@ -131,6 +137,8 @@ export type BetterFeedbackRepository = {
   listVotes(query: VoteListQuery): Promise<VoteRecord[]>;
   createComment(input: CommentCreateRecord): Promise<CommentRecord>;
   listComments(query: CommentListQuery): Promise<CommentRecord[]>;
+  getCommentById(id: string, scope?: ScopeRef | null): Promise<CommentRecord | null>;
+  updateComment(input: CommentUpdateRecord): Promise<CommentRecord>;
   createAttachment(input: AttachmentCreateRecord): Promise<AttachmentRecord>;
   listAttachments(query: AttachmentListQuery): Promise<AttachmentRecord[]>;
   getAttachmentById(id: string, scope?: ScopeRef | null): Promise<AttachmentRecord | null>;

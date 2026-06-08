@@ -24,6 +24,7 @@ The current core permission action contract is:
 | `feedback.moderate` | Change status, hide/show, lock/unlock, or otherwise triage feedback. |
 | `feedback.merge` | Mark duplicates and merge feedback explicitly. |
 | `feedback.delete` | Soft-delete feedback through moderation flows. |
+| `comment.moderate` | Hide, show, or soft-delete comments on feedback where allowed. |
 | `attachment.upload` | Create attachment metadata and host-owned upload instructions. |
 | `attachment.read` | Read attachment metadata or request a download URL. |
 | `attachment.delete` | Soft-delete attachment metadata after the host storage adapter deletes the object. |

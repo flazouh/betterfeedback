@@ -17,6 +17,7 @@ import type {
   ListFeedbackInput,
   MarkFeedbackDuplicateInput,
   MergeFeedbackInput,
+  ModerateCommentInput,
   ModerateFeedbackInput,
   NotificationPreferenceRecord,
   SetNotificationPreferenceInput,
@@ -36,6 +37,7 @@ import type {
   ListBoardsResult,
   ListCommentsResult,
   ListFeedbackResult,
+  ModerateCommentResult,
   ModerateFeedbackResult,
   SetNotificationPreferenceResult,
   VoteFeedbackResult
@@ -78,6 +80,11 @@ export const ModerateFeedbackBodySchema = Schema.Struct({
   action: Schema.Literal("hide", "show", "lock", "unlock", "delete")
 });
 
+export const ModerateCommentBodySchema = Schema.Struct({
+  commentId: Schema.NonEmptyString,
+  action: Schema.Literal("hide", "show", "delete")
+});
+
 export const MarkFeedbackDuplicateBodySchema = Schema.Struct({
   feedbackId: Schema.NonEmptyString,
   duplicateOfId: Schema.NonEmptyString
@@ -104,6 +111,7 @@ export type CreateFeedbackBody = Schema.Schema.Type<typeof CreateFeedbackBodySch
 export type CreateAttachmentBody = Schema.Schema.Type<typeof CreateAttachmentBodySchema>;
 export type DeleteAttachmentBody = Schema.Schema.Type<typeof DeleteAttachmentBodySchema>;
 export type ChangeFeedbackStatusBody = Schema.Schema.Type<typeof ChangeFeedbackStatusBodySchema>;
+export type ModerateCommentBody = Schema.Schema.Type<typeof ModerateCommentBodySchema>;
 export type ModerateFeedbackBody = Schema.Schema.Type<typeof ModerateFeedbackBodySchema>;
 export type MarkFeedbackDuplicateBody = Schema.Schema.Type<typeof MarkFeedbackDuplicateBodySchema>;
 export type MergeFeedbackBody = Schema.Schema.Type<typeof MergeFeedbackBodySchema>;
@@ -114,6 +122,7 @@ export type BetterFeedbackApiErrorState =
   | "auth_required"
   | "board_not_found"
   | "feedback_not_found"
+  | "comment_not_found"
   | "attachment_not_found"
   | "status_not_found"
   | "merge_target_not_found"
@@ -206,6 +215,8 @@ const messageForFailure = (failure: FeedbackServiceFailure): string => {
       return "The requested feedback board was not found.";
     case "feedback_not_found":
       return "The requested feedback item was not found.";
+    case "comment_not_found":
+      return "The requested comment was not found.";
     case "attachment_not_found":
       return "The requested attachment was not found.";
     case "default_status_missing":
@@ -358,6 +369,11 @@ export const mapCreateCommentResult = (
 ): BetterFeedbackApiResponse<FeedbackCommentPayload> =>
   result.ok ? { ok: true, data: { comment: result.comment } } : mapFeedbackFailure(result);
 
+export const mapModerateCommentResult = (
+  result: ModerateCommentResult
+): BetterFeedbackApiResponse<FeedbackCommentPayload> =>
+  result.ok ? { ok: true, data: { comment: result.comment } } : mapFeedbackFailure(result);
+
 export const mapCreateAttachmentResult = (
   result: CreateAttachmentResult
 ): BetterFeedbackApiResponse<FeedbackAttachmentPayload> =>
@@ -481,6 +497,16 @@ export const decodeChangeFeedbackStatusInput = (
 
 export const decodeModerateFeedbackInput = (value: unknown): ModerateFeedbackInput | BetterFeedbackApiError => {
   const decoded = Schema.decodeUnknownEither(ModerateFeedbackBodySchema)(value);
+
+  if (decoded._tag === "Left") {
+    return createInvalidRequest(String(decoded.left));
+  }
+
+  return decoded.right;
+};
+
+export const decodeModerateCommentInput = (value: unknown): ModerateCommentInput | BetterFeedbackApiError => {
+  const decoded = Schema.decodeUnknownEither(ModerateCommentBodySchema)(value);
 
   if (decoded._tag === "Left") {
     return createInvalidRequest(String(decoded.left));

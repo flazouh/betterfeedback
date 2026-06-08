@@ -19,6 +19,7 @@ import {
   deleteAttachment,
   decodeMarkFeedbackDuplicateInput,
   decodeMergeFeedbackInput,
+  decodeModerateCommentInput,
   decodeModerateFeedbackInput,
   decodeSetNotificationPreferenceInput,
   decodeVoteFeedbackInput,
@@ -39,10 +40,12 @@ import {
   mapListAttachmentsResult,
   mapListCommentsResult,
   mapListFeedbackResult,
+  mapModerateCommentResult,
   mapModerateFeedbackResult,
   mapSetNotificationPreferenceResult,
   mapVoteFeedbackResult,
   mergeFeedback,
+  moderateComment,
   moderateFeedback,
   setNotificationPreference,
   voteFeedback,
@@ -111,6 +114,7 @@ const statusFor = (body: BetterFeedbackApiResponse<unknown>): number => {
       return 429;
     case "board_not_found":
     case "feedback_not_found":
+    case "comment_not_found":
     case "attachment_not_found":
     case "status_not_found":
     case "merge_target_not_found":
@@ -301,6 +305,17 @@ export const createBetterFeedbackRouteHandlers = (
 
         const result = await changeFeedbackStatus(config, input, ctx);
         return jsonResponse(mapModerateFeedbackResult(result));
+      }
+
+      if (bodyHas(body, "commentId")) {
+        const input = decodeModerateCommentInput(body);
+
+        if (isApiError(input)) {
+          return jsonResponse<FeedbackCommentPayload>(input);
+        }
+
+        const result = await moderateComment(config, input, ctx);
+        return jsonResponse<FeedbackCommentPayload>(mapModerateCommentResult(result));
       }
 
       if (bodyHas(body, "action")) {

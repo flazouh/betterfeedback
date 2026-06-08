@@ -12,6 +12,7 @@ import type {
   BetterFeedbackAttachmentRequest,
   BetterFeedbackClient,
   BetterFeedbackClientOptions,
+  BetterFeedbackCommentModerationRequest,
   BetterFeedbackCommentRequest,
   BetterFeedbackCreateRequest,
   BetterFeedbackDuplicateRequest,
@@ -53,6 +54,7 @@ export type UseBetterFeedbackState = {
   setNotificationPreference(input: BetterFeedbackNotificationPreferenceRequest): Promise<boolean>;
   loadComments(feedbackId: string): Promise<void>;
   comment(input: BetterFeedbackCommentRequest): Promise<boolean>;
+  moderateComment(input: BetterFeedbackCommentModerationRequest): Promise<boolean>;
   loadAttachments(feedbackId: string): Promise<void>;
   createAttachment(input: BetterFeedbackAttachmentRequest): Promise<boolean>;
   getAttachmentAccess(attachmentId: string): Promise<AttachmentRecord | null>;
@@ -326,6 +328,35 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     [client]
   );
 
+  const moderateComment = useCallback(
+    async (input: BetterFeedbackCommentModerationRequest) => {
+      const result = await client.moderateComment(input);
+
+      if (!result.ok) {
+        setError(result);
+        return false;
+      }
+
+      const comments = await client.listComments(result.data.comment.feedbackId);
+
+      if (comments.ok) {
+        setCommentsByFeedbackId((current) => ({
+          ...current,
+          [result.data.comment.feedbackId]: comments.data.comments
+        }));
+        setFeedback((current) =>
+          current.map((item) =>
+            item.id === result.data.comment.feedbackId ? { ...item, commentCount: comments.data.comments.length } : item
+          )
+        );
+      }
+
+      setError(null);
+      return true;
+    },
+    [client]
+  );
+
   const loadAttachments = useCallback(
     async (feedbackId: string) => {
       const result = await client.listAttachments(feedbackId);
@@ -431,6 +462,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     setNotificationPreference,
     loadComments,
     comment,
+    moderateComment,
     loadAttachments,
     createAttachment,
     getAttachmentAccess,
