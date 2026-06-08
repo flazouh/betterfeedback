@@ -172,6 +172,7 @@ test("fails when the scope resolver is not wired into config", () => {
     `import { currentUser } from "./current-user";
 import { can } from "./permissions";
 import { repository } from "./repository";
+import { resolveScope } from "./scope";
 
 export const betterFeedbackConfig = {
   mode: "single-scope",
@@ -777,6 +778,52 @@ export const attachments: AttachmentValidationConfig = {
   });
 });
 
+test("fails when configured attachments are imported but not wired into config", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/storage.ts"),
+    `import type { AttachmentValidationConfig, StorageAdapter } from "@betterfeedback/core";
+export const storage: StorageAdapter = {
+  async createUpload() { return { objectKey: "key", uploadUrl: "https://storage.test/upload" }; },
+  async getDownloadUrl() { return { url: "https://storage.test/download", expiresAt: new Date().toISOString() }; },
+  async deleteObject() {}
+};
+export const attachments: AttachmentValidationConfig = {
+  allowedContentTypes: ["image/png"],
+  maxByteSize: 1048576,
+  maxPerFeedback: 3
+};
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { currentUser } from "./current-user";
+import { can } from "./permissions";
+import { repository } from "./repository";
+import { resolveScope } from "./scope";
+import { attachments, storage } from "./storage";
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository,
+  currentUser,
+  permissions: can,
+  scope: resolveScope
+} as const;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Attachments",
+    message: "attachment config is not wired into BetterFeedback",
+    detail: "betterfeedback/config.ts",
+    fix: "Import storage and attachments from betterfeedback/storage.ts and pass both to betterFeedbackConfig."
+  });
+});
+
 test("warns when attachment storage hints at public URLs", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
@@ -820,13 +867,16 @@ export const rateLimit: RateLimitAdapter = async () => ({ allow: true });
     join(cwd, "betterfeedback/config.ts"),
     `import { currentUser } from "./current-user";
 import { can } from "./permissions";
+import { rateLimit } from "./rate-limit";
 import { repository } from "./repository";
+import { resolveScope } from "./scope";
 
 export const betterFeedbackConfig = {
   mode: "single-scope",
   repository,
   currentUser,
-  permissions: can
+  permissions: can,
+  scope: resolveScope
 } as const;
 `
   );

@@ -496,7 +496,7 @@ const rateLimitSetupCheck = (cwd: string): CheckResult => {
 
   const config = readIfExists(cwd, "betterfeedback/config.ts");
 
-  if (!referencesIdentifier(config, "rateLimit")) {
+  if (!configReferencesAdapter(config, "rateLimit")) {
     return {
       status: "fail",
       label: "Rate limits",
@@ -640,7 +640,7 @@ const scopeSetupCheck = (cwd: string, mode: "single-scope" | "scoped"): CheckRes
     };
   }
 
-  if (!referencesIdentifier(config, "resolveScope")) {
+  if (!configReferencesAdapter(config, "resolveScope")) {
     return {
       status: "fail",
       label: "Scope",
@@ -720,8 +720,8 @@ const attachmentSetupChecks = (cwd: string): CheckResult[] => {
     ];
   }
 
-  const configReferencesStorage = referencesIdentifier(config, "storage");
-  const configReferencesAttachments = referencesIdentifier(config, "attachments");
+  const configReferencesStorage = configReferencesAdapter(config, "storage");
+  const configReferencesAttachments = configReferencesAdapter(config, "attachments");
   const hasStorage = storageIsConfigured(storage);
   const hasValidation = attachmentValidationIsConfigured(storage);
 
