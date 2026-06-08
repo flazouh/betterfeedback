@@ -53,10 +53,50 @@ const visibleLength = (input: string): number => input.replace(/\u001b\[[0-9;]*m
 
 const padVisibleEnd = (input: string, width: number): string => input + " ".repeat(Math.max(width - visibleLength(input), 0));
 
+const boxMaxWidth = 76;
+
+const wrapLine = (line: string, width: number): string[] => {
+  if (visibleLength(line) <= width) {
+    return [line];
+  }
+
+  const words = line.split(" ");
+  const wrapped: string[] = [];
+  let current = "";
+
+  for (const word of words) {
+    if (!word) {
+      continue;
+    }
+
+    if (!current) {
+      current = word;
+      continue;
+    }
+
+    const next = `${current} ${word}`;
+
+    if (visibleLength(next) <= width) {
+      current = next;
+    } else {
+      wrapped.push(current);
+      current = word;
+    }
+  }
+
+  if (current) {
+    wrapped.push(current);
+  }
+
+  return wrapped.length > 0 ? wrapped : [line];
+};
+
 export const renderBox = (title: string, lines: readonly string[]): string => {
-  const width = Math.max(title.length + 4, ...lines.map(visibleLength), 24);
+  const rawWidth = Math.max(title.length + 4, ...lines.map(visibleLength), 24);
+  const width = Math.min(rawWidth, Math.max(boxMaxWidth, title.length + 4));
+  const wrappedLines = lines.flatMap((line) => wrapLine(line, width));
   const top = `┌─ ${title} ${"─".repeat(Math.max(width - title.length - 4, 0))}┐`;
-  const body = lines.map((line) => `│ ${padVisibleEnd(line, width)} │`).join("\n");
+  const body = wrappedLines.map((line) => `│ ${padVisibleEnd(line, width)} │`).join("\n");
   const bottom = `└${"─".repeat(width + 2)}┘`;
 
   return `${top}\n${body}\n${bottom}`;
