@@ -324,6 +324,52 @@ export type VotePresentationDisplay = {
   canClearVote: boolean;
 };
 
+export type FeedbackVisibilityDisplay = {
+  value: FeedbackItem["visibility"];
+  label: string;
+  ariaLabel: string;
+  isPendingModeration: boolean;
+};
+
+export const formatFeedbackVisibility = (
+  item: FeedbackItem,
+  board?: Pick<Board, "submissionMode"> | null
+): FeedbackVisibilityDisplay => {
+  if (item.visibility === "hidden" && board?.submissionMode === "moderated_post") {
+    return {
+      value: item.visibility,
+      label: "Pending moderation",
+      ariaLabel: "Pending moderation",
+      isPendingModeration: true
+    };
+  }
+
+  if (item.visibility === "hidden") {
+    return {
+      value: item.visibility,
+      label: "Hidden",
+      ariaLabel: "Hidden feedback",
+      isPendingModeration: false
+    };
+  }
+
+  if (item.visibility === "deleted") {
+    return {
+      value: item.visibility,
+      label: "Deleted",
+      ariaLabel: "Deleted feedback",
+      isPendingModeration: false
+    };
+  }
+
+  return {
+    value: item.visibility,
+    label: "Visible",
+    ariaLabel: "Visible feedback",
+    isPendingModeration: false
+  };
+};
+
 export const formatVotePresentation = (
   item: FeedbackItem,
   board?: Pick<Board, "votePresentation" | "votingMode"> | null

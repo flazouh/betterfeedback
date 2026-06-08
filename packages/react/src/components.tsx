@@ -1,6 +1,6 @@
 import { useId, useState, type CSSProperties, type ChangeEvent, type FormEvent } from "react";
 import type { BetterFeedbackClient } from "./client";
-import { formatVotePresentation } from "./client";
+import { formatFeedbackVisibility, formatVotePresentation } from "./client";
 import { useBetterFeedback } from "./hooks";
 
 export type FeedbackWidgetProps = {
@@ -435,6 +435,10 @@ export const FeedbackWidget = ({
               item,
               state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId)
             );
+            const visibilityDisplay = formatFeedbackVisibility(
+              item,
+              state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId)
+            );
 
             return (
             <li key={item.id} style={styles.item}>
@@ -488,7 +492,7 @@ export const FeedbackWidget = ({
                 <p style={styles.itemTitle}>{item.title}</p>
                 {item.description ? <p style={styles.itemDescription}>{item.description}</p> : null}
                 <p style={styles.itemMeta}>
-                  {item.author?.displayName ?? "Anonymous"} · {item.visibility} · {item.commentCount}{" "}
+                  {item.author?.displayName ?? "Anonymous"} · {visibilityDisplay.label} · {item.commentCount}{" "}
                   {item.commentCount === 1 ? "comment" : "comments"}
                 </p>
                 <div style={styles.itemToolbar}>

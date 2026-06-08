@@ -7,6 +7,7 @@ import {
   FeedbackWidget,
   betterFeedbackReact,
   createBetterFeedbackClient,
+  formatFeedbackVisibility,
   formatVotePresentation,
   sortFeedbackForDisplay
 } from "./index";
@@ -549,6 +550,24 @@ test("formats vote presentation from board policy", () => {
   });
 });
 
+test("formats moderated hidden feedback as pending moderation", () => {
+  expect(
+    formatFeedbackVisibility(
+      { ...feedbackItem, visibility: "hidden" },
+      { submissionMode: "moderated_post" }
+    )
+  ).toEqual({
+    value: "hidden",
+    label: "Pending moderation",
+    ariaLabel: "Pending moderation",
+    isPendingModeration: true
+  });
+  expect(formatFeedbackVisibility({ ...feedbackItem, visibility: "hidden" }, { submissionMode: "public_post" })).toMatchObject({
+    label: "Hidden",
+    isPendingModeration: false
+  });
+});
+
 test("starter widget renders typed load failures", async () => {
   const cases: BetterFeedbackApiError[] = [
     {
@@ -657,6 +676,39 @@ test("starter widget hides the comment form for locked feedback", async () => {
 
   expect(container.textContent).toContain("Comments are locked.");
   expect(container.querySelector('form[aria-label="Comment on Add GitHub issue linking"]')).toBeNull();
+});
+
+test("starter widget labels moderated hidden feedback as pending", async () => {
+  const { container, root } = withDom();
+
+  await act(async () => {
+    root.render(
+      <FeedbackWidget
+        client={createClient({
+          async listBoards() {
+            return {
+              ok: true,
+              data: {
+                boards: [{ ...board, submissionMode: "moderated_post" }]
+              }
+            };
+          },
+          async list() {
+            return {
+              ok: true,
+              data: {
+                feedback: [{ ...feedbackItem, visibility: "hidden" }]
+              }
+            };
+          }
+        })}
+      />
+    );
+    await waitForEffects();
+  });
+
+  expect(container.textContent).toContain("Pending moderation");
+  expect(container.textContent).not.toContain("hidden");
 });
 
 test("renders the starter widget shell", () => {

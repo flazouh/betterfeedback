@@ -844,7 +844,7 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
     body: `"use client";
 
 import { useState, type FormEvent } from "react";
-import { formatVotePresentation, useBetterFeedback } from "@betterfeedback/react";
+import { formatFeedbackVisibility, formatVotePresentation, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import styles from "./feedback-widget.module.css";
@@ -942,6 +942,10 @@ export const BetterFeedbackWidget = () => {
                   item,
                   state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId)
                 );
+                const visibilityDisplay = formatFeedbackVisibility(
+                  item,
+                  state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId)
+                );
 
                 return (
                 <li className={styles.item} key={item.id}>
@@ -996,6 +1000,7 @@ export const BetterFeedbackWidget = () => {
                     {item.description ? <p className={styles.description}>{item.description}</p> : null}
                     <div className={styles.meta}>
                       <span>{item.author?.displayName ?? "Anonymous"}</span>
+                      <span>{visibilityDisplay.label}</span>
                       <span>{item.commentCount} comments</span>
                       {item.lockedAt ? <span>Locked</span> : null}
                     </div>

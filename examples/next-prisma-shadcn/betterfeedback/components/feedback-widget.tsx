@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { formatVotePresentation, useBetterFeedback } from "@betterfeedback/react";
+import { formatFeedbackVisibility, formatVotePresentation, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -133,6 +133,10 @@ export const BetterFeedbackWidget = () => {
                   item,
                   state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId)
                 );
+                const visibilityDisplay = formatFeedbackVisibility(
+                  item,
+                  state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId)
+                );
 
                 return (
                 <li className="feedback-widget__item" key={item.id}>
@@ -186,6 +190,7 @@ export const BetterFeedbackWidget = () => {
                     {item.description ? <p>{item.description}</p> : null}
                     <div className="feedback-widget__meta">
                       <span>{item.author?.displayName ?? "Anonymous"}</span>
+                      <span>{visibilityDisplay.label}</span>
                       <span>{item.commentCount} comments</span>
                       {item.lockedAt ? <span>Locked</span> : null}
                     </div>
