@@ -384,13 +384,14 @@ const resourceForComment = (
   return resource;
 };
 
-const resourceForExport = (
+const resourceForDataOperation = (
+  resourceType: "export" | "import",
   operation: "export" | "import_dry_run",
   scope: PermissionResource["scope"],
   metadata?: Record<string, unknown>
 ): PermissionResource => {
   const resource: PermissionResource = {
-    type: "export",
+    type: resourceType,
     id: operation,
     metadata: {
       operation,
@@ -591,7 +592,7 @@ export const runBetterFeedbackExport = async (
 
   const exportScope = input.scope ?? scope.scope ?? undefined;
   const user = await config.currentUser(ctx);
-  const resource = resourceForExport("export", exportScope, {
+  const resource = resourceForDataOperation("export", "export", exportScope, {
     includeAttachmentUrls: input.includeAttachmentUrls ?? false,
     snapshotFields: input.snapshotFields ?? ["id"]
   });
@@ -653,14 +654,14 @@ export const runBetterFeedbackImportDryRun = async (
 
   const importScope = input.scope ?? scope.scope ?? undefined;
   const user = await config.currentUser(ctx);
-  const resource = resourceForExport("import_dry_run", importScope, {
+  const resource = resourceForDataOperation("import", "import_dry_run", importScope, {
     attachmentUrlsIncluded: input.payload.redaction.attachmentUrlsIncluded,
     snapshotFields: input.payload.redaction.snapshotFields
   });
   const permission = await evaluatePermission(
     config.permissions,
     user,
-    "export.run",
+    "import.run",
     resource,
     { ...ctx, ...(importScope ? { scope: importScope } : {}) }
   );

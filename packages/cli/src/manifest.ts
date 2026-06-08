@@ -2065,7 +2065,7 @@ Agent task:
 
 1. Replace \`betterfeedback/permissions.ts\` with the host app's authorization checks.
 2. Keep the exported function named \`can\`.
-3. Handle every BetterFeedback action explicitly: \`board.view\`, \`feedback.create\`, \`feedback.view\`, \`feedback.vote\`, \`feedback.comment\`, \`feedback.moderate\`, \`feedback.merge\`, \`feedback.delete\`, \`comment.moderate\`, \`attachment.upload\`, \`attachment.read\`, \`attachment.delete\`, \`notification.manage\`, \`export.run\`, and \`settings.manage\`.
+3. Handle every BetterFeedback action explicitly: \`board.view\`, \`feedback.create\`, \`feedback.view\`, \`feedback.vote\`, \`feedback.comment\`, \`feedback.moderate\`, \`feedback.merge\`, \`feedback.delete\`, \`comment.moderate\`, \`attachment.upload\`, \`attachment.read\`, \`attachment.delete\`, \`notification.manage\`, \`export.run\`, \`import.run\`, and \`settings.manage\`.
 4. Use \`input.user\`, \`input.resource\`, \`input.ctx\`, and resolved scope to decide access.
 5. Return \`{ allow: false, reason }\` for denied, missing, ambiguous, or unsupported decisions.
 6. Add permission contract checks proving regular users cannot access moderator actions and authorized moderators can update status or visibility.

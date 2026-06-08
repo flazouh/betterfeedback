@@ -17,10 +17,11 @@ export type PermissionAction =
   | "attachment.delete"
   | "notification.manage"
   | "export.run"
+  | "import.run"
   | "settings.manage";
 
 export type PermissionResource = {
-  type: "board" | "feedback" | "comment" | "attachment" | "notification" | "export" | "settings";
+  type: "board" | "feedback" | "comment" | "attachment" | "notification" | "export" | "import" | "settings";
   id?: string;
   boardId?: string;
   feedbackId?: string;

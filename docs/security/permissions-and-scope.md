@@ -29,7 +29,8 @@ The current core permission action contract is:
 | `attachment.read` | Read attachment metadata or request a download URL. |
 | `attachment.delete` | Soft-delete attachment metadata after the host storage adapter deletes the object. |
 | `notification.manage` | Change item or board notification preferences. |
-| `export.run` | Export or import app-owned BetterFeedback data. |
+| `export.run` | Export app-owned BetterFeedback data. |
+| `import.run` | Validate or apply inbound BetterFeedback data through app-owned import flows. |
 | `settings.manage` | Future board/settings management surfaces. |
 
 Adapters should deny by default and allow only the actions the host app has intentionally mapped.
@@ -40,7 +41,7 @@ Permission checks receive a resource descriptor with the fields BetterFeedback k
 
 ```ts
 type PermissionResource = {
-  type: "board" | "feedback" | "comment" | "attachment" | "notification" | "export" | "settings";
+  type: "board" | "feedback" | "comment" | "attachment" | "notification" | "export" | "import" | "settings";
   id?: string;
   boardId?: string;
   feedbackId?: string;

@@ -155,9 +155,9 @@ test("runs import dry-runs through permission checks and records audit activity"
   expect(result.ok).toBe(true);
   expect(permissionCalls).toMatchObject([
     {
-      action: "export.run",
+      action: "import.run",
       resource: {
-        type: "export",
+        type: "import",
         id: "import_dry_run",
         metadata: {
           operation: "import_dry_run",
@@ -188,6 +188,41 @@ test("runs import dry-runs through permission checks and records audit activity"
       }
     }
   });
+});
+
+test("import dry-run permission is separate from export permission", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const exported = await runBetterFeedbackExport(
+    createConfig({
+      repository,
+      permissions: async (_user, action) =>
+        action === "export.run" ? { allow: true } : { allow: false, reason: "imports-disabled" }
+    }),
+    { data: repository.data }
+  );
+
+  expect(exported.ok).toBe(true);
+  if (!exported.ok) return;
+
+  const importRepository = new InMemoryBetterFeedbackRepository();
+  const result = await runBetterFeedbackImportDryRun(
+    createConfig({
+      repository: importRepository,
+      permissions: async (_user, action) =>
+        action === "export.run" ? { allow: true } : { allow: false, reason: "imports-disabled" }
+    }),
+    {
+      payload: exported.payload,
+      existing: importRepository.data
+    }
+  );
+
+  expect(result).toMatchObject({
+    ok: false,
+    reason: "permission_denied",
+    detail: { allow: false, reason: "permission_denied", detail: "imports-disabled" }
+  });
+  expect(importRepository.data.activity).toEqual([]);
 });
 
 test("creates feedback with an author snapshot and activity event", async () => {

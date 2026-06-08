@@ -73,6 +73,7 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(permissionPrompt).toContain("feedback.moderate");
   expect(permissionPrompt).toContain("comment.moderate");
   expect(permissionPrompt).toContain("attachment.delete");
+  expect(permissionPrompt).toContain("import.run");
   expect(permissionPrompt).toContain("Fail closed");
   expect(permissionPrompt).toContain("permission contract checks");
   expect(permissionPrompt).toContain("denied-by-default fixture");

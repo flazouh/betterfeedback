@@ -51,7 +51,7 @@ matching notification preferences, and matching activity.
 ## Dry Run
 
 `runBetterFeedbackImportDryRun(config, { payload, existing }, ctx)` is the production boundary for
-import validation. It resolves scope, checks `export.run` for the import dry-run operation, records
+import validation. It resolves scope, checks `import.run` for the import dry-run operation, records
 `import.dry_run` activity, then validates without mutating data.
 
 `dryRunImportBetterFeedbackData(payload, existingData)` is the lower-level pure helper. It reports:
@@ -80,7 +80,7 @@ checked the caller's export permission.
 
 `betterfeedback import` is dry-run only in v0.1. It validates the payload and reports what would be
 imported, but applying data remains app-owned repository code. Route or agent flows should call the
-service wrapper so permission and audit behavior are not skipped.
+service wrapper so import permission and audit behavior are not skipped.
 
 For app-owned apply flows, use `planBetterFeedbackImport(payload, existingData)` after a successful
 dry run. It returns a non-mutating append-only plan with:
