@@ -33,13 +33,20 @@ test("README documents the release proof gate", () => {
   const readme = read("README.md");
   const packageJson = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
 
+  expect(packageJson.scripts["clean:tsbuildinfo"]).toContain("*.tsbuildinfo");
+  expect(packageJson.scripts.check).toContain("bun run clean:tsbuildinfo");
   expect(packageJson.scripts["check:release"]).toContain("bun run check");
+  expect(packageJson.scripts["check:release"]).toContain("bun run check:doctor");
   expect(packageJson.scripts["check:release"]).toContain("bun run test:browser:all");
+  expect(packageJson.scripts["check:doctor"]).toContain("@betterfeedback/example-next-prisma-shadcn");
+  expect(packageJson.scripts["check:doctor"]).toContain("@betterfeedback/example-next-private-reports");
   expect(readme).toContain("bun run --filter @betterfeedback/example-next-prisma-shadcn test:browser");
   expect(readme).toContain("bun run --filter @betterfeedback/example-next-private-reports test:browser");
   expect(readme).toContain("bun run check:release");
+  expect(readme).toContain("example doctor health");
   expect(readme).toContain("full browser proof gate");
-  expect(readme).toContain("Chromium desktop and mobile viewports");
+  expect(readme).toContain("Chromium desktop");
+  expect(readme).toContain("mobile viewports");
 });
 
 test("release checklist maps acceptance examples and external success evidence", () => {
@@ -51,7 +58,9 @@ test("release checklist maps acceptance examples and external success evidence",
   expect(productionChecklist).toContain("docs/release-checklist.md");
   expect(releaseChecklist).toContain("bun run check:release");
   expect(releaseChecklist).toContain("bun run check");
+  expect(releaseChecklist).toContain("bun run check:doctor");
   expect(releaseChecklist).toContain("bun run test:browser:all");
+  expect(releaseChecklist).toContain("example doctor health");
 
   for (let index = 1; index <= 15; index += 1) {
     expect(releaseChecklist).toContain(`AE${index}`);

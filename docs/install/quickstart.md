@@ -168,8 +168,9 @@ Run the full browser proof before release or after UI-affecting changes:
 bun run check:release
 ```
 
-That runs the fast repo checks plus the public feedback board and private reports examples in
-Chromium desktop and mobile viewports.
+That clears stale TypeScript build info, runs the fast repo checks and example doctors, then
+exercises the public feedback board plus private reports examples in Chromium desktop and mobile
+viewports.
 
 ## Upgrade Rule
 

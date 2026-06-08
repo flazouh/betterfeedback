@@ -143,6 +143,8 @@ bun run check
 bun run check:release
 ```
 
-`bun run check` runs typecheck, tests, package builds, publint, and example builds.
-`bun run check:release` adds the full browser proof gate before release. It exercises the Next.js
-feedback board and private reports examples in Chromium desktop and mobile viewports.
+`bun run check` clears stale TypeScript build info, then runs typecheck, tests, package builds,
+publint, and example builds.
+`bun run check:release` adds example doctor health plus the full browser proof gate before release.
+It exercises the Next.js feedback board and private reports examples in Chromium desktop and
+mobile viewports.

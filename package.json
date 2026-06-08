@@ -9,6 +9,7 @@
     "examples/*"
   ],
   "scripts": {
+    "clean:tsbuildinfo": "find . -name '*.tsbuildinfo' -delete",
     "build": "bun run --filter './packages/*' build",
     "typecheck": "tsc -b",
     "test": "bun test packages/*/src examples/*/src",
@@ -18,8 +19,9 @@
     "lint": "bun run lint:packages",
     "lint:packages": "bun run --filter './packages/*' lint",
     "build:examples": "bun run --filter './examples/*' build",
-    "check": "bun run typecheck && bun run test && bun run build && bun run lint && bun run build:examples",
-    "check:release": "bun run check && bun run test:browser:all"
+    "check": "bun run clean:tsbuildinfo && bun run typecheck && bun run test && bun run build && bun run lint && bun run build:examples",
+    "check:doctor": "bun run --filter @betterfeedback/example-next-prisma-shadcn doctor && bun run --filter @betterfeedback/example-next-private-reports doctor",
+    "check:release": "bun run check && bun run check:doctor && bun run test:browser:all"
   },
   "devDependencies": {
     "@changesets/cli": "^2.29.7",

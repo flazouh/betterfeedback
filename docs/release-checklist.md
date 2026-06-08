@@ -12,11 +12,12 @@ Run these from the repo root:
 bun run check:release
 ```
 
-`bun run check:release` runs `bun run check` plus `bun run test:browser:all`.
-That covers typecheck, Bun tests, package builds, publint, example builds, and the public feedback
+`bun run check:release` runs `bun run check`, `bun run check:doctor`, and
+`bun run test:browser:all`. That clears stale TypeScript build info, then covers typecheck, Bun
+tests, package builds, publint, example builds, example doctor health, and the public feedback
 board plus private reports browser proof in Chromium desktop and mobile viewports.
 
-Also verify the example install health:
+To inspect the example install health directly:
 
 ```bash
 bun run --filter @betterfeedback/example-next-prisma-shadcn doctor
