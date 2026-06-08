@@ -535,7 +535,8 @@ test("scoped feedback is isolated by resolved scope", async () => {
 });
 
 test("votes on feedback with upvote and downvote counts", async () => {
-  const config = createConfig();
+  const repository = new InMemoryBetterFeedbackRepository();
+  const config = createConfig({ repository });
   const created = await createFeedback(config, { boardSlug: "feedback", title: "Add voting" });
 
   expect(created.ok).toBe(true);
@@ -565,6 +566,20 @@ test("votes on feedback with upvote and downvote counts", async () => {
   expect(cleared).toMatchObject({
     ok: true,
     feedback: { upvotes: 0, downvotes: 0, score: 0, currentUserVote: null }
+  });
+  expect(repository.data.activity.map((event) => event.name)).toEqual([
+    "feedback.created",
+    "vote.created",
+    "vote.updated",
+    "vote.cleared"
+  ]);
+  expect(repository.data.activity.find((event) => event.name === "vote.updated")?.metadata).toEqual({
+    previousValue: 1,
+    value: -1
+  });
+  expect(repository.data.activity.find((event) => event.name === "vote.cleared")?.metadata).toEqual({
+    previousValue: -1,
+    value: null
   });
 });
 

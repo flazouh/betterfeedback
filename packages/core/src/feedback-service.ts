@@ -735,6 +735,12 @@ export const voteFeedback = async (
     return rateLimit;
   }
 
+  const existingVote = (await config.repository.listVotes({
+    feedbackId: feedback.id,
+    ...(scope.scope ? { scope: scope.scope } : {})
+  })).find((vote) => vote.voterId === user.id);
+  const previousValue = existingVote?.value ?? null;
+  const activityName = input.value === null ? "vote.cleared" : existingVote ? "vote.updated" : "vote.created";
   const nextFeedback = await config.repository.setVote({
     feedbackId: feedback.id,
     voterId: user.id,
@@ -745,12 +751,16 @@ export const voteFeedback = async (
 
   await config.repository.recordActivity({
     id: eventId(),
-    name: "vote.updated",
+    name: activityName,
     actor: snapshotFor(config, user),
     resource: { type: "vote", id: `${feedback.id}:${user.id}` },
     ...(scope.scope ? { scope: scope.scope } : {}),
     before: feedback,
     after: nextFeedback,
+    metadata: {
+      previousValue,
+      value: input.value
+    },
     createdAt: nextFeedback.updatedAt
   });
 

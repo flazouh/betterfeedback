@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { getExampleRepositoryData } from "../betterfeedback/repository";
 import { GET, PATCH, POST, PUT } from "../betterfeedback/route-handlers";
 
 const request = (method: string, body?: unknown): Request =>
@@ -13,6 +14,7 @@ const request = (method: string, body?: unknown): Request =>
   });
 
 test("Next example route handlers cover user and moderation feedback flows", async () => {
+  const activityStart = getExampleRepositoryData().activity.length;
   const created = await POST(
     request("POST", {
       title: "Example route smoke test",
@@ -148,4 +150,50 @@ test("Next example route handlers cover user and moderation feedback flows", asy
   expect(listed.status).toBe(200);
   expect(listedBody.ok).toBe(true);
   expect(listedBody.data.feedback.some((item: { id: string }) => item.id === feedbackId)).toBe(false);
+
+  const activity = getExampleRepositoryData().activity.slice(activityStart);
+  const activityNames = activity.map((event) => event.name);
+
+  expect(activityNames).toEqual([
+    "feedback.created",
+    "vote.created",
+    "vote.cleared",
+    "vote.created",
+    "comment.created",
+    "notification.preference_changed",
+    "feedback.status_changed",
+    "feedback.hidden",
+    "feedback.created",
+    "feedback.duplicate_marked",
+    "feedback.merged"
+  ]);
+  expect(activity.every((event) => event.id && event.createdAt && event.resource.id)).toBe(true);
+  expect(activity.every((event) => !Number.isNaN(Date.parse(event.createdAt)))).toBe(true);
+  expect(activity.find((event) => event.name === "feedback.created")).toMatchObject({
+    actor: {
+      id: "demo-founder",
+      displayName: "Demo Founder",
+      email: "founder@example.com"
+    },
+    resource: {
+      type: "feedback",
+      id: feedbackId
+    }
+  });
+  expect(activity.find((event) => event.name === "feedback.status_changed")).toMatchObject({
+    resource: {
+      type: "feedback",
+      id: feedbackId
+    },
+    metadata: {
+      statusId: "status_shipped"
+    }
+  });
+  expect(activity.find((event) => event.name === "feedback.merged")?.metadata).toEqual({
+    targetFeedbackId: canonicalId,
+    sourceState: "soft_delete",
+    votes: "leave",
+    comments: "leave",
+    attachments: "leave"
+  });
 });

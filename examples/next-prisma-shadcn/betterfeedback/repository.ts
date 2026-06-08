@@ -100,3 +100,6 @@ export const repository: BetterFeedbackRepository =
 if (!globalThis.betterFeedbackExampleRepository) {
   globalThis.betterFeedbackExampleRepository = repository;
 }
+
+export const getExampleRepositoryData = () =>
+  (repository as InMemoryBetterFeedbackRepository).data;
