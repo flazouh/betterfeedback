@@ -61,6 +61,58 @@ test("private reports show the author their own reports and keep other reports o
     }
   });
 
+  const attached = await PUT(
+    request("PUT", {
+      feedbackId,
+      fileName: "private-report.png",
+      contentType: "image/png",
+      byteSize: 512
+    })
+  );
+  const attachedBody = await attached.json();
+
+  expect(attached.status).toBe(200);
+  expect(attachedBody).toMatchObject({
+    ok: true,
+    data: {
+      attachment: {
+        feedbackId,
+        fileName: "private-report.png",
+        uploadUrl: `https://storage.example.test/upload/private-reports/${feedbackId}/private-report.png`
+      }
+    }
+  });
+
+  const attachmentId = attachedBody.data.attachment.id;
+  const attachments = await GET(
+    new Request(`http://betterfeedback.test/api/betterfeedback/feedback?feedbackId=${feedbackId}&attachments=1`)
+  );
+  const attachmentsBody = await attachments.json();
+
+  expect(attachments.status).toBe(200);
+  expect(attachmentsBody).toMatchObject({
+    ok: true,
+    data: {
+      attachments: [{ id: attachmentId, feedbackId, fileName: "private-report.png" }]
+    }
+  });
+
+  const attachmentAccess = await GET(
+    new Request(`http://betterfeedback.test/api/betterfeedback/feedback?attachmentId=${attachmentId}`)
+  );
+  const attachmentAccessBody = await attachmentAccess.json();
+
+  expect(attachmentAccess.status).toBe(200);
+  expect(attachmentAccessBody).toMatchObject({
+    ok: true,
+    data: {
+      attachment: {
+        id: attachmentId,
+        accessUrl: `https://storage.example.test/download/private-reports/${feedbackId}/private-report.png?expires=300`
+      }
+    }
+  });
+
   const moderationList = await GET(
     new Request("http://betterfeedback.test/api/betterfeedback/feedback?moderation=1")
   );
@@ -86,6 +138,7 @@ test("private reports show the author their own reports and keep other reports o
   expect(activity.map((event) => event.name)).toEqual([
     "feedback.created",
     "comment.created",
+    "attachment.created",
     "feedback.status_changed"
   ]);
   expect(activity.every((event) => event.actor?.id === "demo-founder")).toBe(true);
