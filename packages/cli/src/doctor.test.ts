@@ -379,6 +379,69 @@ test("warns when Prisma execution setup is missing", () => {
   });
 });
 
+test("uses detected package manager commands in dependency fixes", () => {
+  const pnpmCwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(
+    join(pnpmCwd, "package.json"),
+    JSON.stringify({ packageManager: "pnpm@10.24.0", dependencies: { typescript: "^5.9.3" } })
+  );
+  writeInitialManifest({ cwd: pnpmCwd });
+
+  const pnpmChecks = runDoctorChecks(pnpmCwd);
+
+  expect(pnpmChecks).toContainEqual({
+    status: "warn",
+    label: "Packages",
+    message: "BetterFeedback package dependencies are missing",
+    detail: "@betterfeedback/core, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react",
+    fix: "Run: pnpm add @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react"
+  });
+  expect(pnpmChecks).toContainEqual({
+    status: "warn",
+    label: "Prisma CLI",
+    message: "Prisma CLI dependency not detected",
+    fix: "Run: pnpm add -D prisma"
+  });
+
+  const npmCwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(npmCwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeFileSync(join(npmCwd, "package-lock.json"), "{}");
+  writeInitialManifest({ cwd: npmCwd });
+
+  const npmChecks = runDoctorChecks(npmCwd);
+
+  expect(npmChecks).toContainEqual({
+    status: "warn",
+    label: "Packages",
+    message: "BetterFeedback package dependencies are missing",
+    detail: "@betterfeedback/core, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react",
+    fix: "Run: npm i @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react"
+  });
+  expect(npmChecks).toContainEqual({
+    status: "warn",
+    label: "Prisma CLI",
+    message: "Prisma CLI dependency not detected",
+    fix: "Run: npm i -D prisma"
+  });
+
+  const yarnCwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(
+    join(yarnCwd, "package.json"),
+    JSON.stringify({
+      devEngines: { packageManager: { name: "yarn", version: "4.12.0" } },
+      dependencies: { typescript: "^5.9.3" }
+    })
+  );
+  writeInitialManifest({ cwd: yarnCwd });
+
+  expect(runDoctorChecks(yarnCwd)).toContainEqual({
+    status: "warn",
+    label: "Prisma CLI",
+    message: "Prisma CLI dependency not detected",
+    fix: "Run: yarn add -D prisma"
+  });
+});
+
 test("passes when Prisma execution setup is present", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(

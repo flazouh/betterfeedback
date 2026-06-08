@@ -1,12 +1,19 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { resolveCommand } from "package-manager-detector/commands";
 import { readManifest } from "./manifest";
 import type { CheckResult } from "./render";
+
+type PackageManagerAgent = "npm" | "yarn" | "yarn@berry" | "pnpm" | "pnpm@6" | "bun" | "deno";
 
 type PackageJson = {
   scripts?: Record<string, string>;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
+  packageManager?: unknown;
+  devEngines?: {
+    packageManager?: unknown;
+  };
   workspaces?: unknown;
 };
 
@@ -40,7 +47,60 @@ const readPackageJson = (cwd: string): PackageJson | null => {
 const hasDependency = (pkg: PackageJson, name: string): boolean =>
   Boolean(pkg.dependencies?.[name] || pkg.devDependencies?.[name]);
 
-const betterFeedbackDependencyChecks = (pkg: PackageJson): CheckResult[] => {
+const packageManagerFromSpec = (spec: unknown): PackageManagerAgent | null => {
+  if (typeof spec === "object" && spec !== null && "name" in spec) {
+    const namedSpec = spec as { name?: unknown; version?: unknown };
+    if (typeof namedSpec.name !== "string") return null;
+    const version = typeof namedSpec.version === "string" ? namedSpec.version : "";
+    return packageManagerFromSpec(version ? `${namedSpec.name}@${version}` : namedSpec.name);
+  }
+
+  if (typeof spec !== "string") return null;
+
+  const [name, version] = spec.split("@");
+  const major = version ? Number.parseInt(version, 10) : Number.NaN;
+
+  if (name === "bun" || name === "npm" || name === "deno") return name;
+  if (name === "yarn") return Number.isFinite(major) && major >= 2 ? "yarn@berry" : "yarn";
+  if (name === "pnpm") return Number.isFinite(major) && major <= 6 ? "pnpm@6" : "pnpm";
+  return null;
+};
+
+const packageManagerFor = (cwd: string, pkg: PackageJson): PackageManagerAgent => {
+  const fromPackageJson = packageManagerFromSpec(pkg.packageManager) ?? packageManagerFromSpec(pkg.devEngines?.packageManager);
+  if (fromPackageJson) return fromPackageJson;
+
+  if (existsSync(join(cwd, "bun.lock")) || existsSync(join(cwd, "bun.lockb"))) return "bun";
+  if (existsSync(join(cwd, "pnpm-lock.yaml"))) return "pnpm";
+  if (existsSync(join(cwd, "yarn.lock"))) return "yarn";
+  if (existsSync(join(cwd, "package-lock.json")) || existsSync(join(cwd, "npm-shrinkwrap.json"))) return "npm";
+  return "bun";
+};
+
+const commandToString = (command: { command: string; args: string[] } | null): string | null =>
+  command ? [command.command, ...command.args].join(" ") : null;
+
+const addDependencyCommand = (cwd: string, pkg: PackageJson, names: string[]): string => {
+  const command = resolveCommand(packageManagerFor(cwd, pkg), "add", names);
+  return commandToString(command) ?? `bun add ${names.join(" ")}`;
+};
+
+const addDevDependencyCommand = (cwd: string, pkg: PackageJson, name: string): string => {
+  const agent = packageManagerFor(cwd, pkg);
+  const devArgsByAgent: Record<PackageManagerAgent, string[]> = {
+    npm: ["-D", name],
+    yarn: ["-D", name],
+    "yarn@berry": ["-D", name],
+    pnpm: ["-D", name],
+    "pnpm@6": ["-D", name],
+    bun: ["-d", name],
+    deno: ["--dev", name]
+  };
+  const command = resolveCommand(agent, "add", devArgsByAgent[agent]);
+  return commandToString(command) ?? `bun add -d ${name}`;
+};
+
+const betterFeedbackDependencyChecks = (cwd: string, pkg: PackageJson): CheckResult[] => {
   const required = [
     "@betterfeedback/core",
     "@betterfeedback/next",
@@ -66,7 +126,7 @@ const betterFeedbackDependencyChecks = (pkg: PackageJson): CheckResult[] => {
       label: "Packages",
       message: "BetterFeedback package dependencies are missing",
       detail: missing.join(", "),
-      fix: `Run: bun add ${missing.join(" ")}`
+      fix: `Run: ${addDependencyCommand(cwd, pkg, missing)}`
     }
   ];
 };
@@ -458,7 +518,7 @@ const prismaSetupChecks = (cwd: string, pkg: PackageJson, schemaPrefix: string):
           status: "warn",
           label: "Prisma CLI",
           message: "Prisma CLI dependency not detected",
-          fix: "Run: bun add -d prisma"
+          fix: `Run: ${addDevDependencyCommand(cwd, pkg, "prisma")}`
         }
   );
 
@@ -1226,7 +1286,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       detail: `mode: ${manifest.manifest.mode}, schema prefix: ${manifest.manifest.schemaPrefix}`
     });
 
-    checks.push(...betterFeedbackDependencyChecks(pkg));
+    checks.push(...betterFeedbackDependencyChecks(cwd, pkg));
 
     const missingGeneratedFiles = manifest.manifest.generatedFiles
       .filter((file) => !existsSync(join(cwd, file.path)))
