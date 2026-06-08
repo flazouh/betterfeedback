@@ -449,6 +449,40 @@ export const currentUser: CurrentUserAdapter = async (ctx) => {
   });
 });
 
+test("fails when a customized current-user adapter is not wired into config", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/current-user.ts"),
+    `import type { CurrentUserAdapter } from "@betterfeedback/core";
+export const currentUser: CurrentUserAdapter = async () => ({ id: "user_1" });
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { can } from "./permissions";
+import { repository } from "./repository";
+import { resolveScope } from "./scope";
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository,
+  permissions: can,
+  scope: resolveScope
+} as const;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Current user",
+    message: "current-user adapter is not wired into BetterFeedback",
+    detail: "betterfeedback/config.ts",
+    fix: "Import currentUser from betterfeedback/current-user.ts and pass currentUser to betterFeedbackConfig."
+  });
+});
+
 test("passes when the Next route re-exports BetterFeedback handlers", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
@@ -728,6 +762,40 @@ export const betterFeedbackConfig = {
     message: "rate-limit adapter is not wired into BetterFeedback",
     detail: "betterfeedback/config.ts",
     fix: "Import rateLimit from betterfeedback/rate-limit.ts and pass it to betterFeedbackConfig."
+  });
+});
+
+test("fails when a customized repository adapter is not wired into config", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/repository.ts"),
+    `import { createPrismaBetterFeedbackRepository } from "@betterfeedback/prisma";
+export const repository = createPrismaBetterFeedbackRepository({} as never);
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { currentUser } from "./current-user";
+import { can } from "./permissions";
+import { resolveScope } from "./scope";
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  currentUser,
+  permissions: can,
+  scope: resolveScope
+} as const;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Repository",
+    message: "repository adapter is not wired into BetterFeedback",
+    detail: "betterfeedback/config.ts",
+    fix: "Import repository from betterfeedback/repository.ts and pass repository to betterFeedbackConfig."
   });
 });
 

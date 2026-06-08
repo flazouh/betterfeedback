@@ -430,11 +430,53 @@ const currentUserSetupCheck = (cwd: string): CheckResult => {
     };
   }
 
+  const config = readIfExists(cwd, "betterfeedback/config.ts");
+
+  if (!configReferencesAdapter(config, "currentUser")) {
+    return {
+      status: "fail",
+      label: "Current user",
+      message: "current-user adapter is not wired into BetterFeedback",
+      detail: "betterfeedback/config.ts",
+      fix: "Import currentUser from betterfeedback/current-user.ts and pass currentUser to betterFeedbackConfig."
+    };
+  }
+
   return {
     status: "pass",
     label: "Current user",
     message: "current-user adapter appears customized"
   };
+};
+
+const repositorySetupCheck = (cwd: string): CheckResult => {
+  const checked = checkStub(
+    cwd,
+    "betterfeedback/repository.ts",
+    "Repository",
+    "BetterFeedback repository is not wired yet",
+    "repository adapter appears customized",
+    "repository adapter is still the generated stub",
+    "Replace the stub with createPrismaBetterFeedbackRepository(prisma)."
+  );
+
+  if (checked.status !== "pass") {
+    return checked;
+  }
+
+  const config = readIfExists(cwd, "betterfeedback/config.ts");
+
+  if (!configReferencesAdapter(config, "repository")) {
+    return {
+      status: "fail",
+      label: "Repository",
+      message: "repository adapter is not wired into BetterFeedback",
+      detail: "betterfeedback/config.ts",
+      fix: "Import repository from betterfeedback/repository.ts and pass repository to betterFeedbackConfig."
+    };
+  }
+
+  return checked;
 };
 
 const rateLimitSetupCheck = (cwd: string): CheckResult => {
@@ -620,6 +662,15 @@ const scopeSetupCheck = (cwd: string, mode: "single-scope" | "scoped"): CheckRes
 
 const referencesIdentifier = (body: string | null, identifier: string): boolean =>
   Boolean(body?.includes(identifier));
+
+const configReferencesAdapter = (body: string | null, identifier: string): boolean => {
+  if (!body) return false;
+
+  const configStart = body.indexOf("betterFeedbackConfig");
+  const configBody = configStart >= 0 ? body.slice(configStart) : body;
+
+  return new RegExp(`\\b${identifier}\\s*(?::|,|})`).test(configBody);
+};
 
 const storageIsConfigured = (body: string): boolean =>
   body.includes("createUpload") || /export\s+const\s+storage\s*:\s*StorageAdapter\s*=/.test(body);
@@ -809,15 +860,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       rateLimitSetupCheck(cwd),
       ...attachmentSetupChecks(cwd),
       ...notificationSetupChecks(cwd),
-      checkStub(
-        cwd,
-        "betterfeedback/repository.ts",
-        "Repository",
-        "BetterFeedback repository is not wired yet",
-        "repository adapter appears customized",
-        "repository adapter is still the generated stub",
-        "Replace the stub with createPrismaBetterFeedbackRepository(prisma)."
-      ),
+      repositorySetupCheck(cwd),
       checkFileContains(
         cwd,
         "betterfeedback/route-handlers.ts",
