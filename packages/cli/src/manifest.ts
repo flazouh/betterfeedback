@@ -1072,6 +1072,8 @@ export const BetterFeedbackWidget = () => {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [commentBodies, setCommentBodies] = useState<Record<string, string>>({});
+  const [boardEmailEnabled, setBoardEmailEnabled] = useState(true);
+  const [savingBoardPreference, setSavingBoardPreference] = useState(false);
   const [emailPreferences, setEmailPreferences] = useState<Record<string, boolean>>({});
   const [savingPreferences, setSavingPreferences] = useState<Record<string, boolean>>({});
   const [savingAttachments, setSavingAttachments] = useState<Record<string, boolean>>({});
@@ -1125,6 +1127,26 @@ export const BetterFeedbackWidget = () => {
     }
   };
 
+  const onBoardPreferenceToggle = async (enabled: boolean) => {
+    const boardSlug = state.currentBoard?.slug;
+
+    if (!boardSlug) {
+      return;
+    }
+
+    setSavingBoardPreference(true);
+    const ok = await state.setNotificationPreference({
+      boardSlug,
+      channel: "email",
+      enabled
+    });
+    setSavingBoardPreference(false);
+
+    if (ok) {
+      setBoardEmailEnabled(enabled);
+    }
+  };
+
   const onAttachmentSelected = async (event: ChangeEvent<HTMLInputElement>, feedbackId: string) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
@@ -1151,6 +1173,19 @@ export const BetterFeedbackWidget = () => {
             <CardTitle id="betterfeedback-title">Feedback</CardTitle>
             <CardDescription>Share bugs, ideas, and product requests.</CardDescription>
           </div>
+          {state.currentBoard?.slug ? (
+            <Button
+              type="button"
+              variant={boardEmailEnabled ? "outline" : "secondary"}
+              size="sm"
+              aria-pressed={!boardEmailEnabled}
+              aria-label={boardEmailEnabled ? "Mute board email updates" : "Resume board email updates"}
+              disabled={savingBoardPreference}
+              onClick={() => void onBoardPreferenceToggle(!boardEmailEnabled)}
+            >
+              {savingBoardPreference ? "Saving..." : boardEmailEnabled ? "Board email updates" : "Board email muted"}
+            </Button>
+          ) : null}
         </CardHeader>
 
         <CardContent className={styles.content}>

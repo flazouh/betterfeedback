@@ -1389,6 +1389,44 @@ test("sets notification preferences with permission rate limit and activity", as
   expect(repository.data.activity.map((event) => event.name)).toContain("notification.preference_changed");
 });
 
+test("sets board notification preferences without a feedback target", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const permissionCalls: unknown[] = [];
+  const result = await setNotificationPreference(
+    createConfig({
+      repository,
+      permissions: async (user, action, resource) => {
+        permissionCalls.push({ user, action, resource });
+        return { allow: true };
+      }
+    }),
+    {
+      boardSlug: "feedback",
+      channel: "email",
+      enabled: false
+    }
+  );
+
+  expect(result).toMatchObject({
+    ok: true,
+    preference: {
+      userId: "user_1",
+      boardId: "board_default",
+      channel: "email",
+      enabled: false
+    }
+  });
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+  expect(result.preference.feedbackId).toBeUndefined();
+  expect(permissionCalls).toMatchObject([
+    {
+      action: "notification.manage",
+      resource: { type: "notification", boardId: "board_default" }
+    }
+  ]);
+});
+
 test("fails closed when moderation permission is denied", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   const created = await createFeedback(createConfig({ repository }), {

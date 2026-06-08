@@ -424,6 +424,12 @@ test("client lists and creates feedback through the configured endpoint", async 
     ok: true,
     data: { preference: { id: "preference_1", enabled: false, feedbackId: "feedback_1" } }
   });
+  await expect(
+    client.setNotificationPreference({ boardSlug: "feedback", channel: "email", enabled: false })
+  ).resolves.toMatchObject({
+    ok: true,
+    data: { preference: { id: "preference_1", enabled: false } }
+  });
   await expect(client.comment({ feedbackId: "feedback_1", body: "Exactly this" })).resolves.toMatchObject({
     ok: true,
     data: { comment: { id: "comment_1" } }
@@ -468,6 +474,7 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PATCH"],
+    ["/custom-feedback", "PATCH"],
     ["/custom-feedback", "PUT"],
     ["/custom-feedback?feedbackId=feedback_1", "GET"],
     ["/custom-feedback", "PUT"],
@@ -499,8 +506,16 @@ test("client lists and creates feedback through the configured endpoint", async 
       enabled: false
     })
   );
-  expect(calls[15]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
-  expect(calls[17]?.init?.body).toBe(
+  expect(calls[15]?.init?.body).toBe(
+    JSON.stringify({
+      notificationPreference: true,
+      boardSlug: "feedback",
+      channel: "email",
+      enabled: false
+    })
+  );
+  expect(calls[16]?.init?.body).toBe(JSON.stringify({ feedbackId: "feedback_1", body: "Exactly this" }));
+  expect(calls[18]?.init?.body).toBe(
     JSON.stringify({
       feedbackId: "feedback_1",
       fileName: "bug.png",

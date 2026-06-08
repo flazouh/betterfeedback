@@ -311,6 +311,8 @@ export const FeedbackWidget = ({
   const [feedbackTitle, setFeedbackTitle] = useState("");
   const [feedbackDescription, setFeedbackDescription] = useState("");
   const [commentBodies, setCommentBodies] = useState<Record<string, string>>({});
+  const [boardEmailEnabled, setBoardEmailEnabled] = useState(true);
+  const [savingBoardPreference, setSavingBoardPreference] = useState(false);
   const [emailPreferences, setEmailPreferences] = useState<Record<string, boolean>>({});
   const [savingPreferences, setSavingPreferences] = useState<Record<string, boolean>>({});
   const [savingAttachments, setSavingAttachments] = useState<Record<string, boolean>>({});
@@ -365,6 +367,26 @@ export const FeedbackWidget = ({
     }
   };
 
+  const onBoardPreferenceToggle = async (enabled: boolean) => {
+    const targetBoardSlug = state.currentBoard?.slug ?? boardSlug;
+
+    if (!targetBoardSlug) {
+      return;
+    }
+
+    setSavingBoardPreference(true);
+    const ok = await state.setNotificationPreference({
+      boardSlug: targetBoardSlug,
+      channel: "email",
+      enabled
+    });
+    setSavingBoardPreference(false);
+
+    if (ok) {
+      setBoardEmailEnabled(enabled);
+    }
+  };
+
   const onAttachmentSelected = async (event: ChangeEvent<HTMLInputElement>, feedbackId: string) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
@@ -399,6 +421,26 @@ export const FeedbackWidget = ({
             {description}
           </p>
         </div>
+        {(state.currentBoard?.slug ?? boardSlug) ? (
+          <button
+            type="button"
+            aria-pressed={!boardEmailEnabled}
+            aria-label={
+              boardEmailEnabled
+                ? "Mute board email updates"
+                : "Resume board email updates"
+            }
+            disabled={savingBoardPreference}
+            onClick={() => void onBoardPreferenceToggle(!boardEmailEnabled)}
+            style={
+              boardEmailEnabled
+                ? styles.preferenceButton
+                : { ...styles.preferenceButton, ...styles.mutedPreferenceButton }
+            }
+          >
+            {savingBoardPreference ? "Saving..." : boardEmailEnabled ? "Board email updates" : "Board email muted"}
+          </button>
+        ) : null}
       </header>
 
       <form onSubmit={onSubmit} style={styles.form}>

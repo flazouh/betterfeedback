@@ -221,13 +221,29 @@ test("PATCH stores notification preferences through the core service", async () 
       })
     })
   );
+  const boardResponse = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({
+        notificationPreference: true,
+        boardSlug: "feedback",
+        channel: "email",
+        enabled: false
+      })
+    })
+  );
 
   expect(response.status).toBe(200);
   expect(await json(response)).toMatchObject({
     ok: true,
     data: { preference: { userId: "user_1", boardId: "board_default", feedbackId, enabled: false } }
   });
-  expect(repository.data.notificationPreferences).toHaveLength(1);
+  expect(boardResponse.status).toBe(200);
+  expect(await json(boardResponse)).toMatchObject({
+    ok: true,
+    data: { preference: { userId: "user_1", boardId: "board_default", enabled: false } }
+  });
+  expect(repository.data.notificationPreferences).toHaveLength(2);
   expect(repository.data.activity.map((event) => event.name)).toContain("notification.preference_changed");
 });
 
