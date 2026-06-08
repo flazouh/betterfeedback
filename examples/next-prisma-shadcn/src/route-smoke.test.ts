@@ -12,7 +12,7 @@ const request = (method: string, body?: unknown): Request =>
         })
   });
 
-test("Next example route handlers create vote and comment on feedback", async () => {
+test("Next example route handlers cover user and moderation feedback flows", async () => {
   const created = await POST(
     request("POST", {
       title: "Example route smoke test",
@@ -59,6 +59,46 @@ test("Next example route handlers create vote and comment on feedback", async ()
     ok: true,
     data: { feedback: { id: feedbackId, statusId: "status_planned" } }
   });
+
+  const canonical = await POST(
+    request("POST", {
+      title: "Canonical example request",
+      description: "Merge targets stay explicit in the example."
+    })
+  );
+  const canonicalBody = await canonical.json();
+
+  expect(canonical.status).toBe(200);
+  expect(canonicalBody.ok).toBe(true);
+
+  const canonicalId = canonicalBody.data.feedback.id;
+  const duplicate = await PATCH(request("PATCH", { feedbackId, duplicateOfId: canonicalId }));
+  const duplicateBody = await duplicate.json();
+
+  expect(duplicate.status).toBe(200);
+  expect(duplicateBody).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, duplicateOfId: canonicalId } }
+  });
+
+  const merged = await PATCH(
+    request("PATCH", {
+      feedbackId,
+      targetFeedbackId: canonicalId,
+      sourceState: "soft_delete",
+      votes: "leave",
+      comments: "leave",
+      attachments: "leave"
+    })
+  );
+  const mergedBody = await merged.json();
+
+  expect(merged.status).toBe(200);
+  expect(mergedBody).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, mergedIntoId: canonicalId, visibility: "deleted" } }
+  });
+
   expect(hidden.status).toBe(200);
   expect(hiddenBody).toMatchObject({
     ok: true,
