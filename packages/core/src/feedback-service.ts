@@ -1401,6 +1401,10 @@ export const setNotificationPreference = async (
     return { ok: false, reason: "board_not_found" };
   }
 
+  if (resolved?.feedback && board.slug !== input.boardSlug) {
+    return { ok: false, reason: "feedback_not_found" };
+  }
+
   const resource: PermissionResource = {
     type: "notification",
     boardId: board.id,

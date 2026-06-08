@@ -1646,6 +1646,53 @@ test("sets board notification preferences without a feedback target", async () =
   ]);
 });
 
+test("notification preference feedback targets must belong to the requested board", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.boards.push({
+    id: "board_bugs",
+    slug: "bugs",
+    name: "Bugs",
+    visibility: "authenticated",
+    submissionMode: "private_report",
+    votingMode: "disabled",
+    votePresentation: "current_user_only",
+    commentsEnabled: true,
+    defaultStatusId: "status_bugs_new",
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  repository.data.statuses.push({
+    id: "status_bugs_new",
+    boardId: "board_bugs",
+    name: "New",
+    key: "under_review",
+    position: 0,
+    isDefault: true,
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  const created = await createFeedback(createConfig({ repository }), {
+    boardSlug: "feedback",
+    title: "Manage notifications"
+  });
+
+  expect(created.ok).toBe(true);
+  if (!created.ok) return;
+
+  const result = await setNotificationPreference(createConfig({ repository }), {
+    boardSlug: "bugs",
+    feedbackId: created.feedback.id,
+    channel: "email",
+    enabled: false
+  });
+
+  expect(result).toEqual({ ok: false, reason: "feedback_not_found" });
+  expect(repository.data.notificationPreferences).toEqual([]);
+  expect(repository.data.activity.map((event) => event.name)).not.toContain(
+    "notification.preference_changed"
+  );
+});
+
 test("fails closed when moderation permission is denied", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   const created = await createFeedback(createConfig({ repository }), {
