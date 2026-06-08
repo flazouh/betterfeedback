@@ -732,14 +732,30 @@ const configReferencesPropertyValue = (body: string | null, property: string, va
   return new RegExp(`\\b${property}\\s*:\\s*${value}\\b`).test(configBody);
 };
 
-const storageIsConfigured = (body: string): boolean =>
-  body.includes("createUpload") || /export\s+const\s+storage\s*:\s*StorageAdapter\s*=/.test(body);
+const withoutComments = (body: string): string =>
+  body
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:])\/\/.*$/gm, "$1");
 
-const attachmentValidationIsConfigured = (body: string): boolean =>
-  body.includes("allowedContentTypes") &&
-  body.includes("maxByteSize") &&
-  body.includes("maxPerFeedback") &&
-  !body.includes("attachments: AttachmentValidationConfig | undefined = undefined");
+const storageIsConfigured = (body: string): boolean => {
+  const code = withoutComments(body);
+  return (
+    /(?:^|[;\n])\s*export\s+const\s+storage(?:\s*:[^=]+)?\s*=\s*\{/.test(code) &&
+    /\bcreateUpload\b/.test(code) &&
+    /\bgetDownloadUrl\b/.test(code) &&
+    /\bdeleteObject\b/.test(code)
+  );
+};
+
+const attachmentValidationIsConfigured = (body: string): boolean => {
+  const code = withoutComments(body);
+  return (
+    /(?:^|[;\n])\s*export\s+const\s+attachments(?:\s*:[^=]+)?\s*=\s*\{/.test(code) &&
+    /\ballowedContentTypes\b/.test(code) &&
+    /\bmaxByteSize\b/.test(code) &&
+    /\bmaxPerFeedback\b/.test(code)
+  );
+};
 
 const hasUnsafePublicStorageHint = (body: string): boolean =>
   /public-read|acl:\s*["']public|permanent public|publicUrl|NEXT_PUBLIC_.*BUCKET/i.test(body);

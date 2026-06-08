@@ -862,6 +862,53 @@ export const attachments = undefined;
   });
 });
 
+test("passes disabled attachments when storage is only mentioned in comments", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/storage.ts"),
+    `import type { AttachmentValidationConfig, StorageAdapter } from "@betterfeedback/core";
+// Storage later: createUpload, getDownloadUrl, deleteObject.
+export const storage: StorageAdapter | undefined = undefined;
+export const attachments: AttachmentValidationConfig | undefined = undefined;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "pass",
+    label: "Attachments",
+    message: "attachments are disabled",
+    detail: "Enable both storage and attachments validation in betterfeedback/storage.ts when uploads are needed."
+  });
+});
+
+test("fails when attachment validation is only mentioned in comments", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/storage.ts"),
+    `import type { AttachmentValidationConfig, StorageAdapter } from "@betterfeedback/core";
+export const storage: StorageAdapter = {
+  async createUpload() { return { objectKey: "key", uploadUrl: "https://storage.test/upload" }; },
+  async getDownloadUrl() { return { url: "https://storage.test/download" }; },
+  async deleteObject() {}
+};
+// attachments will need allowedContentTypes, maxByteSize, and maxPerFeedback.
+export const attachments: AttachmentValidationConfig | undefined = undefined;
+`
+  );
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "fail",
+    label: "Attachments",
+    message: "attachment setup is partial",
+    detail: "storage configured without attachment validation",
+    fix: "Configure both storage and attachments validation, or set both exports to undefined to keep uploads disabled."
+  });
+});
+
 test("passes when attachment storage and validation are configured", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
