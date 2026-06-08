@@ -1487,9 +1487,9 @@ const fallbackStatuses = [
 
 type MergeDraft = {
   sourceState: "soft_delete" | "hide" | "lock" | "leave_visible";
-  votes: "leave";
-  comments: "leave";
-  attachments: "leave";
+  votes: "leave" | "copy" | "move";
+  comments: "leave" | "copy" | "move";
+  attachments: "leave" | "copy" | "move";
 };
 
 const defaultMergeDraft: MergeDraft = {

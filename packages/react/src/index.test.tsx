@@ -974,15 +974,13 @@ test("declares supported merge policies for admin UI", () => {
     },
     {
       value: "copy",
-      label: "Copy into target (not supported yet)",
-      description: "Future data migration policy. Shown so moderators see that copy is an explicit unsupported choice in this version.",
-      disabled: true
+      label: "Copy into target",
+      description: "Duplicate source votes, comments, or attachment metadata onto the target while leaving source data in place."
     },
     {
       value: "move",
-      label: "Move into target (not supported yet)",
-      description: "Future data migration policy. Core rejects this policy until app-owned data movement is implemented.",
-      disabled: true
+      label: "Move into target",
+      description: "Reassign source votes, comments, or attachment metadata onto the target."
     }
   ]);
 });

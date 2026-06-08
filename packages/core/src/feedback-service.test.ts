@@ -1349,6 +1349,7 @@ test("moderates feedback status visibility lock duplicate and merge with activit
     comments: "leave",
     attachments: "leave"
   });
+  (repository as unknown as { mergeFeedbackData?: undefined }).mergeFeedbackData = undefined;
   const unsupportedMerge = await mergeFeedback(config, {
     feedbackId: target.feedback.id,
     targetFeedbackId: source.feedback.id,
@@ -1388,6 +1389,110 @@ test("moderates feedback status visibility lock duplicate and merge with activit
     votes: "leave",
     comments: "leave",
     attachments: "leave"
+  });
+});
+
+test("merge can copy or move source votes comments and attachment metadata", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const sourceConfig = createConfig({ repository });
+  const targetConfig = createConfig({
+    repository,
+    currentUser: createStaticUserAdapter({
+      id: "target_author",
+      displayName: "Target Author",
+      email: "target@example.com"
+    })
+  });
+  const source = await createFeedback(sourceConfig, { boardSlug: "feedback", title: "Source request" });
+  const target = await createFeedback(targetConfig, { boardSlug: "feedback", title: "Target request" });
+
+  expect(source.ok).toBe(true);
+  expect(target.ok).toBe(true);
+  if (!source.ok || !target.ok) return;
+
+  await voteFeedback(sourceConfig, { feedbackId: source.feedback.id, value: 1 });
+  await createComment(sourceConfig, { feedbackId: source.feedback.id, body: "Move this comment." });
+  await repository.createAttachment({
+    feedbackId: source.feedback.id,
+    fileName: "trace.txt",
+    contentType: "text/plain",
+    objectKey: "feedback/source/trace.txt",
+    byteSize: 42
+  });
+
+  const copied = await mergeFeedback(sourceConfig, {
+    feedbackId: source.feedback.id,
+    targetFeedbackId: target.feedback.id,
+    sourceState: "hide",
+    votes: "copy",
+    comments: "copy",
+    attachments: "copy"
+  });
+
+  expect(copied).toMatchObject({ ok: true, feedback: { visibility: "hidden", mergedIntoId: target.feedback.id } });
+  expect(repository.data.votes.filter((vote) => vote.feedbackId === source.feedback.id)).toHaveLength(1);
+  expect(repository.data.votes.filter((vote) => vote.feedbackId === target.feedback.id)).toHaveLength(1);
+  expect(repository.data.comments.filter((comment) => comment.feedbackId === source.feedback.id)).toHaveLength(1);
+  expect(repository.data.comments.filter((comment) => comment.feedbackId === target.feedback.id)).toHaveLength(1);
+  expect(repository.data.attachments.filter((attachment) => attachment.feedbackId === source.feedback.id)).toHaveLength(1);
+  expect(repository.data.attachments.filter((attachment) => attachment.feedbackId === target.feedback.id)).toHaveLength(1);
+  expect(repository.data.feedback.find((item) => item.id === target.feedback.id)).toMatchObject({
+    upvotes: 1,
+    downvotes: 0,
+    score: 1,
+    commentCount: 1
+  });
+
+  const moveSource = await createFeedback(sourceConfig, { boardSlug: "feedback", title: "Move source" });
+  const moveTarget = await createFeedback(targetConfig, { boardSlug: "feedback", title: "Move target" });
+  expect(moveSource.ok).toBe(true);
+  expect(moveTarget.ok).toBe(true);
+  if (!moveSource.ok || !moveTarget.ok) return;
+
+  await voteFeedback(sourceConfig, { feedbackId: moveSource.feedback.id, value: -1 });
+  await createComment(sourceConfig, { feedbackId: moveSource.feedback.id, body: "Actually move this." });
+  await repository.createAttachment({
+    feedbackId: moveSource.feedback.id,
+    fileName: "movie.mov",
+    contentType: "video/quicktime",
+    objectKey: "feedback/source/movie.mov",
+    byteSize: 123
+  });
+
+  const moved = await mergeFeedback(sourceConfig, {
+    feedbackId: moveSource.feedback.id,
+    targetFeedbackId: moveTarget.feedback.id,
+    sourceState: "lock",
+    votes: "move",
+    comments: "move",
+    attachments: "move"
+  });
+
+  expect(moved.ok && typeof moved.feedback.lockedAt).toBe("string");
+  expect(repository.data.votes.filter((vote) => vote.feedbackId === moveSource.feedback.id)).toHaveLength(0);
+  expect(repository.data.votes.filter((vote) => vote.feedbackId === moveTarget.feedback.id)).toHaveLength(1);
+  expect(repository.data.comments.filter((comment) => comment.feedbackId === moveSource.feedback.id)).toHaveLength(0);
+  expect(repository.data.comments.filter((comment) => comment.feedbackId === moveTarget.feedback.id)).toHaveLength(1);
+  expect(repository.data.attachments.filter((attachment) => attachment.feedbackId === moveSource.feedback.id)).toHaveLength(0);
+  expect(repository.data.attachments.filter((attachment) => attachment.feedbackId === moveTarget.feedback.id)).toHaveLength(1);
+  expect(repository.data.feedback.find((item) => item.id === moveSource.feedback.id)).toMatchObject({
+    upvotes: 0,
+    downvotes: 0,
+    score: 0,
+    commentCount: 0
+  });
+  expect(repository.data.feedback.find((item) => item.id === moveTarget.feedback.id)).toMatchObject({
+    upvotes: 0,
+    downvotes: 1,
+    score: -1,
+    commentCount: 1
+  });
+  expect(repository.data.activity.filter((event) => event.name === "feedback.merged").at(-1)?.metadata).toEqual({
+    targetFeedbackId: moveTarget.feedback.id,
+    sourceState: "lock",
+    votes: "move",
+    comments: "move",
+    attachments: "move"
   });
 });
 

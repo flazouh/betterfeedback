@@ -4,6 +4,7 @@ import type {
   Board,
   CommentRecord,
   FeedbackItem,
+  MergeDataPolicy,
   NotificationPreferenceRecord,
   Status,
   VoteRecord,
@@ -127,6 +128,15 @@ export type FeedbackUpdateRecord = {
   priority?: FeedbackItem["priority"];
 };
 
+export type FeedbackMergeDataRecord = {
+  sourceFeedbackId: string;
+  targetFeedbackId: string;
+  scope?: ScopeRef;
+  votes: MergeDataPolicy;
+  comments: MergeDataPolicy;
+  attachments: MergeDataPolicy;
+};
+
 export type BetterFeedbackRepository = {
   listBoards(query?: BoardListQuery): Promise<Board[]>;
   getBoardBySlug(slug: string, scope?: ScopeRef | null): Promise<Board | null>;
@@ -138,6 +148,7 @@ export type BetterFeedbackRepository = {
   createFeedback(input: FeedbackCreateRecord): Promise<FeedbackItem>;
   listFeedback(query: FeedbackListQuery): Promise<FeedbackItem[]>;
   updateFeedback(input: FeedbackUpdateRecord): Promise<FeedbackItem>;
+  mergeFeedbackData?(input: FeedbackMergeDataRecord): Promise<void>;
   setVote(input: VoteSetRecord): Promise<FeedbackItem>;
   listVotes(query: VoteListQuery): Promise<VoteRecord[]>;
   createComment(input: CommentCreateRecord): Promise<CommentRecord>;

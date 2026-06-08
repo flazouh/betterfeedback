@@ -1452,7 +1452,9 @@ export const mergeFeedback = async (
   const comments = input.comments ?? "leave";
   const attachments = input.attachments ?? "leave";
 
-  if (votes !== "leave" || comments !== "leave" || attachments !== "leave") {
+  const movesMergeData = votes !== "leave" || comments !== "leave" || attachments !== "leave";
+
+  if (movesMergeData && !config.repository.mergeFeedbackData) {
     return {
       ok: false,
       reason: "invalid_merge_policy",
@@ -1466,6 +1468,18 @@ export const mergeFeedback = async (
 
   const sourceState = input.sourceState ?? "soft_delete";
   const now = new Date().toISOString();
+
+  if (movesMergeData) {
+    await config.repository.mergeFeedbackData?.({
+      sourceFeedbackId: resolved.feedback.id,
+      targetFeedbackId: target.id,
+      ...(resolved.scope.scope ? { scope: resolved.scope.scope } : {}),
+      votes,
+      comments,
+      attachments
+    });
+  }
+
   const nextFeedback = await config.repository.updateFeedback({
     feedbackId: resolved.feedback.id,
     mergedIntoId: target.id,

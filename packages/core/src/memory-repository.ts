@@ -20,6 +20,7 @@ import type {
   CommentUpdateRecord,
   FeedbackCreateRecord,
   FeedbackListQuery,
+  FeedbackMergeDataRecord,
   FeedbackUpdateRecord,
   NotificationPreferenceListQuery,
   NotificationPreferenceQuery,
@@ -254,6 +255,106 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
 
     item.updatedAt = now();
     return this.#withResponseState(item, { scope: input.scope });
+  }
+
+  async mergeFeedbackData(input: FeedbackMergeDataRecord): Promise<void> {
+    const source = this.data.feedback.find(
+      (item) => item.id === input.sourceFeedbackId && sameScope(item.scope, input.scope)
+    );
+    const target = this.data.feedback.find(
+      (item) => item.id === input.targetFeedbackId && sameScope(item.scope, input.scope)
+    );
+
+    if (!source || !target) {
+      throw new Error("Feedback item not found");
+    }
+
+    const timestamp = now();
+
+    if (input.votes === "copy" || input.votes === "move") {
+      const sourceVotes = this.data.votes.filter(
+        (vote) => vote.feedbackId === source.id && sameScope(vote.scope, input.scope)
+      );
+
+      for (const vote of sourceVotes) {
+        const targetVote = this.data.votes.find(
+          (candidate) => candidate.feedbackId === target.id && candidate.voterId === vote.voterId
+        );
+
+        if (targetVote) {
+          if (input.votes === "move") {
+            this.data.votes = this.data.votes.filter((candidate) => candidate.id !== vote.id);
+          }
+          continue;
+        }
+
+        if (input.votes === "move") {
+          vote.feedbackId = target.id;
+          vote.updatedAt = timestamp;
+        } else {
+          this.data.votes.push({
+            ...vote,
+            id: `vote_${this.data.votes.length + 1}`,
+            feedbackId: target.id,
+            createdAt: timestamp,
+            updatedAt: timestamp
+          });
+        }
+      }
+
+      this.#refreshVoteCounts(source, input.scope);
+      this.#refreshVoteCounts(target, input.scope);
+    }
+
+    if (input.comments === "copy" || input.comments === "move") {
+      const sourceComments = this.data.comments.filter(
+        (comment) => comment.feedbackId === source.id && sameScope(comment.scope, input.scope)
+      );
+
+      for (const comment of sourceComments) {
+        if (input.comments === "move") {
+          comment.feedbackId = target.id;
+          comment.updatedAt = timestamp;
+        } else {
+          this.#commentSequence += 1;
+          this.data.comments.push({
+            ...comment,
+            id: `comment_${this.#commentSequence}`,
+            feedbackId: target.id,
+            createdAt: timestamp,
+            updatedAt: timestamp
+          });
+        }
+      }
+
+      source.commentCount = this.#visibleCommentCount(source.id, input.scope);
+      target.commentCount = this.#visibleCommentCount(target.id, input.scope);
+    }
+
+    if (input.attachments === "copy" || input.attachments === "move") {
+      const sourceAttachments = this.data.attachments.filter(
+        (attachment) => attachment.feedbackId === source.id && sameScope(attachment.scope, input.scope)
+      );
+
+      for (const attachment of sourceAttachments) {
+        if (input.attachments === "move") {
+          attachment.feedbackId = target.id;
+          attachment.updatedAt = timestamp;
+        } else {
+          this.#attachmentSequence += 1;
+          this.data.attachments.push({
+            ...attachment,
+            id: `attachment_${this.#attachmentSequence}`,
+            feedbackId: target.id,
+            createdAt: timestamp,
+            updatedAt: timestamp
+          });
+        }
+      }
+    }
+
+    source.updatedAt = timestamp;
+    target.updatedAt = timestamp;
   }
 
   async setVote(input: VoteSetRecord): Promise<FeedbackItem> {
@@ -583,6 +684,15 @@ export class InMemoryBetterFeedbackRepository implements BetterFeedbackRepositor
         comment.visibility === "visible" &&
         sameScope(comment.scope, scope)
     ).length;
+  }
+
+  #refreshVoteCounts(item: FeedbackItem, scope?: ScopeRef): void {
+    const itemVotes = this.data.votes.filter(
+      (vote) => vote.feedbackId === item.id && sameScope(vote.scope, scope)
+    );
+    item.upvotes = itemVotes.filter((vote) => vote.value === 1).length;
+    item.downvotes = itemVotes.filter((vote) => vote.value === -1).length;
+    item.score = item.upvotes - item.downvotes;
   }
 
   #withResponseState(
