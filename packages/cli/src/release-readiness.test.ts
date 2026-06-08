@@ -25,7 +25,17 @@ test("quickstart documents the first generated proof path", () => {
   expect(quickstart).toContain("BetterFeedbackWidget");
   expect(quickstart).toContain("BetterFeedbackModerationPanel");
   expect(quickstart).toContain("bunx betterfeedback@latest doctor");
+  expect(quickstart).toContain("bun run test:browser:all");
   expect(quickstart).toContain("betterfeedback upgrade --apply");
+});
+
+test("README documents the browser proof gate separately from fast checks", () => {
+  const readme = read("README.md");
+
+  expect(readme).toContain("bun run --filter @betterfeedback/example-next-prisma-shadcn test:browser");
+  expect(readme).toContain("bun run --filter @betterfeedback/example-next-private-reports test:browser");
+  expect(readme).toContain("bun run test:browser:all");
+  expect(readme).toContain("Chromium desktop and mobile viewports");
 });
 
 test("install docs keep the route handler contract aligned", () => {

@@ -162,6 +162,15 @@ It exercises submit, vote, downvote, clear vote, comment, pending and locked sta
 preferences, attachment-disabled errors, moderator status changes, hide/show, lock/unlock, soft
 delete, duplicate marking, and explicit merge with disabled copy/move data-policy choices.
 
+Run the full browser proof before release or after UI-affecting changes:
+
+```bash
+bun run test:browser:all
+```
+
+That covers the public feedback board and private reports examples in Chromium desktop and mobile
+viewports.
+
 ## Upgrade Rule
 
 Generated files become app-owned. BetterFeedback upgrades are additive: `betterfeedback upgrade`

@@ -119,7 +119,7 @@ Next.js private reports proof path:
 ```bash
 bun run --filter @betterfeedback/example-next-private-reports dev
 bun run --filter @betterfeedback/example-next-private-reports doctor
-bun test examples/next-private-reports/src
+bun run --filter @betterfeedback/example-next-private-reports test:browser
 ```
 
 The private reports example uses the same app-owned Next.js, React, Prisma, and shadcn install surface, but configures the board for author-only report visibility with a separate moderator triage path.
@@ -142,3 +142,5 @@ bun run check
 ```
 
 `bun run check` runs typecheck, tests, package builds, publint, and example builds.
+Run `bun run test:browser:all` before release or after UI-affecting changes to exercise the
+Next.js feedback board and private reports examples in Chromium desktop and mobile viewports.
