@@ -32,6 +32,10 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await userItem.locator(".feedback-widget__comment-form").getByRole("button", { name: "Comment" }).click();
   await expect(page.getByText("Browser comment is visible.")).toBeVisible();
 
+  await userItem.getByRole("button", { name: `Mute email updates for ${title}` }).click();
+  await expect(userItem.getByRole("button", { name: `Resume email updates for ${title}` })).toBeVisible();
+  await expect(userItem.getByText("Email muted", { exact: true })).toBeVisible();
+
   await page.getByRole("button", { name: "Refresh" }).click();
   const browserItem = page.locator("article.admin-item").filter({ has: page.getByRole("heading", { name: title }) });
 

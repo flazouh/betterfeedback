@@ -15,6 +15,8 @@ export const BetterFeedbackWidget = () => {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [commentBodies, setCommentBodies] = useState<Record<string, string>>({});
+  const [emailPreferences, setEmailPreferences] = useState<Record<string, boolean>>({});
+  const [savingPreferences, setSavingPreferences] = useState<Record<string, boolean>>({});
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -42,6 +44,20 @@ export const BetterFeedbackWidget = () => {
 
     if (ok) {
       setCommentBodies((current) => ({ ...current, [feedbackId]: "" }));
+    }
+  };
+
+  const onPreferenceToggle = async (feedbackId: string, enabled: boolean) => {
+    setSavingPreferences((current) => ({ ...current, [feedbackId]: true }));
+    const ok = await state.setNotificationPreference({
+      feedbackId,
+      channel: "email",
+      enabled
+    });
+    setSavingPreferences((current) => ({ ...current, [feedbackId]: false }));
+
+    if (ok) {
+      setEmailPreferences((current) => ({ ...current, [feedbackId]: enabled }));
     }
   };
 
@@ -137,6 +153,28 @@ export const BetterFeedbackWidget = () => {
                       <span>{item.author?.displayName ?? "Anonymous"}</span>
                       <span>{item.commentCount} comments</span>
                       {item.lockedAt ? <span>Locked</span> : null}
+                    </div>
+
+                    <div className="feedback-widget__toolbar">
+                      <Button
+                        type="button"
+                        variant={emailPreferences[item.id] === false ? "secondary" : "outline"}
+                        size="sm"
+                        aria-pressed={emailPreferences[item.id] === false}
+                        aria-label={
+                          emailPreferences[item.id] === false
+                            ? `Resume email updates for ${item.title}`
+                            : `Mute email updates for ${item.title}`
+                        }
+                        disabled={savingPreferences[item.id] === true}
+                        onClick={() => void onPreferenceToggle(item.id, emailPreferences[item.id] === false)}
+                      >
+                        {savingPreferences[item.id] === true
+                          ? "Saving..."
+                          : emailPreferences[item.id] === false
+                          ? "Email muted"
+                          : "Email updates"}
+                      </Button>
                     </div>
 
                     <div className="feedback-widget__comments" aria-label={`Comments for ${item.title}`}>

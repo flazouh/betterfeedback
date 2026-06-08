@@ -462,6 +462,12 @@ h1 {
   font-size: 12px;
 }
 
+.feedback-widget__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .feedback-widget__comments {
   gap: 6px;
   padding-top: 4px;

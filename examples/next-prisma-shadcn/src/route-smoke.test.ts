@@ -43,6 +43,10 @@ test("Next example route handlers cover user and moderation feedback flows", asy
 
   const commented = await PUT(request("PUT", { feedbackId, body: "Confirmed in the example smoke test." }));
   const commentedBody = await commented.json();
+  const muted = await PATCH(
+    request("PATCH", { notificationPreference: true, feedbackId, channel: "email", enabled: false })
+  );
+  const mutedBody = await muted.json();
   const statusChanged = await PATCH(request("PATCH", { feedbackId, statusId: "status_planned" }));
   const statusChangedBody = await statusChanged.json();
   const hidden = await PATCH(request("PATCH", { feedbackId, action: "hide" }));
@@ -53,6 +57,11 @@ test("Next example route handlers cover user and moderation feedback flows", asy
   expect(commentedBody.data.comment).toMatchObject({
     feedbackId,
     body: "Confirmed in the example smoke test."
+  });
+  expect(muted.status).toBe(200);
+  expect(mutedBody).toMatchObject({
+    ok: true,
+    data: { preference: { feedbackId, channel: "email", enabled: false } }
   });
   expect(statusChanged.status).toBe(200);
   expect(statusChangedBody).toMatchObject({

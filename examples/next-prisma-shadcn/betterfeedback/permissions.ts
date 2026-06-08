@@ -8,7 +8,8 @@ const allowedActions = new Set([
   "feedback.comment",
   "feedback.moderate",
   "feedback.merge",
-  "feedback.delete"
+  "feedback.delete",
+  "notification.manage"
 ]);
 
 export const can: PermissionAdapter = async (user, action) => {
