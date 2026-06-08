@@ -17,6 +17,11 @@ The runtime uses an in-memory repository seeded with feedback and moderation cap
 can run without a Postgres service. The Prisma schema and migration artifacts are still present
 because they are the app-owned database handoff for production installs.
 
+The page exercises the user loop: submit feedback, view scoped feedback, upvote, downvote, clear a
+vote, comment, and see semantic status labels. The moderator panel exposes status changes,
+hide/show, lock/unlock, soft delete, duplicate marking, and merge choices with explicit comment,
+vote, and attachment policies.
+
 Run it:
 
 ```bash
@@ -29,10 +34,20 @@ Check the install:
 bun run --filter @betterfeedback/example-next-prisma-shadcn doctor
 ```
 
+A healthy example currently reports two intentional warnings: rate limits are permissive and
+notifications are disabled. Those are the host-owned production glue points this example leaves
+visible.
+
 Build it:
 
 ```bash
 bun run --filter @betterfeedback/example-next-prisma-shadcn build
+```
+
+Run the route smoke tests:
+
+```bash
+bun test examples/next-prisma-shadcn/src/route-smoke.test.ts
 ```
 
 For the full production install path, see [../../docs/install/next-prisma-shadcn.md](../../docs/install/next-prisma-shadcn.md).

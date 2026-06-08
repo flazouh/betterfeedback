@@ -34,6 +34,7 @@ bunx betterfeedback@latest doctor
 - `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql`
 - `betterfeedback/config.ts`
 - `betterfeedback/current-user.ts`
+- `betterfeedback/notifications.ts`
 - `betterfeedback/permissions.ts`
 - `betterfeedback/rate-limit.ts`
 - `betterfeedback/repository.ts`
@@ -84,6 +85,17 @@ See [docs/upgrades.md](docs/upgrades.md).
 See [docs/uninstall.md](docs/uninstall.md).
 
 ## Demo
+
+Next.js + Prisma + shadcn proof path:
+
+```bash
+bun run --filter @betterfeedback/example-next-prisma-shadcn dev
+bun run --filter @betterfeedback/example-next-prisma-shadcn doctor
+```
+
+The Next.js proof app exercises the install surface, user loop, and moderator loop: submit feedback, view scoped feedback, upvote, downvote, clear a vote, comment, see semantic status labels, change status, hide, lock, soft delete, mark duplicates, and merge feedback with explicit policies.
+
+React headless demo:
 
 ```bash
 bun run --filter @betterfeedback/example-react-headless dev
