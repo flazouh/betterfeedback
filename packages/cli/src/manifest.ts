@@ -94,6 +94,21 @@ export type ManifestReadResult =
   | { ok: false; reason: "missing"; path: string }
   | { ok: false; reason: "invalid"; path: string; detail: string };
 
+export type GeneratedFileStatus = {
+  path: string;
+  owner: "betterfeedback" | "app";
+  kind: string;
+  exists: boolean;
+  edited: boolean;
+};
+
+export type GeneratedFileStatusReport = {
+  files: GeneratedFileStatus[];
+  present: string[];
+  missing: string[];
+  edited: string[];
+};
+
 export const manifestPath = (cwd: string): string => join(cwd, ".betterfeedback", "manifest.json");
 
 const promptFiles = [
@@ -2141,6 +2156,32 @@ export const readManifest = (cwd: string): ManifestReadResult => {
       detail: error instanceof Error ? error.message : String(error)
     };
   }
+};
+
+export const getGeneratedFileStatus = (
+  cwd: string,
+  manifest: BetterFeedbackManifest
+): GeneratedFileStatusReport => {
+  const files = manifest.generatedFiles.map((file): GeneratedFileStatus => {
+    const absolutePath = join(cwd, file.path);
+    const exists = existsSync(absolutePath);
+    const edited = Boolean(exists && file.hash && hashContent(readFileSync(absolutePath, "utf8")) !== file.hash);
+
+    return {
+      path: file.path,
+      owner: file.owner,
+      kind: file.kind,
+      exists,
+      edited
+    };
+  });
+
+  return {
+    files,
+    present: files.filter((file) => file.exists).map((file) => file.path),
+    missing: files.filter((file) => !file.exists).map((file) => file.path),
+    edited: files.filter((file) => file.edited).map((file) => file.path)
+  };
 };
 
 export const writeInitialManifest = (options: InitOptions): InitResult => {

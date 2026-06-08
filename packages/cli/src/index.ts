@@ -16,7 +16,7 @@ import {
 import { renderBox, renderChecks, renderPill, summarizeChecks, type CheckResult } from "./render";
 import { createTheme, type ColorMode } from "./theme";
 import { runDoctorChecks } from "./doctor";
-import { planUninstall, readManifest, upgradeManifest, writeInitialManifest } from "./manifest";
+import { getGeneratedFileStatus, planUninstall, readManifest, upgradeManifest, writeInitialManifest } from "./manifest";
 
 export type BetterFeedbackCliCommand = "init" | "doctor" | "status" | "upgrade" | "uninstall" | "export" | "import";
 
@@ -382,6 +382,7 @@ ${detail}
   }
 
   const manifest = result.manifest;
+  const fileStatus = getGeneratedFileStatus(cwd, manifest);
   return {
     exitCode: 0,
     stdout: `${theme.brand("BetterFeedback Status")} ${theme.dim(`v${version}`)}
@@ -391,6 +392,16 @@ ${renderBox("Ownership", [
   `${renderPill(theme, "mode", manifest.mode)}   ${renderPill(theme, "schema", manifest.schemaPrefix)}`,
   `${renderPill(theme, "features", manifest.features.length)}   ${renderPill(theme, "prompts", manifest.prompts.length)}   ${renderPill(theme, "files", manifest.generatedFiles.length)}`,
   "Generated files are app-owned after init."
+])}
+
+${renderBox("Generated files", [
+  `${renderPill(theme, "present", fileStatus.present.length)}   ${renderPill(theme, "missing", fileStatus.missing.length)}   ${renderPill(theme, "edited", fileStatus.edited.length)}`,
+  fileStatus.missing.length > 0
+    ? `Missing: ${fileStatus.missing.join(", ")}`
+    : "All manifest-tracked files are present.",
+  fileStatus.edited.length > 0
+    ? `Edited: ${fileStatus.edited.join(", ")}`
+    : "No manifest-hash drift detected."
 ])}
 
 ${theme.heading("Mode:")} ${manifest.mode}
@@ -442,6 +453,7 @@ const runStatus = (
         ok: true,
         path: result.path,
         manifest: result.manifest,
+        generatedFiles: getGeneratedFileStatus(cwd, result.manifest),
         summary: {
           mode: result.manifest.mode,
           schemaPrefix: result.manifest.schemaPrefix,

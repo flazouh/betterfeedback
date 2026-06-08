@@ -7,6 +7,19 @@ import { cliCommands, runCli, terminalUiPrinciples } from "./index";
 
 const parseJson = (stdout: string) => JSON.parse(stdout) as Record<string, unknown>;
 
+type StatusGeneratedFilesJson = {
+  present: string[];
+  missing: string[];
+  edited: string[];
+  files: Array<{
+    path: string;
+    owner: string;
+    kind: string;
+    exists: boolean;
+    edited: boolean;
+  }>;
+};
+
 test("declares the initial CLI commands", () => {
   expect(cliCommands).toEqual(["init", "doctor", "status", "upgrade", "uninstall", "export", "import"]);
 });
@@ -304,15 +317,30 @@ test("status reads initialized manifest", () => {
   const result = runCli(["bun", "betterfeedback", "status", "--no-color"], cwd);
 
   expect(result.exitCode).toBe(0);
+  expect(result.stdout).toContain("Generated files");
+  expect(result.stdout).toContain("All manifest-tracked files are present.");
+  expect(result.stdout).toContain("No manifest-hash drift detected.");
   expect(result.stdout).toContain("Mode: single-scope");
   expect(result.stdout).toContain("Schema prefix: betterfeedback_");
   expect(result.stdout).toContain("Agent handoff");
   expect(result.stdout).toContain(".betterfeedback/prompts/current-user-adapter.md");
 });
 
+test("status reports edited generated files", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+  writeFileSync(join(cwd, "betterfeedback/permissions.ts"), "export const can = async () => ({ allow: true });\n");
+
+  const result = runCli(["bun", "betterfeedback", "status", "--no-color"], cwd);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toContain("Edited: betterfeedback/permissions.ts");
+});
+
 test("status renders JSON", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
   runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+  writeFileSync(join(cwd, "betterfeedback/permissions.ts"), "export const can = async () => ({ allow: true });\n");
 
   const result = runCli(["bun", "betterfeedback", "status", "--json"], cwd);
   const body = parseJson(result.stdout);
@@ -327,6 +355,17 @@ test("status renders JSON", () => {
       mode: "single-scope",
       schemaPrefix: "betterfeedback_"
     }
+  });
+  const generatedFiles = body.generatedFiles as StatusGeneratedFilesJson;
+  expect(generatedFiles.present).toContain("betterfeedback/permissions.ts");
+  expect(generatedFiles.missing).toEqual([]);
+  expect(generatedFiles.edited).toContain("betterfeedback/permissions.ts");
+  expect(generatedFiles.files).toContainEqual({
+    path: "betterfeedback/permissions.ts",
+    owner: "app",
+    kind: "permission-adapter",
+    exists: true,
+    edited: true
   });
 });
 
