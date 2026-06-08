@@ -18,6 +18,7 @@ import type {
   ModerateFeedbackAction,
   NotificationPreferencePayload,
   FeedbackVotePayload,
+  UserSnapshot,
   VotePresentation,
   VoteValue
 } from "@betterfeedback/core";
@@ -426,6 +427,11 @@ export type MergePolicyOption = {
   disabled?: boolean;
 };
 
+export type AdminUserSnapshotDisplay = {
+  primary: string;
+  secondary?: string;
+};
+
 export const supportedMergePolicyOptions: readonly MergePolicyOption[] = [
   {
     value: "leave",
@@ -445,6 +451,41 @@ export const supportedMergePolicyOptions: readonly MergePolicyOption[] = [
     disabled: true
   }
 ] as const;
+
+const formatCustomerMetadata = (customer: Record<string, unknown>): string | undefined => {
+  const entries = Object.entries(customer);
+
+  if (entries.length === 0) {
+    return undefined;
+  }
+
+  return entries
+    .slice(0, 3)
+    .map(([key, value]) => {
+      if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+        return `${key}: ${String(value)}`;
+      }
+
+      return `${key}: ${JSON.stringify(value)}`;
+    })
+    .join(" | ");
+};
+
+export const formatAdminUserSnapshot = (
+  snapshot: UserSnapshot | undefined,
+  fallbackId: string
+): AdminUserSnapshotDisplay => {
+  const primary = snapshot?.displayName || snapshot?.email || fallbackId;
+  const details = [
+    snapshot?.email && snapshot.email !== primary ? snapshot.email : undefined,
+    snapshot?.customer ? formatCustomerMetadata(snapshot.customer) : undefined
+  ].filter((detail): detail is string => Boolean(detail));
+
+  return {
+    primary,
+    ...(details.length > 0 ? { secondary: details.join(" | ") } : {})
+  };
+};
 
 export const formatFeedbackError = (error: BetterFeedbackApiError): FeedbackErrorDisplay => {
   switch (error.state) {

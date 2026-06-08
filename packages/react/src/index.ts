@@ -16,11 +16,13 @@ export type {
   FeedbackVisibilityDisplay,
   FeedbackErrorDisplay,
   FeedbackSubmitState,
+  AdminUserSnapshotDisplay,
   MergePolicyOption,
   VotePresentationDisplay
 } from "./client";
 export {
   createBetterFeedbackClient,
+  formatAdminUserSnapshot,
   formatFeedbackError,
   formatFeedbackVisibility,
   formatVotePresentation,

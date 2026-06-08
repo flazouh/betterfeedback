@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatFeedbackError, supportedMergePolicyOptions, useBetterFeedback } from "@betterfeedback/react";
+import { formatAdminUserSnapshot, formatFeedbackError, supportedMergePolicyOptions, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -114,12 +114,16 @@ export const BetterFeedbackModerationPanel = () => {
                     </dl>
                     {(state.votesByFeedbackId[item.id] ?? []).length > 0 ? (
                       <div className="admin-item__voters" aria-label={`Voters for ${item.title}`}>
-                        {(state.votesByFeedbackId[item.id] ?? []).map((vote) => (
-                          <span key={vote.id}>
-                            {vote.value === 1 ? "Upvote" : "Downvote"} by{" "}
-                            {vote.voter?.displayName ?? vote.voterId}
-                          </span>
-                        ))}
+                        {(state.votesByFeedbackId[item.id] ?? []).map((vote) => {
+                          const voter = formatAdminUserSnapshot(vote.voter, vote.voterId);
+
+                          return (
+                            <span key={vote.id}>
+                              {vote.value === 1 ? "Upvote" : "Downvote"} by {voter.primary}
+                              {voter.secondary ? " (" + voter.secondary + ")" : ""}
+                            </span>
+                          );
+                        })}
                       </div>
                     ) : (
                       <p className="admin-item__muted">No votes yet.</p>

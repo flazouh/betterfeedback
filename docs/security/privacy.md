@@ -33,6 +33,10 @@ Runtime API responses use a separate public allowlist. By default, normal user-f
 payloads. Moderator responses, audit records, notifications, and exports still follow their own
 permission and redaction boundaries.
 
+Generated moderation UI may render voter email and compact customer metadata when those fields are
+present in moderator-only snapshots. Normal user-facing UI continues to use the public snapshot
+allowlist.
+
 ```ts
 export const betterFeedbackConfig = {
   // ...

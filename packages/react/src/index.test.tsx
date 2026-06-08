@@ -7,6 +7,7 @@ import {
   FeedbackWidget,
   betterFeedbackReact,
   createBetterFeedbackClient,
+  formatAdminUserSnapshot,
   formatFeedbackError,
   formatFeedbackVisibility,
   formatVotePresentation,
@@ -984,6 +985,24 @@ test("declares supported merge policies for admin UI", () => {
       disabled: true
     }
   ]);
+});
+
+test("formats admin user snapshots with permitted voter context", () => {
+  expect(
+    formatAdminUserSnapshot(
+      {
+        id: "user_1",
+        displayName: "Ada",
+        email: "ada@example.com",
+        customer: { plan: "enterprise", seats: 42 }
+      },
+      "user_1"
+    )
+  ).toEqual({
+    primary: "Ada",
+    secondary: "ada@example.com | plan: enterprise | seats: 42"
+  });
+  expect(formatAdminUserSnapshot(undefined, "user_2")).toEqual({ primary: "user_2" });
 });
 
 test("starter widget renders typed load failures", async () => {
