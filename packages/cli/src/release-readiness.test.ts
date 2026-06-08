@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { cliCommands } from "./index";
 
 const root = join(import.meta.dir, "../../..");
 const read = (path: string): string => readFileSync(join(root, path), "utf8");
@@ -46,6 +47,17 @@ test("install docs keep the route handler contract aligned", () => {
   }
 
   expect(install).toContain("re-exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, and `runtime`");
+});
+
+test("README keeps the CLI command list aligned", () => {
+  const readme = read("README.md");
+
+  for (const command of cliCommands) {
+    expect(readme).toContain(`betterfeedback ${command}`);
+  }
+
+  expect(readme).toContain("betterfeedback <command> [directory] --json");
+  expect(readme).toContain("Use `--json` with any command");
 });
 
 test("docs keep generated fallback UI inventory aligned", () => {

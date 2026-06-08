@@ -82,7 +82,10 @@ betterfeedback status [directory]
 betterfeedback upgrade [directory]
 betterfeedback upgrade [directory] --apply
 betterfeedback uninstall [directory]
-betterfeedback doctor [directory] --json
+betterfeedback export --data ./betterfeedback-data.json --out ./betterfeedback-export.json
+betterfeedback import --file ./betterfeedback-export.json
+betterfeedback import --csv ./feedback.csv --existing ./betterfeedback-data.json
+betterfeedback <command> [directory] --json
 ```
 
 Use `betterfeedback init --mode scoped --schema-prefix acme_feedback_` when feedback must be
@@ -92,7 +95,7 @@ isolated by tenant, workspace, project, or team from the first generated migrati
 
 `uninstall` is also a dry run. It inventories tracked files and manual cleanup steps without deleting app-owned code, database tables, dependencies, or routes.
 
-Use `--json` with `init`, `doctor`, `status`, `upgrade`, or `uninstall` when a coding agent or CI job needs structured output.
+Use `--json` with any command when a coding agent or CI job needs structured output.
 
 See [docs/install/upgrade.md](docs/install/upgrade.md) and [docs/upgrades.md](docs/upgrades.md).
 See [docs/install/uninstall.md](docs/install/uninstall.md) and [docs/uninstall.md](docs/uninstall.md).
