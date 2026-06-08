@@ -41,6 +41,34 @@ test("Next example route handlers cover user and moderation feedback flows", asy
     data: { feedback: { id: feedbackId, upvotes: 0, downvotes: 0, score: 0, currentUserVote: null } }
   });
 
+  const downvoted = await PATCH(request("PATCH", { feedbackId, value: -1 }));
+  const downvotedBody = await downvoted.json();
+  const moderationList = await GET(
+    new Request("http://betterfeedback.test/api/betterfeedback/feedback?moderation=1")
+  );
+  const moderationListBody = await moderationList.json();
+
+  expect(downvoted.status).toBe(200);
+  expect(downvotedBody).toMatchObject({
+    ok: true,
+    data: { feedback: { id: feedbackId, upvotes: 0, downvotes: 1, score: -1, currentUserVote: -1 } }
+  });
+  expect(moderationList.status).toBe(200);
+  expect(moderationListBody).toMatchObject({
+    ok: true,
+    data: {
+      votesByFeedbackId: {
+        [feedbackId]: [
+          {
+            voterId: "demo-founder",
+            value: -1,
+            voter: { displayName: "Demo Founder", email: "founder@example.com" }
+          }
+        ]
+      }
+    }
+  });
+
   const commented = await PUT(request("PUT", { feedbackId, body: "Confirmed in the example smoke test." }));
   const commentedBody = await commented.json();
   const muted = await PATCH(

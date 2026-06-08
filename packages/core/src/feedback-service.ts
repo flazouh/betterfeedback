@@ -20,6 +20,7 @@ import type {
   ModerateFeedbackInput,
   NotificationPreferenceRecord,
   SetNotificationPreferenceInput,
+  VoteRecord,
   VoteFeedbackInput
 } from "./domain";
 import type { PermissionAction, PermissionEvaluation, PermissionResource } from "./permissions";
@@ -86,7 +87,7 @@ export type GetBoardResult =
     >;
 
 export type ListFeedbackResult =
-  | { ok: true; feedback: FeedbackItem[] }
+  | { ok: true; feedback: FeedbackItem[]; votesByFeedbackId?: Record<string, VoteRecord[]> }
   | Extract<
       FeedbackServiceFailure,
       { reason: "board_not_found" | "current_user_required" | "scope_resolution_failed" | "permission_denied" }
@@ -651,9 +652,29 @@ export const listFeedback = async (
     ...(scope.scope ? { scope: scope.scope } : {})
   });
 
+  if (!input.includeModerated) {
+    return {
+      ok: true,
+      feedback: feedback.filter((item) => shouldListFeedbackForUser(board, item, user))
+    };
+  }
+
+  const votesByFeedbackId = Object.fromEntries(
+    await Promise.all(
+      feedback.map(async (item) => [
+        item.id,
+        await config.repository.listVotes({
+          feedbackId: item.id,
+          ...(scope.scope ? { scope: scope.scope } : {})
+        })
+      ])
+    )
+  );
+
   return {
     ok: true,
-    feedback: input.includeModerated ? feedback : feedback.filter((item) => shouldListFeedbackForUser(board, item, user))
+    feedback,
+    votesByFeedbackId
   };
 };
 

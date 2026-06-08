@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { AttachmentRecord, BetterFeedbackApiError, Board, CommentRecord, FeedbackItem } from "@betterfeedback/core";
+import type {
+  AttachmentRecord,
+  BetterFeedbackApiError,
+  Board,
+  CommentRecord,
+  FeedbackItem,
+  VoteRecord
+} from "@betterfeedback/core";
 import type {
   BetterFeedbackAttachmentRequest,
   BetterFeedbackClient,
@@ -31,6 +38,7 @@ export type UseBetterFeedbackState = {
   error: BetterFeedbackApiError | null;
   commentsByFeedbackId: Record<string, CommentRecord[]>;
   attachmentsByFeedbackId: Record<string, AttachmentRecord[]>;
+  votesByFeedbackId: Record<string, VoteRecord[]>;
   refresh(): Promise<void>;
   loadBoards(): Promise<void>;
   loadBoard(boardSlug: string): Promise<Board | null>;
@@ -61,6 +69,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
   const [error, setError] = useState<BetterFeedbackApiError | null>(null);
   const [commentsByFeedbackId, setCommentsByFeedbackId] = useState<Record<string, CommentRecord[]>>({});
   const [attachmentsByFeedbackId, setAttachmentsByFeedbackId] = useState<Record<string, AttachmentRecord[]>>({});
+  const [votesByFeedbackId, setVotesByFeedbackId] = useState<Record<string, VoteRecord[]>>({});
 
   const loadBoards = useCallback(async () => {
     const result = await client.listBoards();
@@ -111,6 +120,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     if (feedbackResult.ok) {
       const sorted = sortFeedbackForDisplay(feedbackResult.data.feedback);
       setFeedback(sorted);
+      setVotesByFeedbackId(feedbackResult.data.votesByFeedbackId ?? {});
 
       const nextComments: Record<string, CommentRecord[]> = {};
       const nextAttachments: Record<string, AttachmentRecord[]> = {};
@@ -374,6 +384,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     error,
     commentsByFeedbackId,
     attachmentsByFeedbackId,
+    votesByFeedbackId,
     refresh,
     loadBoards,
     loadBoard,

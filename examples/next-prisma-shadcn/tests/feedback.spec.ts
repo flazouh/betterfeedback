@@ -49,6 +49,7 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   const browserItem = page.locator("article.admin-item").filter({ has: page.getByRole("heading", { name: title }) });
 
   await expect(browserItem).toBeVisible();
+  await expect(browserItem.getByText("Downvote by Demo Founder")).toBeVisible();
   await browserItem.getByLabel("Status").selectOption("status_shipped");
   await expect(browserItem.locator("dd").filter({ hasText: "Shipped" })).toBeVisible();
 

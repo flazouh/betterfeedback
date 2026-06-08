@@ -19,6 +19,7 @@ import type {
   ModerateFeedbackInput,
   NotificationPreferenceRecord,
   SetNotificationPreferenceInput,
+  VoteRecord,
   VoteFeedbackInput
 } from "./domain";
 import type {
@@ -133,6 +134,7 @@ export type BetterFeedbackApiResponse<T> = BetterFeedbackApiSuccess<T> | BetterF
 
 export type FeedbackListPayload = {
   feedback: FeedbackItem[];
+  votesByFeedbackId?: Record<string, VoteRecord[]>;
 };
 
 export type BoardListPayload = {
@@ -313,7 +315,15 @@ export const mapCreateFeedbackResult = (
 export const mapListFeedbackResult = (
   result: ListFeedbackResult
 ): BetterFeedbackApiResponse<FeedbackListPayload> =>
-  result.ok ? { ok: true, data: { feedback: result.feedback } } : mapFeedbackFailure(result);
+  result.ok
+    ? {
+        ok: true,
+        data: {
+          feedback: result.feedback,
+          ...(result.votesByFeedbackId ? { votesByFeedbackId: result.votesByFeedbackId } : {})
+        }
+      }
+    : mapFeedbackFailure(result);
 
 export const mapListBoardsResult = (
   result: ListBoardsResult

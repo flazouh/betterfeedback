@@ -104,6 +104,18 @@ export const BetterFeedbackModerationPanel = () => {
                         <dd>{statuses.find((status) => status.id === item.statusId)?.label ?? item.statusId}</dd>
                       </div>
                     </dl>
+                    {(state.votesByFeedbackId[item.id] ?? []).length > 0 ? (
+                      <div className="admin-item__voters" aria-label={`Voters for ${item.title}`}>
+                        {(state.votesByFeedbackId[item.id] ?? []).map((vote) => (
+                          <span key={vote.id}>
+                            {vote.value === 1 ? "Upvote" : "Downvote"} by{" "}
+                            {vote.voter?.displayName ?? vote.voterId}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="admin-item__muted">No votes yet.</p>
+                    )}
                   </div>
 
                   <div className="admin-item__controls">
