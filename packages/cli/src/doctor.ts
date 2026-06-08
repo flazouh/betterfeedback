@@ -95,6 +95,22 @@ const readComponentsJson = (cwd: string): ComponentsJson | null => {
   return JSON.parse(body) as ComponentsJson;
 };
 
+const aliasToRelativePath = (alias: string): string | null => {
+  if (alias.startsWith("@/")) return alias.slice(2);
+  if (alias.startsWith("~/")) return alias.slice(2);
+  if (alias.startsWith("./")) return alias.slice(2);
+  if (alias.startsWith("/")) return alias.slice(1);
+  return null;
+};
+
+const fileExistsWithTypeScriptExtension = (cwd: string, relativePath: string): boolean => {
+  const candidates = relativePath.match(/\.[cm]?[tj]sx?$/)
+    ? [relativePath]
+    : [`${relativePath}.tsx`, `${relativePath}.ts`, `${relativePath}/index.tsx`, `${relativePath}/index.ts`];
+
+  return candidates.some((candidate) => existsSync(join(cwd, candidate)));
+};
+
 const routeExportsName = (body: string, name: string): boolean => {
   const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const statementBoundary = "(?:^|[;\\n])\\s*";
@@ -233,6 +249,45 @@ const shadcnChecks = (cwd: string): CheckResult[] => {
       message: "component aliases are incomplete",
       fix: "Complete components.json aliases so generated UI can import local Button, Card, Badge, and cn utilities."
     });
+  }
+
+  if (typeof aliases?.ui === "string" && typeof aliases.utils === "string") {
+    const uiRoot = aliasToRelativePath(aliases.ui);
+    const utilsPath = aliasToRelativePath(aliases.utils);
+
+    if (uiRoot && utilsPath) {
+      const required = [
+        { name: "Button", path: `${uiRoot}/button` },
+        { name: "Card", path: `${uiRoot}/card` },
+        { name: "Badge", path: `${uiRoot}/badge` },
+        { name: "cn", path: utilsPath }
+      ];
+      const missing = required.filter((item) => !fileExistsWithTypeScriptExtension(cwd, item.path));
+
+      if (missing.length === 0) {
+        checks.push({
+          status: "pass",
+          label: "shadcn primitives",
+          message: "local Button Card Badge and cn files detected"
+        });
+      } else {
+        checks.push({
+          status: "warn",
+          label: "shadcn primitives",
+          message: "local shadcn primitive files are incomplete",
+          detail: missing.map((item) => `${item.name}: ${item.path}`).join(", "),
+          fix: "Add the missing local shadcn primitive files or keep BetterFeedback using its generated fallback primitives."
+        });
+      }
+    } else {
+      checks.push({
+        status: "warn",
+        label: "shadcn primitives",
+        message: "shadcn aliases cannot be resolved to local files",
+        detail: `${aliases.ui}, ${aliases.utils}`,
+        fix: "Use local file aliases such as @/components/ui and @/lib/utils, or adapt generated imports manually."
+      });
+    }
   }
 
   return checks;

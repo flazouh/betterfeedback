@@ -18,7 +18,7 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     command: "doctor",
     ok: true,
     summary: {
-      pass: 31,
+      pass: 32,
       warn: 0,
       fail: 0
     }
@@ -27,6 +27,11 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     status: "pass",
     label: "shadcn icons",
     message: "lucide icon library detected"
+  });
+  expect(doctorBody.checks).toContainEqual({
+    status: "pass",
+    label: "shadcn primitives",
+    message: "local Button Card Badge and cn files detected"
   });
   expect(doctorBody.checks).toContainEqual({
     status: "pass",

@@ -207,6 +207,55 @@ select {
   height: 40px;
 }
 
+.bf-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  gap: 4px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.333;
+}
+
+.bf-badge--variant-default {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.bf-badge--variant-secondary {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+.bf-badge--variant-destructive {
+  background: var(--destructive);
+  color: var(--destructive-foreground);
+}
+
+.bf-badge--variant-outline {
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+.bf-badge--variant-ghost {
+  color: var(--foreground);
+}
+
+.bf-badge--variant-link {
+  color: var(--primary);
+  text-underline-offset: 4px;
+}
+
+.bf-badge--variant-link:hover {
+  text-decoration: underline;
+}
+
 .bf-card {
   display: flex;
   flex-direction: column;

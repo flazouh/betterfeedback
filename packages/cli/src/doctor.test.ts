@@ -865,6 +865,12 @@ test("warns when the Next route only mentions required exports in comments", () 
 test("detects Godmode-shaped shadcn UI configuration", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  mkdirSync(join(cwd, "src/components/ui"), { recursive: true });
+  mkdirSync(join(cwd, "src/lib"), { recursive: true });
+  writeFileSync(join(cwd, "src/components/ui/button.tsx"), "export const Button = () => null;");
+  writeFileSync(join(cwd, "src/components/ui/card.tsx"), "export const Card = () => null;");
+  writeFileSync(join(cwd, "src/components/ui/badge.tsx"), "export const Badge = () => null;");
+  writeFileSync(join(cwd, "src/lib/utils.ts"), "export const cn = (...inputs: string[]) => inputs.join(' ');");
   writeFileSync(
     join(cwd, "components.json"),
     JSON.stringify({
@@ -877,9 +883,9 @@ test("detects Godmode-shaped shadcn UI configuration", () => {
       },
       iconLibrary: "lucide",
       aliases: {
-        components: "@/components",
-        utils: "@/lib/utils",
-        ui: "@/components/ui"
+        components: "@/src/components",
+        utils: "@/src/lib/utils",
+        ui: "@/src/components/ui"
       }
     })
   );
@@ -918,7 +924,48 @@ test("detects Godmode-shaped shadcn UI configuration", () => {
     status: "pass",
     label: "shadcn aliases",
     message: "component aliases detected",
-    detail: "@/components/ui, @/components, @/lib/utils"
+    detail: "@/src/components/ui, @/src/components, @/src/lib/utils"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "shadcn primitives",
+    message: "local Button Card Badge and cn files detected"
+  });
+});
+
+test("warns when shadcn aliases point to missing primitive files", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  mkdirSync(join(cwd, "components/ui"), { recursive: true });
+  mkdirSync(join(cwd, "lib"), { recursive: true });
+  writeFileSync(join(cwd, "components/ui/button.tsx"), "export const Button = () => null;");
+  writeFileSync(join(cwd, "lib/utils.ts"), "export const cn = (...inputs: string[]) => inputs.join(' ');");
+  writeFileSync(
+    join(cwd, "components.json"),
+    JSON.stringify({
+      style: "new-york",
+      tailwind: {
+        css: "app/globals.css",
+        cssVariables: true
+      },
+      iconLibrary: "lucide",
+      aliases: {
+        components: "@/components",
+        utils: "@/lib/utils",
+        ui: "@/components/ui"
+      }
+    })
+  );
+  writeInitialManifest({ cwd });
+
+  const checks = runDoctorChecks(cwd);
+
+  expect(checks).toContainEqual({
+    status: "warn",
+    label: "shadcn primitives",
+    message: "local shadcn primitive files are incomplete",
+    detail: "Card: components/ui/card, Badge: components/ui/badge",
+    fix: "Add the missing local shadcn primitive files or keep BetterFeedback using its generated fallback primitives."
   });
 });
 
