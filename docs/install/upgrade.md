@@ -17,6 +17,7 @@ bunx betterfeedback@latest doctor
 - edited generated files
 - manifest tracking changes
 - migration safety guidance and structured `schemaPreflight`
+- data integrity checks for doctor, export backup, import dry-run validation, and host smoke tests
 
 `upgrade --apply` creates only missing files and updates the manifest when required file tracking
 changes. It preserves existing app-owned files, including prompts, adapters, route glue, Prisma
@@ -33,6 +34,10 @@ bunx betterfeedback@latest doctor
 
 Then review the git diff and apply database migrations only through the host app's normal migration
 process. BetterFeedback does not apply database migrations for you.
+
+Before exposing upgraded production write surfaces, run the integrity checks from the upgrade
+output: doctor, export backup, import dry-run validation when restoring or moving data, and the host
+app's repository or route smoke tests.
 
 ## Agent Handoff
 

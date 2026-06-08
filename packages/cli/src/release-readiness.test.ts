@@ -156,9 +156,13 @@ test("install upgrade and uninstall docs preserve non-destructive ownership poli
   expect(installUpgrade).toContain("bunx betterfeedback@latest upgrade");
   expect(installUpgrade).toContain("upgrade --apply");
   expect(installUpgrade).toContain("creates only missing files");
+  expect(installUpgrade).toContain("data integrity checks");
+  expect(installUpgrade).toContain("import dry-run validation");
   expect(installUpgrade).toContain("Do not overwrite app-owned edits.");
   expect(installUpgrade).toContain("docs/upgrades.md");
   expect(rootUpgrade).toContain("app-owned files must not be silently overwritten");
+  expect(rootUpgrade).toContain("dataIntegrityChecks");
+  expect(rootUpgrade).toContain("Run `betterfeedback export --data ./betterfeedback-data.json`");
 
   expect(installUninstall).toContain("bunx betterfeedback@latest uninstall");
   expect(installUninstall).toContain("dry-run inventory");

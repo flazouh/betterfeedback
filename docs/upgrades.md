@@ -21,7 +21,8 @@ Every upgrade output includes a migration-safety reminder: BetterFeedback does n
 migrations, generated SQL is an app-owned forward migration artifact, and production teams should
 export or back up BetterFeedback data before applying database changes. Use `--json` when an agent or
 CI job needs the same result as structured data, including `schemaPreflight` with the schema path,
-migration path, schema prefix, forward-only label, and backup/review guidance.
+migration path, schema prefix, forward-only label, backup/review guidance, and concrete
+`dataIntegrityChecks`.
 
 `uninstall` is a dry-run inventory command for removing BetterFeedback from an app through a reviewed diff. It does not delete files, dependencies, routes, database tables, or data.
 
@@ -38,6 +39,15 @@ migration path, schema prefix, forward-only label, and backup/review guidance.
 - Updates the manifest when required file tracking changes.
 - Emits structured safety guidance covering manifest validation, schema migration preflight,
   forward-only labels, backup/export guidance, failure recovery, and data-integrity checks.
+
+## Data Integrity Checks
+
+Every upgrade report includes a concrete checklist for the human or agent running the upgrade:
+
+- Run `betterfeedback doctor` after applying additive files.
+- Run `betterfeedback export --data ./betterfeedback-data.json` before host-owned database migrations.
+- Run `betterfeedback import --file ./betterfeedback-backup.json` as a dry-run before restoring or moving data.
+- Run the host app's repository or route smoke tests for create, list, vote, comment, attachment, moderation, notification preference, and export/import paths.
 
 ## What Upgrade Does Not Do Yet
 

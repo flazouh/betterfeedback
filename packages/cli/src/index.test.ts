@@ -423,6 +423,8 @@ test("upgrade dry-run reports missing additive files without writing", () => {
   expect(result.stdout).toContain(".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql");
   expect(result.stdout).toContain("No database migrations were applied by this command.");
   expect(result.stdout).toContain("Export or back up BetterFeedback data");
+  expect(result.stdout).toContain("Data integrity checks");
+  expect(result.stdout).toContain("betterfeedback export --data ./betterfeedback-data.json");
   expect(result.stdout).toContain("Agent handoff");
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(false);
 });
@@ -468,6 +470,12 @@ test("upgrade dry-run renders JSON without writing", () => {
     schemaPrefix: "betterfeedback_",
     forwardOnly: true,
     databaseMigrationApplied: false,
+    dataIntegrityChecks: [
+      "Run betterfeedback doctor after applying additive files.",
+      "Run betterfeedback export --data ./betterfeedback-data.json before host-owned database migrations.",
+      "Run betterfeedback import --file ./betterfeedback-backup.json as a dry-run before restoring or moving data.",
+      "Run the host app's repository or route smoke tests for create, list, vote, comment, attachment, moderation, notification preference, and export/import paths."
+    ],
     guidance: [
       "Review generated Prisma schema and SQL before applying database changes.",
       "Export or back up BetterFeedback data before running host-owned migrations.",

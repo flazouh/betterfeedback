@@ -570,6 +570,8 @@ ${renderBox("Migration safety", [
   "If interrupted, rerun upgrade, review the git diff, then run doctor."
 ])}
 
+${renderBox("Data integrity checks", result.schemaPreflight.dataIntegrityChecks)}
+
 ${theme.heading("Next:")} ${result.applied ? `Run ${theme.info("betterfeedback doctor")} and review the diff.` : `Run ${theme.info("betterfeedback upgrade --apply")} to create only missing files.`}
 
 ${renderBox("Agent handoff", [

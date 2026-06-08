@@ -252,6 +252,12 @@ test("plans additive upgrades without writing files", async () => {
     schemaPrefix: "betterfeedback_",
     forwardOnly: true,
     databaseMigrationApplied: false,
+    dataIntegrityChecks: [
+      "Run betterfeedback doctor after applying additive files.",
+      "Run betterfeedback export --data ./betterfeedback-data.json before host-owned database migrations.",
+      "Run betterfeedback import --file ./betterfeedback-backup.json as a dry-run before restoring or moving data.",
+      "Run the host app's repository or route smoke tests for create, list, vote, comment, attachment, moderation, notification preference, and export/import paths."
+    ],
     guidance: [
       "Review generated Prisma schema and SQL before applying database changes.",
       "Export or back up BetterFeedback data before running host-owned migrations.",
