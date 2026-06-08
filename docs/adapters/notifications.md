@@ -171,3 +171,7 @@ Host-owned unsubscribe routes can verify a token and call the same repository/se
 `enabled: false` after applying their own rate limit and authorization rules. Manage links that
 change a preference back to enabled should pass an explicit `enabled` value to
 `createNotificationPreferenceInputFromToken`.
+
+`betterfeedback doctor` warns when enabled notifications have `notificationPreferences` wired but no
+source file appears to verify recipient-bound tokens with `verifyNotificationPreferenceToken` and
+derive the write with `createNotificationPreferenceInputFromToken`.

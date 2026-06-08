@@ -16,6 +16,7 @@ Run this before exposing BetterFeedback write surfaces to real users.
 - BetterFeedback writes go through one app-owned service path: route handlers or server actions call the BetterFeedback core service, which calls the host-owned repository. Client components, background jobs, and agents do not write BetterFeedback tables directly.
 - Background jobs or agents that act on feedback use the same current-user, permission, scope, rate-limit, repository, and activity/audit boundaries as request-time code.
 - Enabled email notifications have `notificationPreferences` wired in `betterFeedbackConfig`.
+- Enabled email notification preferences have a host-owned unsubscribe/manage route that verifies signed recipient-bound tokens, applies host rate limits, and changes only the intended item or board preference.
 
 ## Strongly Recommended
 
@@ -51,7 +52,7 @@ preferences.
 
 ## Not Yet Automated By Doctor
 
-- Host unsubscribe/manage-link route behavior after notification preferences are wired.
+- Request-level behavior coverage for host unsubscribe/manage-link routes.
 - UI fit against the host design system.
 - GitHub issue linking or background agent permissions.
 

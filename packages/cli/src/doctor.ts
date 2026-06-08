@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readManifest } from "./manifest";
 import type { CheckResult } from "./render";
@@ -710,7 +710,7 @@ const notificationSetupChecks = (cwd: string): CheckResult[] => {
           status: "pass",
           label: "Notification preferences",
           message: "notification preference adapter appears wired",
-          detail: "Host-owned unsubscribe/manage routes still need request-level coverage."
+          detail: "Recipient preferences are checked before provider delivery."
         }
       : {
           status: "warn",
@@ -721,7 +721,74 @@ const notificationSetupChecks = (cwd: string): CheckResult[] => {
         }
   );
 
+  if (configReferencesAdapter(config, "notificationPreferences")) {
+    checks.push(notificationManageRouteCheck(cwd));
+  }
+
   return checks;
+};
+
+const sourceRoots = ["app", "src/app", "pages", "src/pages", "betterfeedback"] as const;
+const sourceExtensions = [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"] as const;
+
+const sourceFiles = (cwd: string): string[] => {
+  const files: string[] = [];
+
+  const visit = (relativePath: string): void => {
+    const absolutePath = join(cwd, relativePath);
+    if (!existsSync(absolutePath)) return;
+
+    for (const entry of readdirSync(absolutePath, { withFileTypes: true })) {
+      if (entry.name.startsWith(".") || entry.name === "node_modules" || entry.name === "dist") {
+        continue;
+      }
+
+      const child = join(relativePath, entry.name);
+
+      if (entry.isDirectory()) {
+        visit(child);
+        continue;
+      }
+
+      if (entry.isFile() && sourceExtensions.some((extension) => child.endsWith(extension))) {
+        files.push(child);
+      }
+    }
+  };
+
+  for (const root of sourceRoots) {
+    visit(root);
+  }
+
+  return [...new Set(files)];
+};
+
+const notificationManageRouteCheck = (cwd: string): CheckResult => {
+  const found = sourceFiles(cwd)
+    .map((path) => ({ path, body: readIfExists(cwd, path) }))
+    .find(
+      (candidate): candidate is { path: string; body: string } =>
+        candidate.body !== null &&
+        candidate.body.includes("verifyNotificationPreferenceToken") &&
+        candidate.body.includes("createNotificationPreferenceInputFromToken")
+    );
+
+  if (found) {
+    return {
+      status: "pass",
+      label: "Notification manage route",
+      message: "signed unsubscribe/manage token handling detected",
+      detail: found.path
+    };
+  }
+
+  return {
+    status: "warn",
+    label: "Notification manage route",
+    message: "notification preferences are wired but no signed manage route was detected",
+    detail: "verifyNotificationPreferenceToken + createNotificationPreferenceInputFromToken",
+    fix: "Add a host-owned unsubscribe/manage route that verifies recipient-bound tokens, applies host rate limits, and writes only the intended item or board preference."
+  };
 };
 
 const scopeSetupCheck = (cwd: string, mode: "single-scope" | "scoped"): CheckResult => {

@@ -525,7 +525,7 @@ export const betterFeedbackConfig = {
   });
 });
 
-test("passes when enabled notifications wire preference filtering", () => {
+test("warns when enabled notification preferences have no signed manage route", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
   writeInitialManifest({ cwd });
@@ -559,7 +559,81 @@ export const betterFeedbackConfig = {
     status: "pass",
     label: "Notification preferences",
     message: "notification preference adapter appears wired",
-    detail: "Host-owned unsubscribe/manage routes still need request-level coverage."
+    detail: "Recipient preferences are checked before provider delivery."
+  });
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "warn",
+    label: "Notification manage route",
+    message: "notification preferences are wired but no signed manage route was detected",
+    detail: "verifyNotificationPreferenceToken + createNotificationPreferenceInputFromToken",
+    fix: "Add a host-owned unsubscribe/manage route that verifies recipient-bound tokens, applies host rate limits, and writes only the intended item or board preference."
+  });
+});
+
+test("passes when enabled notifications wire preference filtering and signed manage route", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeInitialManifest({ cwd });
+  writeFileSync(
+    join(cwd, "betterfeedback/notifications.ts"),
+    `import type { NotificationAdapter } from "@betterfeedback/core";
+export const notifications: NotificationAdapter = { async send() { return { id: "email_1" }; } };
+`
+  );
+  writeFileSync(
+    join(cwd, "betterfeedback/config.ts"),
+    `import { currentUser } from "./current-user";
+import { notifications } from "./notifications";
+import { can } from "./permissions";
+import { repository } from "./repository";
+
+export const notificationPreferences = async () => ({ allow: true });
+
+export const betterFeedbackConfig = {
+  mode: "single-scope",
+  repository,
+  currentUser,
+  notifications,
+  notificationPreferences,
+  permissions: can
+} as const;
+`
+  );
+  mkdirSync(join(cwd, "app/api/betterfeedback/notifications"), { recursive: true });
+  writeFileSync(
+    join(cwd, "app/api/betterfeedback/notifications/route.ts"),
+    `import {
+  createNotificationPreferenceInputFromToken,
+  verifyNotificationPreferenceToken
+} from "@betterfeedback/core";
+
+export async function POST(request: Request) {
+  const token = new URL(request.url).searchParams.get("token") ?? "";
+  const verified = await verifyNotificationPreferenceToken(token, process.env.BETTERFEEDBACK_NOTIFICATION_SECRET ?? "");
+  if (!verified.ok) return new Response("Invalid link", { status: 400 });
+  const input = createNotificationPreferenceInputFromToken(verified.payload, {
+    recipientId: verified.payload.recipientId,
+    boardId: verified.payload.boardId,
+    feedbackId: verified.payload.feedbackId
+  });
+  return Response.json(input);
+}
+`
+  );
+
+  const checks = runDoctorChecks(cwd);
+
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Notification preferences",
+    message: "notification preference adapter appears wired",
+    detail: "Recipient preferences are checked before provider delivery."
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Notification manage route",
+    message: "signed unsubscribe/manage token handling detected",
+    detail: "app/api/betterfeedback/notifications/route.ts"
   });
 });
 
