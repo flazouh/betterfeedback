@@ -251,6 +251,12 @@ const styles = {
     fontWeight: 500,
     textDecoration: "underline"
   },
+  attachmentError: {
+    margin: "8px 0 0",
+    color: "var(--destructive, #b42318)",
+    fontSize: 12,
+    lineHeight: 1.4
+  },
   comments: {
     display: "grid",
     gap: 6,
@@ -316,6 +322,7 @@ export const FeedbackWidget = ({
   const [emailPreferences, setEmailPreferences] = useState<Record<string, boolean>>({});
   const [savingPreferences, setSavingPreferences] = useState<Record<string, boolean>>({});
   const [savingAttachments, setSavingAttachments] = useState<Record<string, boolean>>({});
+  const [attachmentErrors, setAttachmentErrors] = useState<Record<string, string>>({});
   const state = useBetterFeedback({
     ...(client ? { client } : {}),
     ...(endpoint ? { endpoint } : {}),
@@ -396,13 +403,18 @@ export const FeedbackWidget = ({
     }
 
     setSavingAttachments((current) => ({ ...current, [feedbackId]: true }));
-    await state.createAttachment({
+    const ok = await state.createAttachment({
       feedbackId,
       fileName: file.name,
       contentType: file.type || "application/octet-stream",
       byteSize: file.size
     });
     setSavingAttachments((current) => ({ ...current, [feedbackId]: false }));
+
+    setAttachmentErrors((current) => ({
+      ...current,
+      [feedbackId]: ok ? "" : "Attachment upload was not prepared. Check the file type, size, and storage setup."
+    }));
   };
 
   return (
@@ -578,6 +590,11 @@ export const FeedbackWidget = ({
                     />
                   </label>
                 </div>
+                {attachmentErrors[item.id] ? (
+                  <p role="alert" style={styles.attachmentError}>
+                    {attachmentErrors[item.id]}
+                  </p>
+                ) : null}
                 {(state.attachmentsByFeedbackId[item.id] ?? []).length > 0 ? (
                   <div style={styles.attachments} aria-label={`Attachments for ${item.title}`}>
                     {(state.attachmentsByFeedbackId[item.id] ?? []).map((attachment) => (

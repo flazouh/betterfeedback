@@ -841,6 +841,46 @@ test("starter widget hides the comment form for locked feedback", async () => {
   expect(container.querySelector('form[aria-label="Comment on Add GitHub issue linking"]')).toBeNull();
 });
 
+test("starter widget renders item-local attachment failure states", async () => {
+  const { container, root } = withDom();
+
+  await act(async () => {
+    root.render(
+      <FeedbackWidget
+        client={createClient({
+          async list() {
+            return { ok: true, data: { feedback: [feedbackItem] } };
+          },
+          async createAttachment() {
+            return {
+              ok: false,
+              state: "invalid_request",
+              message: "Attachment type or size is not allowed."
+            };
+          }
+        })}
+      />
+    );
+    await waitForEffects();
+  });
+
+  const input = container.querySelector('input[aria-label="Attach file to Add GitHub issue linking"]');
+  expect(input).not.toBeNull();
+  Object.defineProperty(input, "files", {
+    configurable: true,
+    value: [new window.File(["oversized"], "too-large.png", { type: "image/png" })]
+  });
+
+  await act(async () => {
+    input?.dispatchEvent(new window.Event("change", { bubbles: true }) as never);
+    await waitForEffects();
+  });
+
+  expect(container.textContent).toContain(
+    "Attachment upload was not prepared. Check the file type, size, and storage setup."
+  );
+});
+
 test("starter widget labels moderated hidden feedback as pending", async () => {
   const { container, root } = withDom();
 

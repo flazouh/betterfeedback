@@ -1004,6 +1004,13 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
   text-decoration: underline;
 }
 
+.attachmentError {
+  margin: 0;
+  color: var(--destructive, #b42318);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .comment {
   display: grid;
   gap: 2px;
@@ -1077,6 +1084,7 @@ export const BetterFeedbackWidget = () => {
   const [emailPreferences, setEmailPreferences] = useState<Record<string, boolean>>({});
   const [savingPreferences, setSavingPreferences] = useState<Record<string, boolean>>({});
   const [savingAttachments, setSavingAttachments] = useState<Record<string, boolean>>({});
+  const [attachmentErrors, setAttachmentErrors] = useState<Record<string, string>>({});
   const statusLabels = useMemo(
     () => Object.fromEntries(state.statuses.map((status) => [status.id, status.name])),
     [state.statuses]
@@ -1156,13 +1164,18 @@ export const BetterFeedbackWidget = () => {
     }
 
     setSavingAttachments((current) => ({ ...current, [feedbackId]: true }));
-    await state.createAttachment({
+    const ok = await state.createAttachment({
       feedbackId,
       fileName: file.name,
       contentType: file.type || "application/octet-stream",
       byteSize: file.size
     });
     setSavingAttachments((current) => ({ ...current, [feedbackId]: false }));
+
+    setAttachmentErrors((current) => ({
+      ...current,
+      [feedbackId]: ok ? "" : "Attachment upload was not prepared. Check the file type, size, and storage setup."
+    }));
   };
 
   return (
@@ -1321,6 +1334,12 @@ export const BetterFeedbackWidget = () => {
                         />
                       </label>
                     </div>
+
+                    {attachmentErrors[item.id] ? (
+                      <p className={styles.attachmentError} role="alert">
+                        {attachmentErrors[item.id]}
+                      </p>
+                    ) : null}
 
                     {(state.attachmentsByFeedbackId[item.id] ?? []).length > 0 ? (
                       <div className={styles.attachments} aria-label={"Attachments for " + item.title}>
