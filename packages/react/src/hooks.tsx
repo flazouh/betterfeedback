@@ -56,6 +56,7 @@ export type UseBetterFeedbackState = {
   loadAttachments(feedbackId: string): Promise<void>;
   createAttachment(input: BetterFeedbackAttachmentRequest): Promise<boolean>;
   getAttachmentAccess(attachmentId: string): Promise<AttachmentRecord | null>;
+  deleteAttachment(attachmentId: string): Promise<boolean>;
 };
 
 export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBetterFeedbackState => {
@@ -377,6 +378,30 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     [client]
   );
 
+  const deleteAttachment = useCallback(
+    async (attachmentId: string) => {
+      const result = await client.deleteAttachment(attachmentId);
+
+      if (!result.ok) {
+        setError(result);
+        return false;
+      }
+
+      setAttachmentsByFeedbackId((current) => {
+        const next: Record<string, AttachmentRecord[]> = {};
+
+        for (const [feedbackId, attachments] of Object.entries(current)) {
+          next[feedbackId] = attachments.filter((attachment) => attachment.id !== attachmentId);
+        }
+
+        return next;
+      });
+      setError(null);
+      return true;
+    },
+    [client]
+  );
+
   useEffect(() => {
     if (options.autoLoad ?? true) {
       void refresh();
@@ -408,6 +433,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
     comment,
     loadAttachments,
     createAttachment,
-    getAttachmentAccess
+    getAttachmentAccess,
+    deleteAttachment
   };
 };

@@ -190,6 +190,24 @@ const createClient = (overrides: Partial<BetterFeedbackClient> = {}): BetterFeed
       }
     };
   },
+  async deleteAttachment() {
+    return {
+      ok: true,
+      data: {
+        attachment: {
+          id: "attachment_1",
+          feedbackId: "feedback_1",
+          objectKey: "feedback/feedback_1/bug.png",
+          fileName: "bug.png",
+          contentType: "image/png",
+          byteSize: 42,
+          visibility: "deleted",
+          createdAt: "2026-06-07T00:00:00.000Z",
+          updatedAt: "2026-06-07T00:00:00.000Z"
+        }
+      }
+    };
+  },
   ...overrides
 });
 
@@ -266,6 +284,20 @@ test("client lists and creates feedback through the configured endpoint", async 
                     feedbackId: "feedback_1",
                     body: "Exactly this",
                     visibility: "visible",
+                    createdAt: "2026-06-07T00:00:00.000Z",
+                    updatedAt: "2026-06-07T00:00:00.000Z"
+                  }
+                }
+              : init?.method === "DELETE" && String(input).includes("attachmentId=")
+              ? {
+                  attachment: {
+                    id: "attachment_1",
+                    feedbackId: "feedback_1",
+                    objectKey: "feedback/feedback_1/bug.png",
+                    fileName: "bug.png",
+                    contentType: "image/png",
+                    byteSize: 42,
+                    visibility: "deleted",
                     createdAt: "2026-06-07T00:00:00.000Z",
                     updatedAt: "2026-06-07T00:00:00.000Z"
                   }
@@ -457,6 +489,10 @@ test("client lists and creates feedback through the configured endpoint", async 
     ok: true,
     data: { attachment: { id: "attachment_1", accessUrl: "https://storage.test/download/bug.png" } }
   });
+  await expect(client.deleteAttachment("attachment_1")).resolves.toMatchObject({
+    ok: true,
+    data: { attachment: { id: "attachment_1", visibility: "deleted" } }
+  });
 
   expect(calls.map((call) => [call.input, call.init?.method])).toEqual([
     ["/custom-feedback?boards=1", "GET"],
@@ -479,7 +515,8 @@ test("client lists and creates feedback through the configured endpoint", async 
     ["/custom-feedback?feedbackId=feedback_1", "GET"],
     ["/custom-feedback", "PUT"],
     ["/custom-feedback?feedbackId=feedback_1&attachments=1", "GET"],
-    ["/custom-feedback?attachmentId=attachment_1", "GET"]
+    ["/custom-feedback?attachmentId=attachment_1", "GET"],
+    ["/custom-feedback?attachmentId=attachment_1", "DELETE"]
   ]);
   expect(calls[6]?.init?.body).toBe(JSON.stringify({ title: "Add GitHub issue linking" }));
   expect(calls[7]?.init?.body).toBe(JSON.stringify({ title: "Report a crash", boardSlug: "bugs" }));
@@ -573,6 +610,56 @@ test("hook loads feedback for the configured board slug", async () => {
 
   expect(listCalls).toEqual([{ boardSlug: "bugs", moderation: true }]);
   expect(renderedStatusName).toBe("Needs triage");
+});
+
+test("hook removes deleted attachments from local state", async () => {
+  let attachmentCount = -1;
+  let runDelete: (() => Promise<boolean>) | null = null;
+  const { root } = withDom();
+  const client = createClient({
+    async listAttachments() {
+      return {
+        ok: true,
+        data: {
+          attachments: [
+            {
+              id: "attachment_1",
+              feedbackId: "feedback_1",
+              objectKey: "feedback/feedback_1/bug.png",
+              fileName: "bug.png",
+              contentType: "image/png",
+              byteSize: 42,
+              visibility: "visible" as const,
+              createdAt: "2026-06-07T00:00:00.000Z",
+              updatedAt: "2026-06-07T00:00:00.000Z"
+            }
+          ]
+        }
+      };
+    }
+  });
+
+  const HookProbe = () => {
+    const state = useBetterFeedback({ client, autoLoad: false });
+    attachmentCount = state.attachmentsByFeedbackId.feedback_1?.length ?? 0;
+    runDelete = async () => {
+      await state.loadAttachments("feedback_1");
+      return state.deleteAttachment("attachment_1");
+    };
+    return null;
+  };
+
+  await act(async () => {
+    root.render(<HookProbe />);
+    await waitForEffects();
+  });
+
+  await act(async () => {
+    expect(await runDelete?.()).toBe(true);
+    await waitForEffects();
+  });
+
+  expect(attachmentCount).toBe(0);
 });
 
 test("sorts feedback by score and recency for display", () => {
@@ -1091,6 +1178,24 @@ test("renders the starter widget shell", () => {
             byteSize: 42,
             visibility: "visible" as const,
             accessUrl: "https://storage.test/download/bug.png",
+            createdAt: "2026-06-07T00:00:00.000Z",
+            updatedAt: "2026-06-07T00:00:00.000Z"
+          }
+        }
+      };
+    },
+    async deleteAttachment() {
+      return {
+        ok: true as const,
+        data: {
+          attachment: {
+            id: "attachment_1",
+            feedbackId: "feedback_1",
+            objectKey: "feedback/feedback_1/bug.png",
+            fileName: "bug.png",
+            contentType: "image/png",
+            byteSize: 42,
+            visibility: "deleted" as const,
             createdAt: "2026-06-07T00:00:00.000Z",
             updatedAt: "2026-06-07T00:00:00.000Z"
           }

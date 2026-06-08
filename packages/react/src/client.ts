@@ -103,6 +103,7 @@ export type BetterFeedbackClient = {
   createAttachment(input: BetterFeedbackAttachmentRequest): Promise<BetterFeedbackApiResponse<FeedbackAttachmentPayload>>;
   listAttachments(feedbackId: string): Promise<BetterFeedbackApiResponse<FeedbackAttachmentsPayload>>;
   getAttachmentAccess(attachmentId: string): Promise<BetterFeedbackApiResponse<FeedbackAttachmentPayload>>;
+  deleteAttachment(attachmentId: string): Promise<BetterFeedbackApiResponse<FeedbackAttachmentPayload>>;
 };
 
 const invalidResponse = (detail: unknown): BetterFeedbackApiError => ({
@@ -313,6 +314,16 @@ export const createBetterFeedbackClient = (
       return parseJson<FeedbackAttachmentPayload>(
         await fetcher(url, {
           method: "GET",
+          headers: { accept: "application/json" }
+        })
+      );
+    },
+
+    async deleteAttachment(attachmentId) {
+      const url = `${endpoint}?attachmentId=${encodeURIComponent(attachmentId)}`;
+      return parseJson<FeedbackAttachmentPayload>(
+        await fetcher(url, {
+          method: "DELETE",
           headers: { accept: "application/json" }
         })
       );
