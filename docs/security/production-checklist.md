@@ -1,6 +1,8 @@
 # Production Checklist
 
 Run this before exposing BetterFeedback write surfaces to real users.
+For release or early-tester handoff, also run the evidence map in
+[docs/release-checklist.md](../release-checklist.md).
 
 ## Required
 

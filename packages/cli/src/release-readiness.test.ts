@@ -38,6 +38,33 @@ test("README documents the browser proof gate separately from fast checks", () =
   expect(readme).toContain("Chromium desktop and mobile viewports");
 });
 
+test("release checklist maps acceptance examples and external success evidence", () => {
+  const readme = read("README.md");
+  const productionChecklist = read("docs/security/production-checklist.md");
+  const releaseChecklist = read("docs/release-checklist.md");
+
+  expect(readme).toContain("docs/release-checklist.md");
+  expect(productionChecklist).toContain("docs/release-checklist.md");
+  expect(releaseChecklist).toContain("bun run check");
+  expect(releaseChecklist).toContain("bun run test:browser:all");
+
+  for (let index = 1; index <= 15; index += 1) {
+    expect(releaseChecklist).toContain(`AE${index}`);
+  }
+
+  for (const criterion of [
+    "Median init-to-visible-board time under 15 minutes",
+    "At least three real apps install without founder assistance",
+    "At least one multi-tenant app installs without cross-scope exposure",
+    "At least one app enables private reports with attachments",
+    "At least one app upgrades without data loss or silent overwrites"
+  ]) {
+    expect(releaseChecklist).toContain(criterion);
+  }
+
+  expect(releaseChecklist).toContain("Do not claim external success criteria until the early tester evidence above exists.");
+});
+
 test("install docs keep the route handler contract aligned", () => {
   const readme = read("README.md");
   const install = read("docs/install/next-prisma-shadcn.md");
