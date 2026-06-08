@@ -65,8 +65,11 @@ test("docs keep generated fallback UI inventory aligned", () => {
   const install = read("docs/install/next-prisma-shadcn.md");
   const quickstart = read("docs/install/quickstart.md");
   const manifestSource = read("packages/cli/src/manifest.ts");
+  const nextComponentsJson = read("examples/next-prisma-shadcn/components.json");
+  const privateReportsComponentsJson = read("examples/next-private-reports/components.json");
   const nextExampleCss = read("examples/next-prisma-shadcn/betterfeedback/components/ui/godmode-ui.module.css");
   const privateReportsExampleCss = read("examples/next-private-reports/betterfeedback/components/ui/godmode-ui.module.css");
+  const fallbackSources = [manifestSource, nextExampleCss, privateReportsExampleCss];
   const expected = [
     "betterfeedback/components/feedback-widget.tsx",
     "betterfeedback/components/moderation-panel.tsx",
@@ -94,7 +97,28 @@ test("docs keep generated fallback UI inventory aligned", () => {
   expect(manifestSource).toContain("packages/ui/src/styles/tokens.css");
   expect(manifestSource).toContain("packages/landing/src/styles.css");
   expect(manifestSource).toContain(":global(.dark) .button");
-  for (const source of [manifestSource, nextExampleCss, privateReportsExampleCss]) {
+
+  for (const componentsJson of [nextComponentsJson, privateReportsComponentsJson]) {
+    expect(componentsJson).toContain('"style": "new-york"');
+    expect(componentsJson).toContain('"cssVariables": true');
+    expect(componentsJson).toContain('"iconLibrary": "lucide"');
+  }
+
+  for (const source of fallbackSources) {
+    expect(source).toContain('--bf-radius: var(--radius, 8px)');
+    expect(source).toContain('--bf-background: var(--background, #f7f4ff)');
+    expect(source).toContain('--bf-foreground: var(--foreground, #111113)');
+    expect(source).toContain('--bf-card: var(--card, #fbf9ff)');
+    expect(source).toContain('--bf-primary: var(--primary, #171719)');
+    expect(source).toContain('--bf-ring: var(--ring, #a9c2ff)');
+    expect(source).toContain('--bf-background: var(--background, #121212)');
+    expect(source).toContain('--bf-foreground: var(--foreground, #f8f5ee)');
+    expect(source).toContain('--bf-card: var(--card, #161615)');
+    expect(source).toContain('--bf-font-sans: var(--font-sans, "Inter"');
+    expect(source).toContain('--bf-font-display: var(--font-display, "Matter", "Inter"');
+    expect(source).toContain("border-radius: calc(var(--bf-radius) - 4px)");
+    expect(source).toContain("border-radius: calc(var(--bf-radius) + 4px)");
+    expect(source).toContain("border: 0;");
     expect(source).toContain("box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1)");
   }
   expect(quickstart).toContain("Generated files become app-owned.");
