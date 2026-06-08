@@ -24,6 +24,13 @@ type ComponentsJson = {
   };
 };
 
+type ProjectConfigJson = {
+  compilerOptions?: {
+    baseUrl?: unknown;
+    paths?: unknown;
+  };
+};
+
 const readPackageJson = (cwd: string): PackageJson | null => {
   const path = join(cwd, "package.json");
   if (!existsSync(path)) return null;
@@ -95,6 +102,21 @@ const readComponentsJson = (cwd: string): ComponentsJson | null => {
   return JSON.parse(body) as ComponentsJson;
 };
 
+const stripJsonComments = (body: string): string =>
+  body
+    .replace(/\\"|"(?:\\"|[^"])*"|(\/\/.*|\/\*[\s\S]*?\*\/)/g, (match, comment) => (comment ? "" : match))
+    .replace(/,(?=\s*[}\]])/g, "");
+
+const readProjectConfig = (cwd: string): ProjectConfigJson | null => {
+  const body = readIfExists(cwd, "tsconfig.json") ?? readIfExists(cwd, "jsconfig.json");
+  if (!body) return null;
+  try {
+    return JSON.parse(stripJsonComments(body)) as ProjectConfigJson;
+  } catch {
+    return null;
+  }
+};
+
 const aliasToRelativePath = (alias: string): string | null => {
   if (alias.startsWith("@/")) return alias.slice(2);
   if (alias.startsWith("~/")) return alias.slice(2);
@@ -102,6 +124,49 @@ const aliasToRelativePath = (alias: string): string | null => {
   if (alias.startsWith("/")) return alias.slice(1);
   return null;
 };
+
+const resolvePathAlias = (specifier: string, projectConfig: ProjectConfigJson | null): string[] => {
+  const compilerOptions = projectConfig?.compilerOptions;
+  const paths = compilerOptions?.paths;
+  if (!paths || typeof paths !== "object" || Array.isArray(paths)) {
+    return [];
+  }
+
+  const baseUrl = typeof compilerOptions?.baseUrl === "string" ? compilerOptions.baseUrl : ".";
+  const resolved: string[] = [];
+
+  for (const [pattern, targets] of Object.entries(paths)) {
+    if (!Array.isArray(targets)) continue;
+    const starIndex = pattern.indexOf("*");
+    const match =
+      starIndex === -1
+        ? pattern === specifier
+          ? ""
+          : null
+        : specifier.startsWith(pattern.slice(0, starIndex)) && specifier.endsWith(pattern.slice(starIndex + 1))
+          ? specifier.slice(pattern.slice(0, starIndex).length, specifier.length - pattern.slice(starIndex + 1).length)
+          : null;
+
+    if (match === null) continue;
+
+    for (const target of targets) {
+      if (typeof target !== "string") continue;
+      resolved.push(join(baseUrl, starIndex === -1 ? target : target.replace("*", match)));
+    }
+  }
+
+  return resolved;
+};
+
+const aliasToCandidatePaths = (alias: string, projectConfig: ProjectConfigJson | null): string[] => {
+  const resolved = resolvePathAlias(alias, projectConfig);
+  if (resolved.length > 0) return resolved;
+
+  const relativePath = aliasToRelativePath(alias);
+  return relativePath ? [relativePath] : [];
+};
+
+const unique = <T>(values: T[]): T[] => [...new Set(values)];
 
 const fileExistsWithTypeScriptExtension = (cwd: string, relativePath: string): boolean => {
   const candidates = relativePath.match(/\.[cm]?[tj]sx?$/)
@@ -144,6 +209,7 @@ const exportsBooleanConst = (body: string, name: string, value: boolean): boolea
 
 const shadcnChecks = (cwd: string): CheckResult[] => {
   const components = readComponentsJson(cwd);
+  const projectConfig = readProjectConfig(cwd);
 
   if (!components) {
     return [
@@ -252,17 +318,33 @@ const shadcnChecks = (cwd: string): CheckResult[] => {
   }
 
   if (typeof aliases?.ui === "string" && typeof aliases.utils === "string") {
-    const uiRoot = aliasToRelativePath(aliases.ui);
-    const utilsPath = aliasToRelativePath(aliases.utils);
+    const uiRoots = aliasToCandidatePaths(aliases.ui, projectConfig);
+    const utilsPaths = aliasToCandidatePaths(aliases.utils, projectConfig);
+    const primitivePaths = (name: string): string[] =>
+      unique([
+        ...aliasToCandidatePaths(`${aliases.ui}/${name}`, projectConfig),
+        ...uiRoots.map((uiRoot) => `${uiRoot}/${name}`)
+      ]);
+    const required = [
+      {
+        name: "Button",
+        paths: primitivePaths("button")
+      },
+      {
+        name: "Card",
+        paths: primitivePaths("card")
+      },
+      {
+        name: "Badge",
+        paths: primitivePaths("badge")
+      },
+      { name: "cn", paths: unique(utilsPaths) }
+    ];
 
-    if (uiRoot && utilsPath) {
-      const required = [
-        { name: "Button", path: `${uiRoot}/button` },
-        { name: "Card", path: `${uiRoot}/card` },
-        { name: "Badge", path: `${uiRoot}/badge` },
-        { name: "cn", path: utilsPath }
-      ];
-      const missing = required.filter((item) => !fileExistsWithTypeScriptExtension(cwd, item.path));
+    if (required.every((item) => item.paths.length > 0)) {
+      const missing = required.filter((item) =>
+        item.paths.every((candidate) => !fileExistsWithTypeScriptExtension(cwd, candidate))
+      );
 
       if (missing.length === 0) {
         checks.push({
@@ -275,7 +357,7 @@ const shadcnChecks = (cwd: string): CheckResult[] => {
           status: "warn",
           label: "shadcn primitives",
           message: "local shadcn primitive files are incomplete",
-          detail: missing.map((item) => `${item.name}: ${item.path}`).join(", "),
+          detail: missing.map((item) => `${item.name}: ${item.paths.join(" or ")}`).join(", "),
           fix: "Add the missing local shadcn primitive files or keep BetterFeedback using its generated fallback primitives."
         });
       }

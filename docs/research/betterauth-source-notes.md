@@ -10,7 +10,7 @@ BetterAuth is useful inspiration because it proves a large open-source, framewor
 - **Generator API exports.** BetterAuth's CLI exports schema generator APIs from `packages/cli/src/api.ts`, not only command-line behavior. BetterFeedback should keep CLI internals reusable for agents and tests, especially manifest planning, Prisma artifacts, import/export dry-runs, and setup prompt generation.
 - **Schema generate/apply split.** BetterAuth separates schema generation from migration application. BetterFeedback already leans this way with generated Prisma artifacts, dry-run upgrades, and manifest hashes; keep strengthening that boundary so users review DB changes before applying them.
 - **Optional peer dependency packages.** BetterAuth packages adapters and integrations separately with optional peer dependencies. BetterFeedback's future Drizzle, TanStack Start, NestJS, tRPC, Resend-like providers, and storage adapters should follow that shape rather than bloating core.
-- **Config/path discovery.** BetterAuth searches many likely config paths and resolves TypeScript path aliases from tsconfig/jsconfig. BetterFeedback doctor just learned basic shadcn alias resolution; the next improvement is to use tsconfig-aware alias resolution for host app imports.
+- **Config/path discovery.** BetterAuth searches many likely config paths and resolves TypeScript path aliases from tsconfig/jsconfig. BetterFeedback doctor now resolves shadcn primitive paths through `components.json` plus `tsconfig.json`/`jsconfig.json`; keep extending that approach for future host app imports.
 - **Postmortems for recurring integration traps.** BetterAuth stores postmortems for repeated framework mistakes, such as client/server import boundaries and TanStack Start server imports. BetterFeedback should start a similar `docs/postmortems/` or `docs/solutions/` track when integration bugs recur.
 - **Real-app boundary tests.** BetterAuth postmortems explicitly call out mocks that failed to model real Next.js behavior. BetterFeedback should keep adding real Next.js example tests for route handlers, UI, scope, shadcn fit, and generated file ownership instead of trusting unit mocks alone.
 - **Package export discipline.** BetterAuth exposes explicit subpaths for client, server, plugins, adapters, and test utilities. BetterFeedback should preserve clear subpaths for `core`, `react`, `next`, adapters, future test utilities, and any agent-facing APIs.
@@ -23,7 +23,7 @@ BetterAuth is useful inspiration because it proves a large open-source, framewor
 
 ## Immediate BetterFeedback Follow-Ups
 
-- Add tsconfig/jsconfig-aware alias resolution to `betterfeedback doctor` so `@/components/ui` is not the only supported local alias shape.
+- Extend tsconfig/jsconfig-aware alias resolution beyond shadcn primitives when future doctor checks need to inspect generated imports.
 - Start an adapter conformance test package or internal test helper before adding more repository/storage adapters.
 - Add a server/client import-boundary check once BetterFeedback has distinct server-only and client-safe subpaths beyond the current package split.
 - Keep documenting recurring mistakes as named postmortems instead of letting fixes live only in PR memory.

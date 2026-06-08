@@ -933,6 +933,99 @@ test("detects Godmode-shaped shadcn UI configuration", () => {
   });
 });
 
+test("detects shadcn primitives through exact tsconfig path aliases", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  mkdirSync(join(cwd, "app/primitives"), { recursive: true });
+  mkdirSync(join(cwd, "app/shared"), { recursive: true });
+  writeFileSync(join(cwd, "app/primitives/button.tsx"), "export const Button = () => null;");
+  writeFileSync(join(cwd, "app/primitives/card.tsx"), "export const Card = () => null;");
+  writeFileSync(join(cwd, "app/primitives/badge.tsx"), "export const Badge = () => null;");
+  writeFileSync(join(cwd, "app/shared/utils.ts"), "export const cn = (...inputs: string[]) => inputs.join(' ');");
+  writeFileSync(
+    join(cwd, "tsconfig.json"),
+    `{
+      // Doctor accepts common JSONC-style TypeScript config files.
+      "compilerOptions": {
+        "baseUrl": ".",
+        "paths": {
+          "@ui": ["app/primitives"],
+          "@utils": ["app/shared/utils"],
+        },
+      },
+    }`
+  );
+  writeFileSync(
+    join(cwd, "components.json"),
+    JSON.stringify({
+      style: "new-york",
+      tailwind: {
+        css: "app/globals.css",
+        cssVariables: true
+      },
+      iconLibrary: "lucide",
+      aliases: {
+        components: "@ui",
+        utils: "@utils",
+        ui: "@ui"
+      }
+    })
+  );
+  writeInitialManifest({ cwd });
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "pass",
+    label: "shadcn primitives",
+    message: "local Button Card Badge and cn files detected"
+  });
+});
+
+test("detects shadcn primitives through wildcard tsconfig path aliases", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  mkdirSync(join(cwd, "src/design"), { recursive: true });
+  mkdirSync(join(cwd, "src/lib"), { recursive: true });
+  writeFileSync(join(cwd, "src/design/button.tsx"), "export const Button = () => null;");
+  writeFileSync(join(cwd, "src/design/card.tsx"), "export const Card = () => null;");
+  writeFileSync(join(cwd, "src/design/badge.tsx"), "export const Badge = () => null;");
+  writeFileSync(join(cwd, "src/lib/utils.ts"), "export const cn = (...inputs: string[]) => inputs.join(' ');");
+  writeFileSync(
+    join(cwd, "tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: {
+        baseUrl: ".",
+        paths: {
+          "$ui/*": ["src/design/*"],
+          "$lib/*": ["src/lib/*"]
+        }
+      }
+    })
+  );
+  writeFileSync(
+    join(cwd, "components.json"),
+    JSON.stringify({
+      style: "new-york",
+      tailwind: {
+        css: "app/globals.css",
+        cssVariables: true
+      },
+      iconLibrary: "lucide",
+      aliases: {
+        components: "$ui",
+        utils: "$lib/utils",
+        ui: "$ui"
+      }
+    })
+  );
+  writeInitialManifest({ cwd });
+
+  expect(runDoctorChecks(cwd)).toContainEqual({
+    status: "pass",
+    label: "shadcn primitives",
+    message: "local Button Card Badge and cn files detected"
+  });
+});
+
 test("warns when shadcn aliases point to missing primitive files", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
