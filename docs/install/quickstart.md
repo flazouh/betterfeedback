@@ -159,7 +159,7 @@ bun run --filter @betterfeedback/example-next-prisma-shadcn test:browser
 
 It exercises submit, vote, downvote, clear vote, comment, pending and locked states, notification
 preferences, attachment-disabled errors, moderator status changes, hide/show, lock/unlock, soft
-delete, duplicate marking, and explicit merge.
+delete, duplicate marking, and explicit merge with disabled copy/move data-policy choices.
 
 ## Upgrade Rule
 

@@ -140,6 +140,9 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
     "supportedMergePolicyOptions"
   );
+  expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
+    "disabled={option.disabled}"
+  );
 
   const manifest = readManifest(cwd);
   expect(manifest.ok).toBe(true);

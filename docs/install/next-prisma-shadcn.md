@@ -167,6 +167,10 @@ export default function FeedbackAdminPage() {
 }
 ```
 
+The merge controls require moderators to choose the source-item state and the data policy for votes,
+comments, and attachments. `leave` is supported today; `copy` and `move` are shown as disabled
+choices so data movement cannot happen silently before an app-owned migration policy exists.
+
 ## 7. Run Doctor
 
 ```bash

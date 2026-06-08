@@ -700,6 +700,18 @@ test("declares supported merge policies for admin UI", () => {
       value: "leave",
       label: "Leave in place",
       description: "Record the merge without moving or copying votes, comments, or attachments."
+    },
+    {
+      value: "copy",
+      label: "Copy into target (not supported yet)",
+      description: "Future data migration policy. Shown so moderators see that copy is an explicit unsupported choice in this version.",
+      disabled: true
+    },
+    {
+      value: "move",
+      label: "Move into target (not supported yet)",
+      description: "Future data migration policy. Core rejects this policy until app-owned data movement is implemented.",
+      disabled: true
     }
   ]);
 });
