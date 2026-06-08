@@ -140,8 +140,9 @@ See [examples/react-headless](examples/react-headless).
 ```bash
 bun install
 bun run check
+bun run check:release
 ```
 
 `bun run check` runs typecheck, tests, package builds, publint, and example builds.
-Run `bun run test:browser:all` before release or after UI-affecting changes to exercise the
-Next.js feedback board and private reports examples in Chromium desktop and mobile viewports.
+`bun run check:release` adds the full browser proof gate before release. It exercises the Next.js
+feedback board and private reports examples in Chromium desktop and mobile viewports.

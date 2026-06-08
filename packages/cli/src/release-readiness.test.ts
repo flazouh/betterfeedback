@@ -25,16 +25,20 @@ test("quickstart documents the first generated proof path", () => {
   expect(quickstart).toContain("BetterFeedbackWidget");
   expect(quickstart).toContain("BetterFeedbackModerationPanel");
   expect(quickstart).toContain("bunx betterfeedback@latest doctor");
-  expect(quickstart).toContain("bun run test:browser:all");
+  expect(quickstart).toContain("bun run check:release");
   expect(quickstart).toContain("betterfeedback upgrade --apply");
 });
 
-test("README documents the browser proof gate separately from fast checks", () => {
+test("README documents the release proof gate", () => {
   const readme = read("README.md");
+  const packageJson = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
 
+  expect(packageJson.scripts["check:release"]).toContain("bun run check");
+  expect(packageJson.scripts["check:release"]).toContain("bun run test:browser:all");
   expect(readme).toContain("bun run --filter @betterfeedback/example-next-prisma-shadcn test:browser");
   expect(readme).toContain("bun run --filter @betterfeedback/example-next-private-reports test:browser");
-  expect(readme).toContain("bun run test:browser:all");
+  expect(readme).toContain("bun run check:release");
+  expect(readme).toContain("full browser proof gate");
   expect(readme).toContain("Chromium desktop and mobile viewports");
 });
 
@@ -45,6 +49,7 @@ test("release checklist maps acceptance examples and external success evidence",
 
   expect(readme).toContain("docs/release-checklist.md");
   expect(productionChecklist).toContain("docs/release-checklist.md");
+  expect(releaseChecklist).toContain("bun run check:release");
   expect(releaseChecklist).toContain("bun run check");
   expect(releaseChecklist).toContain("bun run test:browser:all");
 

@@ -9,13 +9,12 @@ or coding agent can actually verify.
 Run these from the repo root:
 
 ```bash
-bun run check
-bun run test:browser:all
+bun run check:release
 ```
 
-`bun run check` covers typecheck, Bun tests, package builds, publint, and example builds.
-`bun run test:browser:all` covers the public feedback board and private reports examples in
-Chromium desktop and mobile viewports.
+`bun run check:release` runs `bun run check` plus `bun run test:browser:all`.
+That covers typecheck, Bun tests, package builds, publint, example builds, and the public feedback
+board plus private reports browser proof in Chromium desktop and mobile viewports.
 
 Also verify the example install health:
 

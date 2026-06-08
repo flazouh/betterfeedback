@@ -18,7 +18,8 @@
     "lint": "bun run lint:packages",
     "lint:packages": "bun run --filter './packages/*' lint",
     "build:examples": "bun run --filter './examples/*' build",
-    "check": "bun run typecheck && bun run test && bun run build && bun run lint && bun run build:examples"
+    "check": "bun run typecheck && bun run test && bun run build && bun run lint && bun run build:examples",
+    "check:release": "bun run check && bun run test:browser:all"
   },
   "devDependencies": {
     "@changesets/cli": "^2.29.7",

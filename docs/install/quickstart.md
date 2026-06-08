@@ -165,11 +165,11 @@ delete, duplicate marking, and explicit merge with disabled copy/move data-polic
 Run the full browser proof before release or after UI-affecting changes:
 
 ```bash
-bun run test:browser:all
+bun run check:release
 ```
 
-That covers the public feedback board and private reports examples in Chromium desktop and mobile
-viewports.
+That runs the fast repo checks plus the public feedback board and private reports examples in
+Chromium desktop and mobile viewports.
 
 ## Upgrade Rule
 
