@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +17,7 @@ export const BetterFeedbackWidget = () => {
   const [commentBodies, setCommentBodies] = useState<Record<string, string>>({});
   const [emailPreferences, setEmailPreferences] = useState<Record<string, boolean>>({});
   const [savingPreferences, setSavingPreferences] = useState<Record<string, boolean>>({});
+  const [savingAttachments, setSavingAttachments] = useState<Record<string, boolean>>({});
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -59,6 +60,24 @@ export const BetterFeedbackWidget = () => {
     if (ok) {
       setEmailPreferences((current) => ({ ...current, [feedbackId]: enabled }));
     }
+  };
+
+  const onAttachmentSelected = async (event: ChangeEvent<HTMLInputElement>, feedbackId: string) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+
+    if (!file) {
+      return;
+    }
+
+    setSavingAttachments((current) => ({ ...current, [feedbackId]: true }));
+    await state.createAttachment({
+      feedbackId,
+      fileName: file.name,
+      contentType: file.type || "application/octet-stream",
+      byteSize: file.size
+    });
+    setSavingAttachments((current) => ({ ...current, [feedbackId]: false }));
   };
 
   return (
@@ -175,7 +194,37 @@ export const BetterFeedbackWidget = () => {
                           ? "Email muted"
                           : "Email updates"}
                       </Button>
+                      <label className="feedback-widget__attachment-button">
+                        {savingAttachments[item.id] === true ? "Preparing..." : "Attach file"}
+                        <input
+                          aria-label={`Attach file to ${item.title}`}
+                          type="file"
+                          disabled={savingAttachments[item.id] === true}
+                          onChange={(event) => void onAttachmentSelected(event, item.id)}
+                        />
+                      </label>
                     </div>
+
+                    {(state.attachmentsByFeedbackId[item.id] ?? []).length > 0 ? (
+                      <div className="feedback-widget__attachments" aria-label={`Attachments for ${item.title}`}>
+                        {(state.attachmentsByFeedbackId[item.id] ?? []).map((attachment) => (
+                          <div className="feedback-widget__attachment" key={attachment.id}>
+                            <span>
+                              {attachment.fileName} · {Math.ceil(attachment.byteSize / 1024)} KB
+                            </span>
+                            {attachment.uploadUrl ? (
+                              <a href={attachment.uploadUrl} target="_blank" rel="noreferrer">
+                                Upload
+                              </a>
+                            ) : attachment.accessUrl ? (
+                              <a href={attachment.accessUrl} target="_blank" rel="noreferrer">
+                                Open
+                              </a>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
 
                     <div className="feedback-widget__comments" aria-label={`Comments for ${item.title}`}>
                       {(state.commentsByFeedbackId[item.id] ?? []).map((comment) => (

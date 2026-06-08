@@ -28,6 +28,15 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await userItem.getByRole("button", { name: `Downvote ${title}` }).click();
   await expect(userItem.getByRole("button", { name: `Clear vote for ${title}` })).toBeVisible();
 
+  await userItem.getByLabel(`Attach file to ${title}`).setInputFiles({
+    name: "bug.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("fake screenshot")
+  });
+  await expect(workspace.locator(".feedback-widget__error")).toContainText(
+    "BetterFeedback storage is not configured for attachments."
+  );
+
   await userItem.getByLabel(`Comment for ${title}`).fill("Browser comment is visible.");
   await userItem.locator(".feedback-widget__comment-form").getByRole("button", { name: "Comment" }).click();
   await expect(page.getByText("Browser comment is visible.")).toBeVisible();
