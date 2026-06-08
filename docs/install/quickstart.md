@@ -32,7 +32,7 @@ This writes a reviewable `.betterfeedback/manifest.json`, agent prompts under
 `.betterfeedback/prompts`, Prisma schema and migration artifacts under `.betterfeedback/prisma`,
 and app-owned setup files under `betterfeedback/`.
 
-Fresh installs include a generated React widget plus fallback Godmode-shaped UI primitives:
+Fresh installs include a generated React widget plus fallback Luminar/Godmode-shaped UI primitives:
 
 - `betterfeedback/components/feedback-widget.tsx`
 - `betterfeedback/components/feedback-widget.module.css`
@@ -43,8 +43,8 @@ Fresh installs include a generated React widget plus fallback Godmode-shaped UI 
 - `betterfeedback/components/ui/godmode-ui.module.css`
 
 If the app already has shadcn/ui, use the app's local primitives and tokens. If not, keep the
-generated fallback primitives until the app has its own component system. The canonical Godmode
-source for those fallback primitives is `/Users/ace/personal/godmode`.
+generated fallback primitives until the app has its own component system. The canonical Luminar
+source for those fallback primitives is the Godmode repo root at `/Users/ace/personal/godmode`.
 
 ## 2. Install Packages
 

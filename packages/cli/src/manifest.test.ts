@@ -79,7 +79,8 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(uiPrompt).toContain("Do not expose the moderator panel");
   expect(uiPrompt).toContain("components.json");
   expect(uiPrompt).toContain("Button, Card, Badge");
-  expect(uiPrompt).toContain("generated Godmode fallback primitives");
+  expect(uiPrompt).toContain("generated Luminar/Godmode fallback primitives");
+  expect(uiPrompt).toContain("canonical Luminar source-of-truth repo root");
   expect(uiPrompt).toContain("betterfeedback/components/ui");
   expect(uiPrompt).toContain("packages/ui/src/components/{button,card,badge}.tsx");
   expect(uiPrompt).toContain("packages/ui/src/styles/tokens.css");

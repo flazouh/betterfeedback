@@ -50,6 +50,9 @@ test("docs keep generated fallback UI inventory aligned", () => {
   expect(install).toContain("/Users/ace/personal/godmode");
   expect(quickstart).toContain("/Users/ace/personal/godmode");
   expect(manifestSource).toContain("/Users/ace/personal/godmode");
+  expect(install).toContain("Luminar/Godmode");
+  expect(quickstart).toContain("canonical Luminar");
+  expect(manifestSource).toContain("Luminar/Godmode fallback source of truth");
   expect(manifestSource).toContain("packages/extension/components.json");
   expect(manifestSource).toContain("packages/ui/src/components/{button,card,badge}.tsx");
   expect(manifestSource).toContain("packages/ui/src/styles/tokens.css");

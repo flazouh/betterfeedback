@@ -305,7 +305,7 @@ export const PATCH = handlers.PATCH;
     path: "betterfeedback/components/ui/godmode-ui.module.css",
     kind: "godmode-fallback-ui-styles",
     body: `/*
- * Godmode fallback source of truth:
+ * Luminar/Godmode fallback source of truth:
  * /Users/ace/personal/godmode
  * - packages/extension/components.json
  * - packages/ui/src/components/{button,card,badge}.tsx
@@ -1702,7 +1702,7 @@ Agent task:
 4. Render it only inside an existing admin, owner, maintainer, or support route whose access is already protected by the host app.
 5. If \`components.json\` exists, read its shadcn aliases, Tailwind CSS path, style, and CSS-variable mode.
 6. Prefer this app's local shadcn primitives, especially Button, Card, Badge, and the local \`cn\` utility. Match local spacing, typography, colors, radius, focus states, and dark-mode strategy.
-7. If no shadcn setup exists, keep the generated Godmode fallback primitives in \`betterfeedback/components/ui\`. They are derived from the canonical Godmode repo root at \`/Users/ace/personal/godmode\`: use \`packages/extension/components.json\` for shadcn setup, \`packages/ui/src/components/{button,card,badge}.tsx\` for primitive geometry, \`packages/ui/src/styles/tokens.css\` for tokens, and \`packages/landing/src/styles.css\` plus \`packages/landing/public/fonts/Matter-*.woff2\` for the landing typography until the app has its own component system.
+7. If no shadcn setup exists, keep the generated Luminar/Godmode fallback primitives in \`betterfeedback/components/ui\`. They are derived from the canonical Luminar source-of-truth repo root at \`/Users/ace/personal/godmode\`: use \`packages/extension/components.json\` for shadcn setup, \`packages/ui/src/components/{button,card,badge}.tsx\` for primitive geometry, \`packages/ui/src/styles/tokens.css\` for tokens, and \`packages/landing/src/styles.css\` plus \`packages/landing/public/fonts/Matter-*.woff2\` for the landing typography until the app has its own component system.
 8. Keep both components app-owned. They may use \`@betterfeedback/react\` headless hooks, the generated fallback primitives, or local shadcn primitives, but local edits belong to this app.
 9. Verify the user UI can list feedback and submit a new item against \`/api/betterfeedback/feedback\`.
 10. Verify the moderator UI can load with \`?moderation=1\` and perform at least one permission-gated status or visibility action.
