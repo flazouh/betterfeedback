@@ -30,8 +30,10 @@ is omitted from the configured list.
 
 Runtime API responses use a separate public allowlist. By default, normal user-facing responses keep
 `id`, `displayName`, and `imageUrl`, while `email` and `customer` stay out of public/headless UI
-payloads. Moderator responses, audit records, notifications, and exports still follow their own
-permission and redaction boundaries.
+payloads. Notification recipient lists may include delivery email/display fields, but notification
+hook payload snapshots use the same public snapshot allowlist before recipient selection,
+preference filtering, or provider delivery. Moderator responses, audit records, and exports still
+follow their own permission and redaction boundaries.
 
 Generated moderation UI may render voter email and compact customer metadata when those fields are
 present in moderator-only snapshots. Normal user-facing UI continues to use the public snapshot

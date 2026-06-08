@@ -64,6 +64,7 @@ test("release checklist maps acceptance examples and external success evidence",
   expect(releaseChecklist).toContain("avoiding app-user foreign keys");
   expect(releaseChecklist).toContain("example doctor health");
   expect(releaseChecklist).toContain("doctor must fail unsafe public attachment URLs for scoped installs or private report boards");
+  expect(releaseChecklist).toContain("notification hook payloads must use public snapshot redaction");
   expect(privateReportsBrowserSpec).toContain("Get access to private-report.png");
   expect(privateReportsBrowserSpec).toContain("storage\\.example\\.test\\/download\\/private-reports");
 

@@ -506,6 +506,84 @@ test("sends feedback-created notification to configured triage recipients", asyn
   ]);
 });
 
+test("redacts notification payload snapshots before recipient preference and provider hooks", async () => {
+  const repository = new InMemoryBetterFeedbackRepository();
+  const notifications: unknown[] = [];
+  const recipientRequests: unknown[] = [];
+  const preferenceRequests: unknown[] = [];
+  const result = await createFeedback(
+    createConfig({
+      repository,
+      privacy: {
+        snapshotFields: ["id", "displayName", "email", "customer"]
+      },
+      currentUser: createStaticUserAdapter({
+        id: "user_1",
+        displayName: "Ada",
+        email: "ada@example.com",
+        customer: { plan: "enterprise", arr: 120000 }
+      }),
+      notifications: {
+        async send(input) {
+          notifications.push(input);
+          return { id: "email_1" };
+        }
+      },
+      notificationRecipients: async (input) => {
+        recipientRequests.push(input);
+        return [{ id: "moderator_1", email: "mod@example.com", displayName: "Moderator" }];
+      },
+      notificationPreferences: async (input) => {
+        preferenceRequests.push(input);
+        return { allow: true };
+      }
+    }),
+    { boardSlug: "feedback", title: "Keep notification payloads public-safe" }
+  );
+
+  expect(result).toMatchObject({ ok: true });
+  expect(repository.data.feedback[0]?.author).toMatchObject({
+    id: "user_1",
+    displayName: "Ada",
+    email: "ada@example.com",
+    customer: { plan: "enterprise", arr: 120000 }
+  });
+  expect(recipientRequests).toMatchObject([
+    {
+      feedback: {
+        author: {
+          id: "user_1",
+          displayName: "Ada"
+        }
+      }
+    }
+  ]);
+  expect(preferenceRequests).toMatchObject([
+    {
+      feedback: {
+        author: {
+          id: "user_1",
+          displayName: "Ada"
+        }
+      }
+    }
+  ]);
+  expect(notifications).toMatchObject([
+    {
+      feedback: {
+        author: {
+          id: "user_1",
+          displayName: "Ada"
+        }
+      }
+    }
+  ]);
+  expect(recipientRequests[0]).not.toHaveProperty("feedback.author.email");
+  expect(preferenceRequests[0]).not.toHaveProperty("feedback.author.customer");
+  expect(notifications[0]).not.toHaveProperty("feedback.author.email");
+  expect(notifications[0]).not.toHaveProperty("feedback.author.customer");
+});
+
 test("fails closed when feedback creation is denied", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
   const result = await createFeedback(

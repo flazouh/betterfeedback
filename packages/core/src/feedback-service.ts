@@ -302,6 +302,15 @@ const redactAttachmentForPublic = (
   return uploader ? { ...redacted, uploader } : redacted;
 };
 
+const redactNotificationRequest = <T extends { feedback: FeedbackItem; comment?: CommentRecord }>(
+  config: FeedbackServiceConfig,
+  input: T
+): T => ({
+  ...input,
+  feedback: redactFeedbackForPublic(config, input.feedback),
+  ...(input.comment ? { comment: redactCommentForPublic(config, input.comment) } : {})
+});
+
 const resourceForBoard = (
   board: Pick<Board, "id" | "visibility" | "submissionMode">,
   scope: PermissionResource["scope"]
@@ -530,7 +539,7 @@ const configuredRecipients = async (
 
   try {
     const actorId = actor?.id;
-    return uniqueRecipients(await config.notificationRecipients(input)).filter(
+    return uniqueRecipients(await config.notificationRecipients(redactNotificationRequest(config, input))).filter(
       (recipient) => !actorId || recipient.id !== actorId
     );
   } catch {
@@ -547,6 +556,8 @@ const notify = async (
     return;
   }
 
+  const safeInput = redactNotificationRequest(config, input);
+
   try {
     const recipients = config.notificationPreferences
       ? (
@@ -555,9 +566,9 @@ const notify = async (
               try {
                 const decision = await config.notificationPreferences?.({
                   channel: "email",
-                  event: input.event,
-                  board: input.board,
-                  feedback: input.feedback,
+                  event: safeInput.event,
+                  board: safeInput.board,
+                  feedback: safeInput.feedback,
                   recipient,
                   ctx
                 });
@@ -575,7 +586,7 @@ const notify = async (
       return;
     }
 
-    await config.notifications.send({ ...input, recipients, ctx });
+    await config.notifications.send({ ...safeInput, recipients, ctx });
   } catch {
     // Notifications must never block feedback writes.
   }
