@@ -1848,7 +1848,8 @@ Agent task:
 3. Re-export \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, and \`runtime\` from \`betterfeedback/route-handlers.ts\`.
 4. Paste or merge \`.betterfeedback/prisma/schema.prisma\` into the app's Prisma schema.
 5. Review \`.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql\` before running Prisma Migrate.
-6. Run \`betterfeedback doctor\` and add a small request-level test for signed-in create/list/comment/vote feedback.
+6. Add route wiring contract checks that prove \`GET\`, \`POST\`, \`PUT\`, and \`PATCH\` reach \`betterfeedback/route-handlers.ts\` instead of bypassing the core service.
+7. Run \`betterfeedback doctor\` and add a small request-level test for signed-in create/list/comment/vote feedback.
 
 Constraints:
 
@@ -1856,6 +1857,7 @@ Constraints:
 - Do not add foreign keys to the app's user table; use user snapshots and host user ids.
 - Keep route handlers on the Node.js runtime for database-backed flows.
 - Fail closed when current user, permissions, or scope cannot be resolved.
+- Contract checks should cover signed-in create/list, signed-out auth-required, denied permission, scoped list isolation when scoped mode is enabled, and malformed payloads returning \`invalid_request\`.
 `;
 
 const currentUserPromptBody = (): string => `# BetterFeedback Current User Setup Prompt
@@ -1869,7 +1871,7 @@ Agent task:
 3. Return \`null\` for signed-out requests instead of throwing for normal anonymous access.
 4. Return a stable host user id and only the snapshot fields this product intentionally stores: \`displayName\`, \`email\`, \`imageUrl\`, and optional \`customer\` metadata.
 5. Do not query or join BetterFeedback tables to the app's user table; BetterFeedback stores user snapshots and host user ids.
-6. Add a small request-level test covering signed-in create/list and signed-out auth-required behavior for authenticated boards.
+6. Add current-user contract checks or fixtures covering signed-in create/list, signed-out auth-required behavior for authenticated boards, and snapshot field redaction.
 7. Rerun \`betterfeedback doctor\`.
 
 Constraints:
@@ -1877,6 +1879,7 @@ Constraints:
 - Keep auth host-owned; BetterFeedback must not own sessions, cookies, users, or organizations.
 - Do not leak private customer metadata into snapshots unless the app explicitly needs it.
 - Preserve the app-owned adapter file during future upgrades.
+- Contract checks should prove the adapter returns \`null\` for normal signed-out requests and a stable \`id\` plus intentional snapshot fields for signed-in requests.
 `;
 
 const permissionPromptBody = (): string => `# BetterFeedback Permission Adapter Setup Prompt
@@ -1890,7 +1893,7 @@ Agent task:
 3. Handle every BetterFeedback action explicitly: \`board.view\`, \`feedback.create\`, \`feedback.vote\`, \`feedback.comment\`, \`attachment.upload\`, \`attachment.view\`, \`moderation.manage\`, and \`notification.preference.manage\`.
 4. Use \`input.user\`, \`input.resource\`, \`input.ctx\`, and resolved scope to decide access.
 5. Return \`{ allow: false, reason }\` for denied, missing, ambiguous, or unsupported decisions.
-6. Add request-level tests proving regular users cannot access moderator actions and authorized moderators can update status or visibility.
+6. Add permission contract checks proving regular users cannot access moderator actions and authorized moderators can update status or visibility.
 7. Rerun \`betterfeedback doctor\`.
 
 Constraints:
@@ -1898,6 +1901,7 @@ Constraints:
 - Fail closed on missing users, missing scope, thrown permission checks, malformed decisions, and unknown resources.
 - Keep permissions app-owned; BetterFeedback should never infer admin access from route names alone.
 - Do not expose private report or scoped feedback across tenants/workspaces/projects.
+- Contract checks should include a denied-by-default fixture, an unknown-action denial, a scoped resource denial, and an allowed moderator fixture.
 `;
 
 const scopePromptBody = (): string => `# BetterFeedback Scope Resolver Setup Prompt
@@ -1911,7 +1915,7 @@ Agent task:
 3. Resolve a stable \`type\` and \`id\` from the host app's route params, session, active workspace, request headers, or server context.
 4. Return \`null\` when scope cannot be resolved; scoped mode must fail closed instead of falling back to global data.
 5. Ensure \`betterfeedback/config.ts\` exports \`mode: "scoped"\` and wires \`scope: resolveScope\`.
-6. Add request-level tests proving feedback from one scope is not listed or moderated from another scope.
+6. Add scope contract checks proving feedback from one scope is not listed or moderated from another scope.
 7. Rerun \`betterfeedback doctor\`.
 
 Constraints:
@@ -1919,6 +1923,7 @@ Constraints:
 - Do not trust client-supplied scope ids without host authorization.
 - Keep scope resolution host-owned and consistent with the app's existing tenancy model.
 - Single-scope installs may keep the generated resolver, but scoped installs must replace it before production.
+- Contract checks should include scope A create/list, scope B cannot list or moderate scope A feedback, and missing scope returns a setup failure instead of global data.
 `;
 
 const uiPromptBody = (): string => `# BetterFeedback UI Setup Prompt
@@ -1978,7 +1983,7 @@ Agent task:
 3. Configure \`attachments.allowedContentTypes\`, \`attachments.maxByteSize\`, and \`attachments.maxPerFeedback\` for this product.
 4. Return signed upload/download URLs or otherwise permission-gated URLs from the host storage layer.
 5. Use \`input.user\`, \`input.ctx\`, object keys, scope-aware feedback ids, and host permission rules when creating or reading files.
-6. Add a small request-level test proving disallowed MIME types, oversized files, and over-limit attachment counts return \`invalid_request\` before storage is called.
+6. Add storage contract checks proving disallowed MIME types, oversized files, and over-limit attachment counts return \`invalid_request\` before storage is called.
 7. Rerun \`betterfeedback doctor\`.
 
 Constraints:
@@ -1987,6 +1992,7 @@ Constraints:
 - Do not expose private or internal attachments through permanent public URLs.
 - Do not store file bytes in BetterFeedback tables; BetterFeedback stores metadata only.
 - Treat the generated file as app-owned after setup and preserve local edits during upgrades.
+- Contract checks should include a denied attachment view for a user without access, an allowed signed URL for an authorized user, and a fixture proving storage is not called when validation fails.
 `;
 
 const notificationPromptBody = (): string => `# BetterFeedback Notification Setup Prompt
@@ -2001,7 +2007,7 @@ Agent task:
 4. Verify create/comment/status/merge notifications only go to intended recipients.
 5. If email is enabled, add \`notificationPreferences: createRepositoryNotificationPreferenceAdapter(repository)\` or a host-owned adapter that suppresses unsubscribed recipients before provider delivery.
 6. Build host-owned unsubscribe/manage routes with \`signNotificationPreferenceToken\` and \`verifyNotificationPreferenceToken\` from \`@betterfeedback/core\`.
-7. Add a small test proving notification provider failures do not block feedback creation or moderation, and that an unsubscribed recipient does not receive email.
+7. Add notification contract checks proving provider failures do not block feedback creation or moderation, and that an unsubscribed recipient does not receive email.
 8. Rerun \`betterfeedback doctor\`.
 
 Constraints:
@@ -2009,6 +2015,7 @@ Constraints:
 - Do not expose private feedback details in email before the host app has authorized recipients.
 - Keep unsubscribe/manage-link routing host-owned and recipient-bound.
 - Keep secrets in the app's existing environment/config system.
+- Contract checks should cover moderator recipients for \`feedback.created\`, participant recipients for comments/status/merge, preference suppression, and signed recipient-bound manage tokens.
 `;
 
 const doctorFixesPromptBody = (): string => `# BetterFeedback Doctor Fixes Prompt

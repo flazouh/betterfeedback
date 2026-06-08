@@ -42,6 +42,12 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(readFileSync(join(cwd, ".betterfeedback/prompts/route-handler.md"), "utf8")).toContain(
     "app/api/betterfeedback/feedback/route.ts"
   );
+  expect(readFileSync(join(cwd, ".betterfeedback/prompts/route-handler.md"), "utf8")).toContain(
+    "route wiring contract checks"
+  );
+  expect(readFileSync(join(cwd, ".betterfeedback/prompts/route-handler.md"), "utf8")).toContain(
+    "malformed payloads returning `invalid_request`"
+  );
   expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
     "export const PATCH = handlers.PATCH"
   );
@@ -60,14 +66,26 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(currentUserPrompt).toContain("betterfeedback/current-user.ts");
   expect(currentUserPrompt).toContain("currentUser");
   expect(currentUserPrompt).toContain("signed-out auth-required");
+  expect(currentUserPrompt).toContain("current-user contract checks");
+  expect(currentUserPrompt).toContain("snapshot field redaction");
   const permissionPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/permission-adapter.md"), "utf8");
   expect(permissionPrompt).toContain("betterfeedback/permissions.ts");
   expect(permissionPrompt).toContain("moderation.manage");
   expect(permissionPrompt).toContain("Fail closed");
+  expect(permissionPrompt).toContain("permission contract checks");
+  expect(permissionPrompt).toContain("denied-by-default fixture");
   const scopePrompt = readFileSync(join(cwd, ".betterfeedback/prompts/scope-resolver.md"), "utf8");
   expect(scopePrompt).toContain("betterfeedback/scope.ts");
   expect(scopePrompt).toContain('mode: "scoped"');
   expect(scopePrompt).toContain("one scope is not listed");
+  expect(scopePrompt).toContain("scope contract checks");
+  expect(scopePrompt).toContain("missing scope returns a setup failure");
+  const storagePrompt = readFileSync(join(cwd, ".betterfeedback/prompts/storage-adapter.md"), "utf8");
+  expect(storagePrompt).toContain("storage contract checks");
+  expect(storagePrompt).toContain("storage is not called when validation fails");
+  const notificationPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/notification-adapter.md"), "utf8");
+  expect(notificationPrompt).toContain("notification contract checks");
+  expect(notificationPrompt).toContain("signed recipient-bound manage tokens");
   const doctorPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/doctor-fixes.md"), "utf8");
   expect(doctorPrompt).toContain("betterfeedback doctor --json");
   expect(doctorPrompt).toContain("Fix every `fail` check first");
