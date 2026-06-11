@@ -1,9 +1,37 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
 import { runDoctorChecks } from "./doctor";
 import { writeInitialManifest } from "./manifest";
+
+const writeRootShadcn = (cwd: string) => {
+  mkdirSync(join(cwd, "components/ui"), { recursive: true });
+  mkdirSync(join(cwd, "lib"), { recursive: true });
+  mkdirSync(join(cwd, "app"), { recursive: true });
+  writeFileSync(join(cwd, "components/ui/button.tsx"), "export const Button = () => null;");
+  writeFileSync(join(cwd, "components/ui/card.tsx"), "export const Card = () => null;");
+  writeFileSync(join(cwd, "components/ui/badge.tsx"), "export const Badge = () => null;");
+  writeFileSync(join(cwd, "lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
+  writeFileSync(join(cwd, "app/layout.tsx"), "export default function Layout() { return null; }");
+  writeFileSync(join(cwd, "app/globals.css"), "@theme { --radius: 0.5rem; }");
+  writeFileSync(
+    join(cwd, "components.json"),
+    JSON.stringify({
+      style: "new-york",
+      iconLibrary: "lucide",
+      tailwind: {
+        css: "app/globals.css",
+        cssVariables: true
+      },
+      aliases: {
+        ui: "@/components/ui",
+        components: "@/components",
+        utils: "@/lib/utils"
+      }
+    })
+  );
+};
 
 test("reports a missing package.json as a failure", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
@@ -79,6 +107,19 @@ test("warns when generated setup glue is still stubbed", () => {
     fix: "Add shadcn/ui or adapt betterfeedback/components/feedback-widget.tsx to your existing component system."
   });
   expect(checks).toContainEqual({
+    status: "pass",
+    label: "UI profile",
+    message: "fallback UI profile metadata is current",
+    detail: "components-json-missing"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Native UI fit",
+    message: "generated UI uses local fallback primitives",
+    detail:
+      "fallback files: betterfeedback/lib/utils.ts, betterfeedback/components/ui/godmode-ui.module.css, betterfeedback/components/ui/button.tsx, betterfeedback/components/ui/badge.tsx, betterfeedback/components/ui/card.tsx"
+  });
+  expect(checks).toContainEqual({
     status: "warn",
     label: "Next route",
     message: "BetterFeedback API route is not mounted",
@@ -133,6 +174,50 @@ test("warns when generated setup glue is still stubbed", () => {
     detail: "betterfeedback/repository.ts",
     fix: "Replace the stub with createPrismaBetterFeedbackRepository(prisma)."
   });
+});
+
+test("passes native UI profile fit when generated imports match host shadcn", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeRootShadcn(cwd);
+  writeInitialManifest({ cwd });
+
+  const checks = runDoctorChecks(cwd);
+
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "UI profile",
+    message: "native UI profile metadata is current",
+    detail: "components.json"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Native UI fit",
+    message: "generated UI imports selected native primitives",
+    detail: "no BetterFeedback fallback primitives selected"
+  });
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    'import { Button } from "@/components/ui/button";'
+  );
+});
+
+test("warns when UI profile fingerprints are stale", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeRootShadcn(cwd);
+  writeInitialManifest({ cwd });
+  writeFileSync(join(cwd, "components/ui/button.tsx"), "export const Button = () => 'changed';");
+
+  const checks = runDoctorChecks(cwd);
+
+  expect(checks).toContainEqual(
+    expect.objectContaining({
+      status: "warn",
+      label: "UI profile",
+      message: "UI profile metadata is stale",
+      detail: "components/ui/button.tsx"
+    })
+  );
 });
 
 test("fails scoped installs that still use the generated null scope resolver", () => {

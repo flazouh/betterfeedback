@@ -2596,9 +2596,54 @@ Constraints:
 - Contract checks should include scope A create/list, scope B cannot list or moderate scope A feedback, and missing scope returns a setup failure instead of global data.
 `;
 
-const uiPromptBody = (): string => `# BetterFeedback UI Setup Prompt
+const uiProfilePromptSummary = (uiProfile: UiProfileMetadata | null | undefined): string => {
+  if (!uiProfile) {
+    return "UI profile strategy: fallback\n- Reason: UI profile metadata is missing; run `betterfeedback upgrade --apply` to backfill it.";
+  }
+
+  const nativePrimitives = uiProfile.primitives.filter((primitive) => primitive.strategy === "native");
+  const fallbackPrimitives = uiProfile.primitives.filter((primitive) => primitive.strategy !== "native");
+  const nativeLines = nativePrimitives.length
+    ? nativePrimitives
+        .map((primitive) => `- ${primitive.name}: ${primitive.importSpecifier ?? "native import pending"}`)
+        .join("\n")
+    : "- No native primitives selected.";
+  const fallbackLines = fallbackPrimitives.length
+    ? fallbackPrimitives.map((primitive) => `- ${primitive.name}: ${primitive.strategy}`).join("\n")
+    : "- No generated fallback primitives selected.";
+  const shellHints = [
+    ...uiProfile.hostShell.routeCandidates.map((path) => `- Route: ${path}`),
+    ...uiProfile.hostShell.layoutCandidates.map((path) => `- Layout: ${path}`),
+    ...uiProfile.hostShell.cssCandidates.map((path) => `- CSS: ${path}`)
+  ];
+
+  return `UI profile strategy: ${uiProfile.strategy}
+Config: ${uiProfile.configPath ?? "none"}
+Verification: ${uiProfile.verificationStatus}
+
+Selected native imports:
+${nativeLines}
+
+Fallback primitive status:
+${fallbackLines}
+
+Shell hints:
+${shellHints.length ? shellHints.join("\n") : "- No route, layout, or CSS shell hints detected."}
+
+Profile warnings:
+${uiProfile.warnings.length ? uiProfile.warnings.map((warning) => `- ${warning.code}: ${warning.message}`).join("\n") : "- None."}`;
+};
+
+const uiPromptFallbackInstruction = (uiProfile: UiProfileMetadata | null | undefined): string =>
+  uiProfile?.strategy === "fallback" || !uiProfile
+    ? "If no shadcn setup exists, keep the generated Godmode fallback primitives in `betterfeedback/components/ui`. Godmode is Luminar: `/Users/ace/personal/godmode` is the canonical Luminar design source of truth. Use `packages/extension/components.json` for shadcn setup, `packages/extension/src/styles/app.css` for the injected product surface, `packages/ui/src/components/{button,card,badge}.tsx` for primitive geometry, `packages/ui/src/styles/tokens.css` for tokens, and `packages/landing/src/styles.css` plus `packages/landing/public/fonts/Matter-*.woff2` for the landing typography until the app has its own component system."
+    : "Use the selected native imports above. Do not add BetterFeedback fallback primitives unless `betterfeedback doctor --json` reports a missing selected primitive.";
+
+const uiPromptBody = (uiProfile?: UiProfileMetadata | null): string => `# BetterFeedback UI Setup Prompt
 
 Place the app-owned BetterFeedback components where users report bugs and moderators triage them.
+
+${uiProfilePromptSummary(uiProfile)}
 
 Agent task:
 
@@ -2610,10 +2655,11 @@ Agent task:
 6. Render moderation surfaces only inside routes whose access is already protected by the host app.
 7. If \`components.json\` exists, read its shadcn aliases, Tailwind CSS path, style, and CSS-variable mode.
 8. Prefer this app's local shadcn primitives, especially Button, Card, Badge, and the local \`cn\` utility. Match local spacing, typography, colors, radius, focus states, and dark-mode strategy.
-9. If no shadcn setup exists, keep the generated Godmode fallback primitives in \`betterfeedback/components/ui\`. Godmode is Luminar: \`/Users/ace/personal/godmode\` is the canonical Luminar design source of truth. Use \`packages/extension/components.json\` for shadcn setup, \`packages/extension/src/styles/app.css\` for the injected product surface, \`packages/ui/src/components/{button,card,badge}.tsx\` for primitive geometry, \`packages/ui/src/styles/tokens.css\` for tokens, and \`packages/landing/src/styles.css\` plus \`packages/landing/public/fonts/Matter-*.woff2\` for the landing typography until the app has its own component system.
+9. ${uiPromptFallbackInstruction(uiProfile)}
 10. Keep components app-owned. They may use \`@betterfeedback/react\` headless hooks, the generated fallback primitives, or local shadcn primitives, but local edits belong to this app.
 11. Verify the user UI can switch boards, list feedback, and submit a new item to each default board against \`/api/betterfeedback/feedback\`.
 12. Verify the kanban UI can switch boards with \`?moderation=1\` and perform at least one permission-gated status action.
+13. Run \`betterfeedback doctor --json\` and confirm the UI profile and native fit checks match the selected strategy.
 
 Constraints:
 
@@ -2710,7 +2756,7 @@ Constraints:
 - Keep database schema and migration application inside the host app's normal review process.
 `;
 
-const promptBody = (purpose: string): string => {
+const promptBody = (purpose: string, uiProfile?: UiProfileMetadata | null): string => {
   if (purpose.includes("current-user")) {
     return currentUserPromptBody();
   }
@@ -2728,7 +2774,7 @@ const promptBody = (purpose: string): string => {
   }
 
   if (purpose.includes("UI component")) {
-    return uiPromptBody();
+    return uiPromptBody(uiProfile);
   }
 
   if (purpose.includes("rate limits")) {
@@ -2905,7 +2951,7 @@ export const writeInitialManifest = (options: InitOptions): InitResult => {
       continue;
     }
 
-    writeFileSync(absolutePath, promptBody(prompt.purpose));
+    writeFileSync(absolutePath, promptBody(prompt.purpose, nextManifest.uiProfile));
     created.push(prompt.path);
   }
 
@@ -2949,7 +2995,7 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
   const requiredFiles = [
     ...promptFiles.map((prompt) => ({
       path: prompt.path,
-      body: promptBody(prompt.purpose)
+      body: promptBody(prompt.purpose, nextManifest.uiProfile)
     })),
     ...generatedFilesFor(nextManifest.schemaPrefix, nextManifest.mode, nextManifest.uiProfile).map((file) => ({
       path: file.path,

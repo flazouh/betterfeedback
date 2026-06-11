@@ -343,6 +343,14 @@ test("writes native UI profile metadata from host shadcn config", async () => {
   expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
     'import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";'
   );
+  const uiPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/ui-component.md"), "utf8");
+  expect(uiPrompt).toContain("UI profile strategy: native");
+  expect(uiPrompt).toContain("- Button: @/components/ui/button");
+  expect(uiPrompt).toContain("- Card: @/components/ui/card");
+  expect(uiPrompt).toContain("- CSS: app/globals.css");
+  expect(uiPrompt).toContain("Use the selected native imports above.");
+  expect(uiPrompt).not.toContain("generated Godmode fallback primitives");
+  expect(uiPrompt).not.toContain("Godmode is Luminar");
 
   const manifest = readManifest(cwd);
   expect(manifest.ok).toBe(true);

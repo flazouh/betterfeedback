@@ -1,8 +1,14 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { resolveCommand } from "package-manager-detector/commands";
-import { readManifest } from "./manifest";
+import { getUiProfileStatus, readManifest, type BetterFeedbackManifest } from "./manifest";
 import type { CheckResult } from "./render";
+import {
+  renderReactShadcnButtonImport,
+  renderReactShadcnCardImport,
+  renderReactShadcnCardImportWithoutAction,
+  selectReactShadcnRenderer
+} from "./generators/react-shadcn/ui-renderer";
 import {
   detectUiProfile,
   detectWorkspacePackages,
@@ -344,6 +350,90 @@ const shadcnChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResu
         fix: "Use local file aliases such as @/components/ui and @/lib/utils, or adapt generated imports manually."
       });
     }
+  }
+
+  return checks;
+};
+
+const uiProfileChecks = (cwd: string, manifest: BetterFeedbackManifest): CheckResult[] => {
+  const status = getUiProfileStatus(cwd, manifest);
+  const profile = status.stored ?? status.current;
+  const warningCodes = profile.warnings.map((warning) => warning.code);
+  const checks: CheckResult[] = [];
+
+  if (status.state === "missing") {
+    checks.push({
+      status: "warn",
+      label: "UI profile",
+      message: "UI profile metadata is missing",
+      detail: "Run upgrade to backfill the manifest before trusting native UI generation.",
+      fix: "Run betterfeedback upgrade --apply and review .betterfeedback/manifest.json."
+    });
+  } else if (status.state === "stale") {
+    checks.push({
+      status: "warn",
+      label: "UI profile",
+      message: "UI profile metadata is stale",
+      detail: status.changedSourceFingerprints.length
+        ? status.changedSourceFingerprints.join(", ")
+        : `stored ${profile.strategy}, current ${status.current.strategy}`,
+      fix: "Run betterfeedback upgrade --apply after reviewing changed UI profile sources."
+    });
+  } else {
+    checks.push({
+      status: "pass",
+      label: "UI profile",
+      message: `${profile.strategy} UI profile metadata is current`,
+      detail: profile.configPath ?? (warningCodes.join(", ") || "fallback")
+    });
+  }
+
+  const selection = selectReactShadcnRenderer(profile);
+  const surfaceChecks = [
+    {
+      path: "betterfeedback/components/feedback-widget.tsx",
+      imports: [renderReactShadcnButtonImport(selection), renderReactShadcnCardImportWithoutAction(selection)]
+    },
+    {
+      path: "betterfeedback/components/kanban-board.tsx",
+      imports: [renderReactShadcnButtonImport(selection), renderReactShadcnCardImportWithoutAction(selection)]
+    },
+    {
+      path: "betterfeedback/components/moderation-panel.tsx",
+      imports: [renderReactShadcnButtonImport(selection), renderReactShadcnCardImport(selection)]
+    }
+  ];
+  const missingImports = surfaceChecks.flatMap((surface) => {
+    const body = readIfExists(cwd, surface.path);
+
+    if (!body) {
+      return [`${surface.path}: missing`];
+    }
+
+    return surface.imports.filter((importLine) => !body.includes(importLine)).map((importLine) => `${surface.path}: ${importLine}`);
+  });
+
+  if (missingImports.length > 0) {
+    checks.push({
+      status: "warn",
+      label: "Native UI fit",
+      message: "generated UI imports do not match the selected UI profile",
+      detail: missingImports.join(", "),
+      fix: "Run betterfeedback upgrade --apply for missing additive files, or update app-owned UI imports to match the manifest UI profile."
+    });
+  } else {
+    checks.push({
+      status: "pass",
+      label: "Native UI fit",
+      message:
+        profile.strategy === "fallback"
+          ? "generated UI uses local fallback primitives"
+          : "generated UI imports selected native primitives",
+      detail:
+        selection.fallbackFilePaths.length > 0
+          ? `fallback files: ${selection.fallbackFilePaths.join(", ")}`
+          : "no BetterFeedback fallback primitives selected"
+    });
   }
 
   return checks;
@@ -1298,6 +1388,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
     }
 
     checks.push(
+      ...uiProfileChecks(cwd, manifest.manifest),
       ...shadcnChecks(cwd, packages),
       ...nextRouteChecks(cwd),
       ...prismaSetupChecks(cwd, pkg, manifest.manifest.schemaPrefix, packages),
