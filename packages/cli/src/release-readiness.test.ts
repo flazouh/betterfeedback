@@ -41,6 +41,8 @@ test("README documents the release proof gate", () => {
   expect(packageJson.scripts["check:release"]).toContain("bun run check");
   expect(packageJson.scripts["check:release"]).toContain("bun run check:doctor");
   expect(packageJson.scripts["check:release"]).toContain("bun run test:browser:all");
+  expect(packageJson.scripts["pack:local"]).toBe("bun scripts/pack-local.ts");
+  expect(read("docs/install/quickstart.md")).toContain("bun run pack:local");
   expect(packageJson.scripts["check:doctor"]).toContain("@betterfeedback/example-next-prisma-shadcn");
   expect(packageJson.scripts["check:doctor"]).toContain("@betterfeedback/example-next-private-reports");
   expect(readme).toContain("bun run --filter @betterfeedback/example-next-prisma-shadcn test:browser");

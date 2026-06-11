@@ -55,6 +55,16 @@ bun add @betterfeedback/core @betterfeedback/http @betterfeedback/next @betterfe
 Add optional packages only when you enable the corresponding adapter. For example, install
 `@betterfeedback/resend` when you wire email notifications through Resend.
 
+For local unpublished host-app trials, build packed tarballs from the BetterFeedback repo instead of
+hand-writing symlinks:
+
+```bash
+bun run pack:local
+```
+
+The command writes ignored tarballs to `.betterfeedback-packs/` and prints a `bun add file:...`
+command you can run from the host app.
+
 ## 3. Give The Prompts To Your Agent
 
 The CLI cannot safely infer your auth, permissions, tenancy, Prisma client, storage, email policy,

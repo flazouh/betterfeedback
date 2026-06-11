@@ -71,6 +71,10 @@ bun add @betterfeedback/core @betterfeedback/http @betterfeedback/next @betterfe
 
 Doctor warns until these packages are present in the host app.
 
+When testing from an unpublished checkout, run `bun run pack:local` in the BetterFeedback repo and
+use the printed `bun add file:...` command in the host app. This avoids local symlink drift and proves
+the published package boundary works.
+
 ## 3. Hand The Prompts To Your Agent
 
 Open `.betterfeedback/prompts/` and give the relevant prompt files to the coding agent working in the host app.

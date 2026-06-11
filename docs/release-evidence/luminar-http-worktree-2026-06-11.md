@@ -47,7 +47,8 @@ Screenshot artifact in the host worktree:
 ## Remaining Trial Shortcuts
 
 - The Luminar trial uses an in-memory BetterFeedback repository so the board can open without applying DB migrations.
-- BetterFeedback package consumption still uses local symlinks in the worktree, not published packages.
+- BetterFeedback package consumption used local symlinks in this worktree. Future unpublished trials
+  should use `bun run pack:local` so the host app consumes package tarballs instead of symlinked source.
 - Luminar's backend requires local product env (`DATABASE_URL`, `OPENROUTER_API_KEY`) even for a feedback-only route, because all backend services boot together.
 - Doctor still warns about root-level Next/Prisma/shadcn assumptions in monorepos where Prisma and `components.json` live under packages.
 

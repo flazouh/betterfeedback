@@ -11,6 +11,7 @@
   "scripts": {
     "clean:tsbuildinfo": "find . -name '*.tsbuildinfo' -delete",
     "build": "bun run --filter './packages/*' build",
+    "pack:local": "bun scripts/pack-local.ts",
     "typecheck": "tsc -b",
     "test": "bun test packages/*/src examples/*/src",
     "test:browser": "playwright test",
