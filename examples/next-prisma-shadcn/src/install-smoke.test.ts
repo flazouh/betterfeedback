@@ -18,7 +18,7 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     command: "doctor",
     ok: true,
     summary: {
-      pass: 32,
+      pass: 33,
       warn: 0,
       fail: 0
     }
@@ -43,6 +43,11 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     status: "pass",
     label: "Production rate limits",
     message: "host rate limits appear enforced for broad write surfaces"
+  });
+  expect(doctorBody.checks).toContainEqual({
+    status: "pass",
+    label: "Seed",
+    message: "Postgres seed artifact uses manifest prefix"
   });
   expect(
     doctorBody.checks

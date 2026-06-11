@@ -41,6 +41,7 @@ This creates:
 - `.betterfeedback/prompts/doctor-fixes.md`
 - `.betterfeedback/prisma/schema.prisma`
 - `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql`
+- `.betterfeedback/prisma/seed.sql`
 - `betterfeedback/config.ts`
 - `betterfeedback/current-user.ts`
 - `betterfeedback/notifications.ts`
@@ -118,7 +119,7 @@ import { prisma } from "@/lib/prisma";
 export const repository = createPrismaBetterFeedbackRepository(prisma);
 ```
 
-The generated Prisma artifacts include tables for boards, statuses, feedback, votes, comments, attachments, and activity. Boards and statuses include optional app-owned display fields such as icon, color, metadata, visibility, and behavior flags so future UI customization can be added without replacing existing feedback records. Paste or merge `.betterfeedback/prisma/schema.prisma` into the app schema and review `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql` before applying it.
+The generated Prisma artifacts include tables for boards, statuses, feedback, votes, comments, attachments, and activity. Boards and statuses include optional app-owned display fields such as icon, color, metadata, visibility, and behavior flags so future UI customization can be added without replacing existing feedback records. Paste or merge `.betterfeedback/prisma/schema.prisma` into the app schema, review `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql` before applying it, then review and adapt `.betterfeedback/prisma/seed.sql` so the default board and status exist after migrations.
 
 ## 5. Wire The Route
 

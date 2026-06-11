@@ -1331,6 +1331,11 @@ test("passes generated route ui schema and migration checks", () => {
     label: "Migration",
     message: "Postgres migration artifact uses manifest prefix"
   });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Seed",
+    message: "Postgres seed artifact uses manifest prefix"
+  });
 });
 
 test("fails when attachment storage is configured without validation", () => {

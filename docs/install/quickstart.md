@@ -136,7 +136,8 @@ export default function FeedbackAdminPage() {
 
 Review `.betterfeedback/prisma/schema.prisma` and
 `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql` before applying database changes
-through the host app's normal migration process.
+through the host app's normal migration process. Then review and adapt
+`.betterfeedback/prisma/seed.sql` and run it after migrations so the default board and status exist.
 
 ## 5. Run Doctor
 

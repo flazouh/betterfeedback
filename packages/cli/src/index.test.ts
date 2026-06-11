@@ -305,6 +305,9 @@ test("init accepts scoped mode and custom schema prefixes", () => {
   expect(readFileSync(join(cwd, ".betterfeedback/prisma/schema.prisma"), "utf8")).toContain(
     '@@map("acme_feedback_feedback")'
   );
+  expect(readFileSync(join(cwd, ".betterfeedback/prisma/seed.sql"), "utf8")).toContain(
+    'INSERT INTO "acme_feedback_boards"'
+  );
 });
 
 test("init rejects invalid scope mode and schema prefixes", () => {
@@ -511,6 +514,7 @@ test("upgrade dry-run reports missing additive files without writing", () => {
   expect(result.stdout).toContain("Schema preflight: review-required");
   expect(result.stdout).toContain(".betterfeedback/prisma/schema.prisma");
   expect(result.stdout).toContain(".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql");
+  expect(result.stdout).toContain(".betterfeedback/prisma/seed.sql");
   expect(result.stdout).toContain("No database migrations were applied by this command.");
   expect(result.stdout).toContain("Export or back up BetterFeedback data");
   expect(result.stdout).toContain("Data integrity checks");
@@ -574,6 +578,7 @@ test("upgrade dry-run renders JSON without writing", () => {
     ],
     guidance: [
       "Review generated Prisma schema and SQL before applying database changes.",
+      "Review and apply .betterfeedback/prisma/seed.sql after migrations so the default board and status exist.",
       "Export or back up BetterFeedback data before running host-owned migrations.",
       "Apply migrations only through the host app's reviewed migration process."
     ]

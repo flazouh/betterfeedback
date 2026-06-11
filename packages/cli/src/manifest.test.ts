@@ -40,6 +40,7 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(existsSync(join(cwd, "betterfeedback/scope.ts"))).toBe(true);
   expect(existsSync(join(cwd, ".betterfeedback/prisma/schema.prisma"))).toBe(true);
   expect(existsSync(join(cwd, ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql"))).toBe(true);
+  expect(existsSync(join(cwd, ".betterfeedback/prisma/seed.sql"))).toBe(true);
   expect(readFileSync(join(cwd, ".betterfeedback/prompts/route-handler.md"), "utf8")).toContain(
     "app/api/betterfeedback/feedback/route.ts"
   );
@@ -232,6 +233,7 @@ test("writes an initial manifest and setup prompts", async () => {
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/ui/card.tsx" && file.kind === "godmode-fallback-card")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === "betterfeedback/components/ui/godmode-ui.module.css" && file.kind === "godmode-fallback-ui-styles")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === ".betterfeedback/prisma/schema.prisma" && file.kind === "prisma-schema")).toBe(true);
+    expect(manifest.manifest.generatedFiles.some((file) => file.path === ".betterfeedback/prisma/seed.sql" && file.kind === "postgres-seed")).toBe(true);
     expect(manifest.manifest.generatedFiles.find((file) => file.path === "betterfeedback/permissions.ts")?.hash).toStartWith("sha256:");
   }
 });
@@ -252,6 +254,10 @@ test("writes Prisma artifacts with a custom schema prefix", async () => {
   expect(readFileSync(join(cwd, ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql"), "utf8")).toContain(
     '"votePresentation" text NOT NULL DEFAULT \'net_score\''
   );
+  expect(readFileSync(join(cwd, ".betterfeedback/prisma/seed.sql"), "utf8")).toContain(
+    'INSERT INTO "acme_feedback_boards"'
+  );
+  expect(readFileSync(join(cwd, ".betterfeedback/prisma/seed.sql"), "utf8")).toContain("ON CONFLICT");
 });
 
 test("writes scoped mode into generated config", async () => {
@@ -361,6 +367,7 @@ test("plans additive upgrades without writing files", async () => {
     ],
     guidance: [
       "Review generated Prisma schema and SQL before applying database changes.",
+      "Review and apply .betterfeedback/prisma/seed.sql after migrations so the default board and status exist.",
       "Export or back up BetterFeedback data before running host-owned migrations.",
       "Apply migrations only through the host app's reviewed migration process."
     ]

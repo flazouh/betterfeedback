@@ -29,6 +29,7 @@ import { runRepositoryContractSuite } from "@betterfeedback/test-utils";
 import {
   betterFeedbackPrisma,
   createPostgresMigrationSql,
+  createPostgresSeedSql,
   createPrismaBetterFeedbackRepository,
   createPrismaSchema,
   type BetterFeedbackPrismaClient
@@ -607,6 +608,16 @@ test("generates Postgres migration SQL for the MVP persistence surface", () => {
   expect(sql).toContain("\"visibility\" text NOT NULL DEFAULT 'visible'");
   expect(sql).toContain("\"scope\" jsonb");
   expect(sql).toContain("CREATE INDEX \"acme_feedback_feedback_board_priority_idx\"");
+});
+
+test("generates idempotent Postgres seed SQL for the default board bootstrap", () => {
+  const sql = createPostgresSeedSql({ tablePrefix: "acme_feedback_" });
+
+  expect(sql).toContain('INSERT INTO "acme_feedback_boards"');
+  expect(sql).toContain('INSERT INTO "acme_feedback_statuses"');
+  expect(sql).toContain("ON CONFLICT (\"id\") DO UPDATE SET");
+  expect(sql).toContain("'board_default'");
+  expect(sql).toContain("'status_new'");
 });
 
 test("persists feedback through the Prisma repository contract", async () => {

@@ -53,6 +53,11 @@ export const coreFeedbackFeatureUnit = {
       path: ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql",
       kind: "postgres-migration",
       owner: "app"
+    },
+    {
+      path: ".betterfeedback/prisma/seed.sql",
+      kind: "postgres-seed",
+      owner: "app"
     }
   ],
   generatedFiles: [

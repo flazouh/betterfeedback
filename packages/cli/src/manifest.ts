@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { createPostgresMigrationSql, createPrismaSchema } from "@betterfeedback/prisma";
+import { createPostgresMigrationSql, createPostgresSeedSql, createPrismaSchema } from "@betterfeedback/prisma";
 import { Schema } from "effect";
 import { installedFeatureNames } from "./feature-units";
 
@@ -1964,6 +1964,11 @@ const schemaFiles = (schemaPrefix: string) =>
       path: ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql",
       kind: "postgres-migration",
       body: createPostgresMigrationSql({ tablePrefix: schemaPrefix })
+    },
+    {
+      path: ".betterfeedback/prisma/seed.sql",
+      kind: "postgres-seed",
+      body: createPostgresSeedSql({ tablePrefix: schemaPrefix })
     }
   ] as const;
 
@@ -2006,6 +2011,7 @@ const schemaPreflightFor = (schemaPrefix: string): SchemaPreflight => ({
   ],
   guidance: [
     "Review generated Prisma schema and SQL before applying database changes.",
+    "Review and apply .betterfeedback/prisma/seed.sql after migrations so the default board and status exist.",
     "Export or back up BetterFeedback data before running host-owned migrations.",
     "Apply migrations only through the host app's reviewed migration process."
   ]
@@ -2071,9 +2077,10 @@ Agent task:
 3. Re-export \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, \`DELETE\`, and \`runtime\` from \`betterfeedback/route-handlers.ts\`.
 4. Paste or merge \`.betterfeedback/prisma/schema.prisma\` into the app's Prisma schema.
 5. Review \`.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql\` before running Prisma Migrate.
-6. If this app uses a custom repository, implement \`mergeFeedbackData\` for explicit copy/move merge policies or keep it unavailable so copy/move requests fail instead of silently moving votes, comments, or attachments.
-7. Add route wiring contract checks that prove \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, and \`DELETE\` reach \`betterfeedback/route-handlers.ts\` instead of bypassing the core service.
-8. Run \`betterfeedback doctor\` and add a small request-level test for signed-in create/list/comment/vote feedback.
+6. Review and adapt \`.betterfeedback/prisma/seed.sql\`, then run it after migrations so the default board and status exist.
+7. If this app uses a custom repository, implement \`mergeFeedbackData\` for explicit copy/move merge policies or keep it unavailable so copy/move requests fail instead of silently moving votes, comments, or attachments.
+8. Add route wiring contract checks that prove \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, and \`DELETE\` reach \`betterfeedback/route-handlers.ts\` instead of bypassing the core service.
+9. Run \`betterfeedback doctor\` and add a small request-level test for signed-in create/list/comment/vote feedback.
 
 Constraints:
 

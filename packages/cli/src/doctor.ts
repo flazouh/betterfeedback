@@ -905,7 +905,8 @@ const hasBroadWriteSurface = (cwd: string): boolean => {
     "prisma/seed.sql",
     "prisma/schema.prisma",
     ".betterfeedback/prisma/schema.prisma",
-    ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql"
+    ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql",
+    ".betterfeedback/prisma/seed.sql"
   ]
     .map((path) => readIfExists(cwd, path))
     .filter((body): body is string => body !== null)
@@ -931,7 +932,8 @@ const generatedDataBodies = (cwd: string): string =>
     "prisma/seed.sql",
     "prisma/schema.prisma",
     ".betterfeedback/prisma/schema.prisma",
-    ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql"
+    ".betterfeedback/prisma/migrations/0001_betterfeedback_init.sql",
+    ".betterfeedback/prisma/seed.sql"
   ]
     .map((path) => readIfExists(cwd, path))
     .filter((body): body is string => body !== null)
@@ -1528,6 +1530,15 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
         "Postgres migration artifact uses manifest prefix",
         "Postgres migration artifact does not match manifest prefix",
         "Review or regenerate the migration artifact before applying it."
+      ),
+      checkFileContains(
+        cwd,
+        ".betterfeedback/prisma/seed.sql",
+        "Seed",
+        `INSERT INTO "${manifest.manifest.schemaPrefix}boards"`,
+        "Postgres seed artifact uses manifest prefix",
+        "Postgres seed artifact is missing or does not match manifest prefix",
+        "Review .betterfeedback/prisma/seed.sql, adapt board scope/name, and run it after migrations."
       )
     );
   } else if (manifest.reason === "unsupported-version") {

@@ -15,6 +15,7 @@ test("feature units describe additive upgrade surfaces", () => {
   });
   expect(coreFeedbackFeatureUnit.schemaArtifacts.map((artifact) => artifact.kind)).toContain("prisma-schema");
   expect(coreFeedbackFeatureUnit.schemaArtifacts.map((artifact) => artifact.kind)).toContain("postgres-migration");
+  expect(coreFeedbackFeatureUnit.schemaArtifacts.map((artifact) => artifact.kind)).toContain("postgres-seed");
   expect(coreFeedbackFeatureUnit.generatedFiles.map((artifact) => artifact.kind)).toContain("react-feedback-widget");
   expect(coreFeedbackFeatureUnit.prompts.map((prompt) => prompt.path)).toContain(
     ".betterfeedback/prompts/permission-adapter.md"

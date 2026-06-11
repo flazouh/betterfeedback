@@ -1,7 +1,7 @@
 {
   "version": "0.0.0",
   "installedAt": "2026-06-07T19:55:01.421Z",
-  "updatedAt": "2026-06-08T01:36:57.381Z",
+  "updatedAt": "2026-06-11T21:02:28.960Z",
   "schemaPrefix": "betterfeedback_",
   "mode": "single-scope",
   "features": [
@@ -129,6 +129,12 @@
       "owner": "app",
       "kind": "godmode-fallback-badge",
       "hash": "sha256:2b9d4e4181d41615466655e2f1cb5210ba5cdc0229a04bde52179f6fdf7f9cb3"
+    },
+    {
+      "path": ".betterfeedback/prisma/seed.sql",
+      "owner": "app",
+      "kind": "postgres-seed",
+      "hash": "sha256:1fd17d11a65c923061f168a03a8b88abb7da8695703ea3e74181eaf699dedffa"
     }
   ],
   "prompts": [
