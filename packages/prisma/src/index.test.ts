@@ -48,6 +48,42 @@ const createdAt = new Date("2026-06-07T00:00:00.000Z");
 const equalJson = (left: unknown, right: unknown): boolean =>
   JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
 
+const jsonFilterValue = (value: unknown): unknown =>
+  value && typeof value === "object" && "equals" in value ? (value as { equals: unknown }).equals : value;
+
+const equalJsonFilter = (left: unknown, right: unknown): boolean => equalJson(left, jsonFilterValue(right));
+
+type FakeWhere = {
+  scope?: unknown;
+  AND?: FakeWhere[];
+};
+
+const jsonPathValue = (value: unknown, path: string[]): unknown => {
+  let current = value;
+
+  for (const part of path) {
+    if (!current || typeof current !== "object" || Array.isArray(current)) return undefined;
+    current = (current as Record<string, unknown>)[part];
+  }
+
+  return current;
+};
+
+const matchesScopeField = (left: unknown, filter: unknown): boolean => {
+  if (filter && typeof filter === "object" && "path" in filter && Array.isArray((filter as { path?: unknown }).path)) {
+    const scopedFilter = filter as { path: string[]; equals?: unknown };
+    return equalJson(jsonPathValue(left, scopedFilter.path), scopedFilter.equals);
+  }
+
+  return equalJsonFilter(left, filter);
+};
+
+const matchesScopeWhere = (left: unknown, where: FakeWhere): boolean => {
+  if (where.AND?.some((clause) => !matchesScopeWhere(left, clause))) return false;
+  if (Object.prototype.hasOwnProperty.call(where, "scope")) return matchesScopeField(left, where.scope);
+  return true;
+};
+
 const createFakePrisma = (): BetterFeedbackPrismaClient & {
   activity: unknown[];
   attachments: AttachmentRow[];
@@ -131,17 +167,17 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
     votes,
     betterFeedbackBoard: {
       async findMany(args) {
-        const where = (args as { where: { scope: unknown } }).where;
-        return boards.filter((board) => equalJson(board.scope, where.scope));
+        const where = (args as { where: FakeWhere }).where;
+        return boards.filter((board) => matchesScopeWhere(board.scope, where));
       },
       async findFirst(args) {
-        const where = (args as { where: { id?: string; slug?: string; scope: unknown } }).where;
+        const where = (args as { where: { id?: string; slug?: string } & FakeWhere }).where;
         return (
           boards.find(
             (board) =>
               (!where.id || board.id === where.id) &&
               (!where.slug || board.slug === where.slug) &&
-              equalJson(board.scope, where.scope)
+              matchesScopeWhere(board.scope, where)
           ) ?? null
         );
       }
@@ -168,7 +204,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
     },
     betterFeedbackFeedback: {
       async findFirst(args) {
-        const where = (args as { where?: { id?: string; visibility?: string; scope?: unknown } }).where;
+        const where = (args as { where?: { id?: string; visibility?: string } & FakeWhere }).where;
 
         if (!where?.id) return null;
 
@@ -177,7 +213,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
             (item) =>
               item.id === where.id &&
               (!where.visibility || item.visibility === where.visibility) &&
-              equalJson(item.scope, where.scope)
+              matchesScopeWhere(item.scope, where)
           ) ?? null;
 
         return row ? withCommentCount(row) : null;
@@ -206,13 +242,13 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         return withCommentCount(row);
       },
       async findMany(args) {
-        const where = (args as { where: { boardId: string; visibility?: string; scope: unknown } }).where;
+        const where = (args as { where: { boardId: string; visibility?: string } & FakeWhere }).where;
         return feedback
           .filter(
             (item) =>
               item.boardId === where.boardId &&
               (where.visibility === undefined || item.visibility === where.visibility) &&
-              equalJson(item.scope, where.scope)
+              matchesScopeWhere(item.scope, where)
           )
           .map(withCommentCount);
       },
@@ -293,12 +329,12 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         return {};
       },
       async findMany(args) {
-        const where = (args as { where: { feedbackId: string; voterId?: string; scope?: unknown } }).where;
+        const where = (args as { where: { feedbackId: string; voterId?: string } & FakeWhere }).where;
         return votes.filter(
           (vote) =>
             vote.feedbackId === where.feedbackId &&
             (!where.voterId || vote.voterId === where.voterId) &&
-            (where.scope === undefined || equalJson(vote.scope, where.scope))
+            matchesScopeWhere(vote.scope, where)
         );
       }
     },
@@ -320,7 +356,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
       },
       async findFirst(args) {
         const where = (args as {
-          where: { id?: string; visibility?: string | { not: string }; scope: unknown };
+          where: { id?: string; visibility?: string | { not: string } } & FakeWhere;
         }).where;
         return (
           comments.find((comment) => {
@@ -333,20 +369,20 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
             return (
               (!where.id || comment.id === where.id) &&
               visibilityMatches &&
-              equalJson(comment.scope, where.scope)
+              matchesScopeWhere(comment.scope, where)
             );
           }) ?? null
         );
       },
       async findMany(args) {
-        const where = (args as { where: { feedbackId: string; visibility: string | { not: string }; scope: unknown } }).where;
+        const where = (args as { where: { feedbackId: string; visibility: string | { not: string } } & FakeWhere }).where;
         return comments.filter(
           (comment) => {
             const visibilityMatches =
               typeof where.visibility === "string"
                 ? comment.visibility === where.visibility
                 : comment.visibility !== where.visibility.not;
-            return comment.feedbackId === where.feedbackId && visibilityMatches && equalJson(comment.scope, where.scope);
+            return comment.feedbackId === where.feedbackId && visibilityMatches && matchesScopeWhere(comment.scope, where);
           }
         );
       },
@@ -366,13 +402,13 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
     },
     betterFeedbackAttachment: {
       async findFirst(args) {
-        const where = (args as { where: { id?: string; visibility?: string; scope: unknown } }).where;
+        const where = (args as { where: { id?: string; visibility?: string } & FakeWhere }).where;
         return (
           attachments.find(
             (attachment) =>
               (!where.id || attachment.id === where.id) &&
               (!where.visibility || attachment.visibility === where.visibility) &&
-              equalJson(attachment.scope, where.scope)
+              matchesScopeWhere(attachment.scope, where)
           ) ?? null
         );
       },
@@ -396,12 +432,12 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
         return row;
       },
       async findMany(args) {
-        const where = (args as { where: { feedbackId: string; visibility: string; scope: unknown } }).where;
+        const where = (args as { where: { feedbackId: string; visibility: string } & FakeWhere }).where;
         return attachments.filter(
           (attachment) =>
             attachment.feedbackId === where.feedbackId &&
             attachment.visibility === where.visibility &&
-            equalJson(attachment.scope, where.scope)
+            matchesScopeWhere(attachment.scope, where)
         );
       },
       async update(args) {
@@ -427,8 +463,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
             boardId?: string | null;
             feedbackId?: string | null;
             channel?: string;
-            scope?: unknown;
-          };
+          } & FakeWhere;
         }).where;
 
         return (
@@ -439,7 +474,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
               (where.boardId === undefined || preference.boardId === where.boardId) &&
               (where.feedbackId === undefined || preference.feedbackId === where.feedbackId) &&
               (!where.channel || preference.channel === where.channel) &&
-              equalJson(preference.scope, where.scope)
+              matchesScopeWhere(preference.scope, where)
           ) ?? null
         );
       },
@@ -465,8 +500,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
             userId?: string;
             boardId?: string | null;
             feedbackId?: string | null;
-            scope?: unknown;
-          };
+          } & FakeWhere;
         }).where;
 
         return notificationPreferences.filter(
@@ -474,7 +508,7 @@ const createFakePrisma = (): BetterFeedbackPrismaClient & {
             (!where.userId || preference.userId === where.userId) &&
             (where.boardId === undefined || preference.boardId === where.boardId) &&
             (where.feedbackId === undefined || preference.feedbackId === where.feedbackId) &&
-            equalJson(preference.scope, where.scope)
+            matchesScopeWhere(preference.scope, where)
         );
       },
       async update(args) {

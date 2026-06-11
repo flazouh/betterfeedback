@@ -38,10 +38,10 @@ type PrismaBoardRow = {
   description: string | null;
   icon?: string | null;
   color?: string | null;
-  visibility: Board["visibility"];
-  submissionMode: Board["submissionMode"];
-  votingMode: Board["votingMode"];
-  votePresentation: Board["votePresentation"];
+  visibility: string;
+  submissionMode: string;
+  votingMode: string;
+  votePresentation: string;
   commentsEnabled?: boolean | null;
   defaultStatusId: string | null;
   scope: JsonValue | null;
@@ -54,10 +54,10 @@ type PrismaStatusRow = {
   id: string;
   boardId: string;
   name: string;
-  key: Status["key"];
+  key: string;
   color?: string | null;
   icon?: string | null;
-  visibility?: Status["visibility"] | null;
+  visibility?: string | null;
   behavior?: JsonValue | null;
   position: number;
   isDefault: boolean;
@@ -75,7 +75,7 @@ type PrismaFeedbackRow = {
   priority?: number | null;
   authorSnapshot: JsonValue | null;
   scope: JsonValue | null;
-  visibility: FeedbackVisibility;
+  visibility: string;
   moderation: JsonValue | null;
   upvotes: number;
   downvotes: number;
@@ -93,7 +93,7 @@ type PrismaCommentRow = {
   body: string;
   authorSnapshot: JsonValue | null;
   scope: JsonValue | null;
-  visibility: CommentVisibility;
+  visibility: string;
   createdAt: Date | string;
   updatedAt: Date | string;
 };
@@ -103,7 +103,7 @@ type PrismaVoteRow = {
   feedbackId: string;
   voterId: string;
   voterSnapshot: JsonValue | null;
-  value: 1 | -1;
+  value: number;
   scope: JsonValue | null;
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -118,7 +118,7 @@ type PrismaAttachmentRow = {
   byteSize: number;
   uploaderSnapshot: JsonValue | null;
   scope: JsonValue | null;
-  visibility: AttachmentRecord["visibility"];
+  visibility: string;
   uploadUrl?: string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -129,7 +129,7 @@ type PrismaNotificationPreferenceRow = {
   userId: string;
   boardId: string | null;
   feedbackId: string | null;
-  channel: NotificationPreferenceRecord["channel"];
+  channel: string;
   enabled: boolean;
   scope: JsonValue | null;
   createdAt: Date | string;
@@ -200,6 +200,38 @@ export type PrismaBetterFeedbackRepositoryOptions = {
 const toIso = (value: Date | string): string =>
   value instanceof Date ? value.toISOString() : value;
 
+const oneOf = <T extends string>(value: string | null | undefined, allowed: readonly T[], fallback: T): T =>
+  allowed.includes(value as T) ? (value as T) : fallback;
+
+const boardVisibility = (value: string): Board["visibility"] =>
+  oneOf(value, ["public", "authenticated", "internal", "private"] as const, "authenticated");
+
+const submissionMode = (value: string): Board["submissionMode"] =>
+  oneOf(value, ["public_post", "moderated_post", "private_report"] as const, "public_post");
+
+const votingMode = (value: string): Board["votingMode"] =>
+  oneOf(value, ["upvote_downvote", "upvote_only", "disabled"] as const, "upvote_downvote");
+
+const votePresentation = (value: string): Board["votePresentation"] =>
+  oneOf(value, ["supporter_count", "net_score", "separate_counts", "current_user_only"] as const, "net_score");
+
+const statusVisibility = (value: string | null | undefined): NonNullable<Status["visibility"]> =>
+  oneOf(value, ["public", "internal"] as const, "public");
+
+const feedbackVisibility = (value: string): FeedbackVisibility =>
+  oneOf(value, ["visible", "hidden", "deleted"] as const, "visible");
+
+const commentVisibility = (value: string): CommentVisibility =>
+  oneOf(value, ["visible", "hidden", "deleted"] as const, "visible");
+
+const attachmentVisibility = (value: string): AttachmentRecord["visibility"] =>
+  oneOf(value, ["visible", "deleted"] as const, "visible");
+
+const notificationChannel = (value: string): NotificationPreferenceRecord["channel"] =>
+  oneOf(value, ["email"] as const, "email");
+
+const voteValue = (value: number): VoteRecord["value"] => (value < 0 ? -1 : 1);
+
 const isScopeRef = (value: unknown): value is ScopeRef => {
   if (!value || typeof value !== "object") return false;
   const candidate = value as { type?: unknown; id?: unknown };
@@ -239,12 +271,19 @@ const isFeedbackModeration = (
   );
 };
 
-const scopeWhere = (
+const scopeWhereClause = (
   scope: ScopeRef | undefined,
   mode: PrismaBetterFeedbackRepositoryOptions["scopeJsonEquals"]
-): unknown => {
-  if (!scope) return null;
-  return mode === "stringified" ? JSON.stringify(scope) : scope;
+): Record<string, unknown> => {
+  if (!scope) return { scope: null };
+  if (mode === "stringified") return { scope: { equals: JSON.stringify(scope) } };
+
+  return {
+    AND: [
+      { scope: { path: ["type"], equals: scope.type } },
+      { scope: { path: ["id"], equals: scope.id } }
+    ]
+  };
 };
 
 const mapBoard = (row: PrismaBoardRow): Board => {
@@ -255,10 +294,10 @@ const mapBoard = (row: PrismaBoardRow): Board => {
     description: row.description,
     icon: row.icon ?? null,
     color: row.color ?? null,
-    visibility: row.visibility,
-    submissionMode: row.submissionMode,
-    votingMode: row.votingMode,
-    votePresentation: row.votePresentation,
+    visibility: boardVisibility(row.visibility),
+    submissionMode: submissionMode(row.submissionMode),
+    votingMode: votingMode(row.votingMode),
+    votePresentation: votePresentation(row.votePresentation),
     commentsEnabled: row.commentsEnabled ?? true,
     defaultStatusId: row.defaultStatusId ?? "",
     createdAt: toIso(row.createdAt),
@@ -280,10 +319,10 @@ const mapStatus = (row: PrismaStatusRow): Status => ({
   id: row.id,
   boardId: row.boardId,
   name: row.name,
-  key: row.key,
+  key: oneOf(row.key, ["under_review", "planned", "in_progress", "shipped", "closed"] as const, "under_review"),
   color: row.color ?? null,
   icon: row.icon ?? null,
-  visibility: row.visibility ?? "public",
+  visibility: statusVisibility(row.visibility),
   ...(isStatusBehaviorFlags(row.behavior) ? { behavior: row.behavior } : {}),
   position: row.position,
   isDefault: row.isDefault,
@@ -298,7 +337,7 @@ const mapFeedback = (row: PrismaFeedbackRow): FeedbackItem => {
     statusId: row.statusId,
     title: row.title,
     description: row.description,
-    visibility: row.visibility,
+    visibility: feedbackVisibility(row.visibility),
     upvotes: row.upvotes,
     downvotes: row.downvotes,
     score: row.score,
@@ -359,7 +398,7 @@ const mapComment = (row: PrismaCommentRow): CommentRecord => {
     id: row.id,
     feedbackId: row.feedbackId,
     body: row.body,
-    visibility: row.visibility,
+    visibility: commentVisibility(row.visibility),
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)
   };
@@ -380,7 +419,7 @@ const mapVote = (row: PrismaVoteRow): VoteRecord => {
     id: row.id,
     feedbackId: row.feedbackId,
     voterId: row.voterId,
-    value: row.value,
+    value: voteValue(row.value),
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)
   };
@@ -404,7 +443,7 @@ const mapAttachment = (row: PrismaAttachmentRow): AttachmentRecord => {
     fileName: row.fileName,
     contentType: row.contentType,
     byteSize: row.byteSize,
-    visibility: row.visibility,
+    visibility: attachmentVisibility(row.visibility),
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)
   };
@@ -428,7 +467,7 @@ const mapNotificationPreference = (row: PrismaNotificationPreferenceRow): Notifi
   const preference: NotificationPreferenceRecord = {
     id: row.id,
     userId: row.userId,
-    channel: row.channel,
+    channel: notificationChannel(row.channel),
     enabled: row.enabled,
     boardId: row.boardId,
     feedbackId: row.feedbackId,
@@ -451,7 +490,7 @@ const notificationPreferenceWhere = (
   ...(input.boardId !== undefined ? { boardId: input.boardId } : {}),
   ...(input.feedbackId !== undefined ? { feedbackId: input.feedbackId } : {}),
   ...("channel" in input ? { channel: input.channel } : {}),
-  ...(input.scope ? { scope: scopeWhere(input.scope, mode) } : { scope: null })
+  ...scopeWhereClause(input.scope, mode)
 });
 
 export const createPrismaBetterFeedbackRepository = (
@@ -461,7 +500,7 @@ export const createPrismaBetterFeedbackRepository = (
   async listBoards(query: BoardListQuery = {}) {
     const rows = await prisma.betterFeedbackBoard.findMany({
       where: {
-        ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
+        ...scopeWhereClause(query.scope, options.scopeJsonEquals)
       },
       orderBy: [{ createdAt: "desc" }]
     });
@@ -473,7 +512,7 @@ export const createPrismaBetterFeedbackRepository = (
     const row = await prisma.betterFeedbackBoard.findFirst({
       where: {
         slug,
-        scope: scopeWhere(scope ?? undefined, options.scopeJsonEquals)
+        ...scopeWhereClause(scope ?? undefined, options.scopeJsonEquals)
       }
     });
 
@@ -484,7 +523,7 @@ export const createPrismaBetterFeedbackRepository = (
     const row = await prisma.betterFeedbackBoard.findFirst({
       where: {
         id,
-        scope: scopeWhere(scope ?? undefined, options.scopeJsonEquals)
+        ...scopeWhereClause(scope ?? undefined, options.scopeJsonEquals)
       }
     });
 
@@ -548,7 +587,7 @@ export const createPrismaBetterFeedbackRepository = (
       where: {
         id,
         ...(getOptions?.includeModerated ? {} : { visibility: "visible" }),
-        scope: scopeWhere(scope ?? undefined, options.scopeJsonEquals)
+        ...scopeWhereClause(scope ?? undefined, options.scopeJsonEquals)
       },
       include: { _count: { select: { comments: true } } }
     });
@@ -561,7 +600,7 @@ export const createPrismaBetterFeedbackRepository = (
       where: {
         boardId: query.boardId,
         ...(query.includeModerated ? {} : { visibility: "visible" }),
-        ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
+        ...scopeWhereClause(query.scope, options.scopeJsonEquals)
       },
       orderBy: query.includeModerated ? [{ priority: "desc" }, { score: "desc" }] : [{ score: "desc" }],
       include: { _count: { select: { comments: true } } }
@@ -579,13 +618,13 @@ export const createPrismaBetterFeedbackRepository = (
           where: {
             feedbackId: item.id,
             voterId: query.voterId,
-            ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
+            ...scopeWhereClause(query.scope, options.scopeJsonEquals)
           }
         });
 
         return {
           ...item,
-          currentUserVote: votes[0]?.value ?? null
+          currentUserVote: votes[0] ? voteValue(votes[0].value) : null
         };
       })
     );
@@ -595,7 +634,7 @@ export const createPrismaBetterFeedbackRepository = (
     const existingRow = await prisma.betterFeedbackFeedback.findFirst({
       where: {
         id: input.feedbackId,
-        scope: scopeWhere(input.scope, options.scopeJsonEquals)
+        ...scopeWhereClause(input.scope, options.scopeJsonEquals)
       },
       include: { _count: { select: { comments: true } } }
     });
@@ -632,13 +671,13 @@ export const createPrismaBetterFeedbackRepository = (
 
   async mergeFeedbackData(input: FeedbackMergeDataRecord) {
     const run = async (tx: BetterFeedbackPrismaClient): Promise<void> => {
-      const scope = input.scope ? scopeWhere(input.scope, options.scopeJsonEquals) : null;
+      const scope = scopeWhereClause(input.scope, options.scopeJsonEquals);
 
       if (input.votes === "copy" || input.votes === "move") {
         const sourceVotes = await tx.betterFeedbackVote.findMany({
           where: {
             feedbackId: input.sourceFeedbackId,
-            scope
+            ...scope
           }
         });
 
@@ -714,7 +753,7 @@ export const createPrismaBetterFeedbackRepository = (
           where: {
             feedbackId: input.sourceFeedbackId,
             visibility: { not: "deleted" },
-            scope
+            ...scope
           }
         });
 
@@ -746,7 +785,7 @@ export const createPrismaBetterFeedbackRepository = (
           where: {
             feedbackId: input.sourceFeedbackId,
             visibility: "visible",
-            scope
+            ...scope
           }
         });
 
@@ -841,7 +880,7 @@ export const createPrismaBetterFeedbackRepository = (
     const rows = await prisma.betterFeedbackVote.findMany({
       where: {
         feedbackId: query.feedbackId,
-        ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
+        ...scopeWhereClause(query.scope, options.scopeJsonEquals)
       },
       orderBy: [{ createdAt: "asc" }]
     });
@@ -872,7 +911,7 @@ export const createPrismaBetterFeedbackRepository = (
       where: {
         feedbackId: query.feedbackId,
         visibility: query.includeModerated ? { not: "deleted" } : "visible",
-        ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
+        ...scopeWhereClause(query.scope, options.scopeJsonEquals)
       },
       orderBy: [{ createdAt: "asc" }]
     });
@@ -885,7 +924,7 @@ export const createPrismaBetterFeedbackRepository = (
       where: {
         id,
         visibility: { not: "deleted" },
-        scope: scopeWhere(scope ?? undefined, options.scopeJsonEquals)
+        ...scopeWhereClause(scope ?? undefined, options.scopeJsonEquals)
       }
     });
 
@@ -931,7 +970,7 @@ export const createPrismaBetterFeedbackRepository = (
       where: {
         feedbackId: query.feedbackId,
         visibility: "visible",
-        ...(query.scope ? { scope: scopeWhere(query.scope, options.scopeJsonEquals) } : { scope: null })
+        ...scopeWhereClause(query.scope, options.scopeJsonEquals)
       },
       orderBy: [{ createdAt: "asc" }]
     });
@@ -944,7 +983,7 @@ export const createPrismaBetterFeedbackRepository = (
       where: {
         id,
         visibility: "visible",
-        scope: scopeWhere(scope ?? undefined, options.scopeJsonEquals)
+        ...scopeWhereClause(scope ?? undefined, options.scopeJsonEquals)
       }
     });
 
