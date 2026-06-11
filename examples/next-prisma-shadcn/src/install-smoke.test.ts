@@ -18,10 +18,22 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     command: "doctor",
     ok: true,
     summary: {
-      pass: 33,
+      pass: 35,
       warn: 0,
       fail: 0
     }
+  });
+  expect(doctorBody.checks).toContainEqual({
+    status: "pass",
+    label: "UI profile",
+    message: "native UI profile metadata is current",
+    detail: "components.json"
+  });
+  expect(doctorBody.checks).toContainEqual({
+    status: "pass",
+    label: "Native UI fit",
+    message: "generated UI imports selected native primitives",
+    detail: "no BetterFeedback fallback primitives selected"
   });
   expect(doctorBody.checks).toContainEqual({
     status: "pass",
@@ -63,11 +75,19 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     command: "upgrade",
     ok: true,
     applied: false,
-    wouldCreate: ["betterfeedback/components/kanban-board.tsx"],
+    wouldCreate: [],
     created: [],
-    manifestUpdated: true
+    manifestUpdated: false,
+    uiProfile: {
+      state: "current",
+      manifestAction: "unchanged",
+      strategy: "native",
+      currentStrategy: "native",
+      configPath: "components.json"
+    }
   });
   expect(upgradeBody.preserved).toContain("betterfeedback/route-handlers.ts");
+  expect(upgradeBody.preserved).toContain("betterfeedback/components/kanban-board.tsx");
   expect(upgradeBody.edited).toContain("betterfeedback/components/feedback-widget.tsx");
   expect(upgradeBody.edited).toContain("betterfeedback/components/moderation-panel.tsx");
   expect(readFileSync(manifestPath, "utf8")).toBe(manifestBefore);

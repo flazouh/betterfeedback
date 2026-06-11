@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   formatFeedbackError,
   formatFeedbackVisibility,
@@ -11,8 +11,20 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-export const BetterFeedbackWidget = () => {
-  const state = useBetterFeedback();
+export type BetterFeedbackWidgetProps = {
+  endpoint?: string;
+  defaultBoardSlug?: string;
+};
+
+export const BetterFeedbackWidget = ({
+  endpoint,
+  defaultBoardSlug = "bug-reports"
+}: BetterFeedbackWidgetProps) => {
+  const [activeBoardSlug, setActiveBoardSlug] = useState(defaultBoardSlug);
+  const state = useBetterFeedback({
+    ...(endpoint ? { endpoint } : {}),
+    boardSlug: activeBoardSlug
+  });
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [commentBodies, setCommentBodies] = useState<Record<string, string>>({});
@@ -25,11 +37,19 @@ export const BetterFeedbackWidget = () => {
   );
   const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
   const submitState = getFeedbackSubmitState({ submitting: state.submitting, error: state.error });
+  const activeBoard = state.currentBoard ?? state.boards.find((board) => board.slug === activeBoardSlug);
+
+  useEffect(() => {
+    if (state.boards.length > 0 && !state.boards.some((board) => board.slug === activeBoardSlug)) {
+      setActiveBoardSlug(state.boards[0]!.slug);
+    }
+  }, [activeBoardSlug, state.boards]);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const ok = await state.submit({
+      boardSlug: activeBoardSlug,
       title,
       ...(description.trim() ? { description: description.trim() } : {})
     });
@@ -96,12 +116,32 @@ export const BetterFeedbackWidget = () => {
       <section aria-labelledby="feedback-title" className="feedback-widget__section">
         <CardHeader>
           <div>
-            <CardTitle id="feedback-title">Feedback</CardTitle>
-            <CardDescription>Share bugs, ideas, and product requests.</CardDescription>
+            <CardTitle id="feedback-title" role="heading" aria-level={2}>
+              {activeBoard?.name ?? "Feedback"}
+            </CardTitle>
+            <CardDescription>{activeBoard?.description ?? "Share bugs, ideas, and product requests."}</CardDescription>
           </div>
         </CardHeader>
 
         <CardContent className="feedback-widget__content">
+          {state.boards.length > 1 ? (
+            <div className="feedback-widget__board-switcher" role="tablist" aria-label="Feedback board">
+              {state.boards.map((board) => (
+                <Button
+                  key={board.id}
+                  type="button"
+                  variant={board.slug === activeBoardSlug ? "default" : "secondary"}
+                  size="sm"
+                  role="tab"
+                  aria-selected={board.slug === activeBoardSlug}
+                  onClick={() => setActiveBoardSlug(board.slug)}
+                >
+                  {board.name}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+
           <form className="feedback-widget__form" onSubmit={onSubmit}>
             <input
               aria-label="Feedback title"

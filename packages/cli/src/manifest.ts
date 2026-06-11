@@ -1339,7 +1339,9 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
       <section aria-labelledby="betterfeedback-title" className={styles.section}>
         <CardHeader>
           <div>
-            <CardTitle id="betterfeedback-title">{activeBoard?.name ?? "Feedback"}</CardTitle>
+            <CardTitle id="betterfeedback-title" role="heading" aria-level={2}>
+              {activeBoard?.name ?? "Feedback"}
+            </CardTitle>
             <CardDescription>
               {activeBoard?.description ?? "Share bugs, ideas, and product requests."}
             </CardDescription>
@@ -1712,7 +1714,9 @@ export const BetterFeedbackKanbanBoard = ({
       <section aria-labelledby="betterfeedback-kanban-title" style={stack}>
         <CardHeader>
           <div>
-            <CardTitle id="betterfeedback-kanban-title">{activeBoard?.name ?? "Feedback"} board</CardTitle>
+            <CardTitle id="betterfeedback-kanban-title" role="heading" aria-level={2}>
+              {activeBoard?.name ?? "Feedback"} board
+            </CardTitle>
             <CardDescription>{activeBoard?.description ?? "Review feedback by workflow status."}</CardDescription>
           </div>
           <Button type="button" variant="secondary" onClick={() => void state.refresh()}>
@@ -1814,7 +1818,7 @@ export const BetterFeedbackKanbanBoard = ({
     kind: "react-moderation-panel",
     body: `"use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatAdminUserSnapshot, formatFeedbackError, supportedMergePolicyOptions, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "./ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
@@ -1839,6 +1843,11 @@ const defaultMergeDraft: MergeDraft = {
   votes: "leave",
   comments: "leave",
   attachments: "leave"
+};
+
+export type BetterFeedbackModerationPanelProps = {
+  endpoint?: string;
+  defaultBoardSlug?: string;
 };
 
 const stack = {
@@ -1884,8 +1893,16 @@ const priorityFromDraft = (value: string): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-export const BetterFeedbackModerationPanel = () => {
-  const state = useBetterFeedback({ moderation: true });
+export const BetterFeedbackModerationPanel = ({
+  endpoint,
+  defaultBoardSlug = "bug-reports"
+}: BetterFeedbackModerationPanelProps) => {
+  const [activeBoardSlug, setActiveBoardSlug] = useState(defaultBoardSlug);
+  const state = useBetterFeedback({
+    ...(endpoint ? { endpoint } : {}),
+    boardSlug: activeBoardSlug,
+    moderation: true
+  });
   const [targets, setTargets] = useState<Record<string, string>>({});
   const [priorities, setPriorities] = useState<Record<string, string>>({});
   const [mergeDrafts, setMergeDrafts] = useState<Record<string, MergeDraft>>({});
@@ -1908,6 +1925,13 @@ export const BetterFeedbackModerationPanel = () => {
     () => state.feedback.filter((item) => item.visibility !== "deleted"),
     [state.feedback]
   );
+
+  useEffect(() => {
+    if (state.boards.length > 0 && !state.boards.some((board) => board.slug === activeBoardSlug)) {
+      setActiveBoardSlug(state.boards[0]!.slug);
+    }
+  }, [activeBoardSlug, state.boards]);
+
   const updateMergeDraft = (feedbackId: string, draft: Partial<MergeDraft>) => {
     setMergeDrafts((current) => ({
       ...current,
@@ -1923,7 +1947,9 @@ export const BetterFeedbackModerationPanel = () => {
       <section aria-labelledby="betterfeedback-moderation-title" style={stack}>
         <CardHeader>
           <div>
-            <CardTitle id="betterfeedback-moderation-title">Triage queue</CardTitle>
+            <CardTitle id="betterfeedback-moderation-title" role="heading" aria-level={2}>
+              Triage queue
+            </CardTitle>
             <CardDescription>Review status, visibility, duplicates, and merge decisions.</CardDescription>
           </div>
           <CardAction>

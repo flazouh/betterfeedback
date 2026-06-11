@@ -382,6 +382,12 @@ h1 {
   gap: 10px;
 }
 
+.feedback-widget__board-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .feedback-widget__form input,
 .feedback-widget__form textarea,
 .feedback-widget__comment-form input {
@@ -663,6 +669,11 @@ code {
 
 .admin-workspace {
   min-width: 0;
+}
+
+.kanban-workspace {
+  min-width: 0;
+  margin-bottom: 18px;
 }
 
 .admin-panel {

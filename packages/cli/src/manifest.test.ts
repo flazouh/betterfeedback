@@ -207,6 +207,9 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
     "state.statuses.length"
   );
+  expect(readFileSync(join(cwd, "betterfeedback/components/kanban-board.tsx"), "utf8")).toContain(
+    'role="heading"'
+  );
   expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
     "formatFeedbackError"
   );
@@ -242,6 +245,12 @@ test("writes an initial manifest and setup prompts", async () => {
   );
   expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
     "status.behavior"
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
+    'defaultBoardSlug = "bug-reports"'
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
+    "boardSlug: activeBoardSlug"
   );
 
   const manifest = readManifest(cwd);

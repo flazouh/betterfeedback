@@ -188,6 +188,33 @@ test("does not mark package primitives native when package exports are missing",
   );
 });
 
+test("detects native UI workspace fixture through package exports", () => {
+  const cwd = join(import.meta.dir, "../test-fixtures/native-ui-workspace");
+  const rootPackage = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+  const packages = detectWorkspacePackages(cwd, rootPackage);
+
+  const profile = detectUiProfile({ cwd, packages });
+
+  expect(profile.strategy).toBe("native");
+  expect(profile.config?.path).toBe("packages/app/components.json");
+  expect(profile.primitives).toContainEqual(
+    expect.objectContaining({
+      name: "Button",
+      importSpecifier: "@fixture/ui/button",
+      strategy: "native"
+    })
+  );
+  expect(profile.primitives).toContainEqual(
+    expect.objectContaining({
+      name: "cn",
+      importSpecifier: "@fixture/ui",
+      strategy: "native"
+    })
+  );
+  expect(profile.sourceFingerprints.map((fingerprint) => fingerprint.path)).toContain("packages/ui/package.json");
+  expect(profile.hostShell.cssCandidates).toContain("packages/app/src/styles.css");
+});
+
 test("records intentional fallback separately from detection failure", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-ui-profile-"));
   createRootPackage(cwd);

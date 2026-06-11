@@ -1,0 +1,13 @@
+{
+  "style": "new-york",
+  "iconLibrary": "lucide",
+  "tailwind": {
+    "css": "src/styles.css",
+    "cssVariables": true
+  },
+  "aliases": {
+    "ui": "@fixture/ui",
+    "components": "@fixture/ui",
+    "utils": "@fixture/ui"
+  }
+}

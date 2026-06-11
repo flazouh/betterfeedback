@@ -1,7 +1,7 @@
 {
   "version": "0.0.0",
   "installedAt": "2026-06-07T19:55:01.421Z",
-  "updatedAt": "2026-06-11T21:02:28.960Z",
+  "updatedAt": "2026-06-11T23:29:53.858Z",
   "schemaPrefix": "betterfeedback_",
   "mode": "single-scope",
   "features": [
@@ -135,6 +135,12 @@
       "owner": "app",
       "kind": "postgres-seed",
       "hash": "sha256:1fd17d11a65c923061f168a03a8b88abb7da8695703ea3e74181eaf699dedffa"
+    },
+    {
+      "path": "betterfeedback/components/kanban-board.tsx",
+      "owner": "app",
+      "kind": "react-kanban-board",
+      "hash": "sha256:faca180302c00d1ee5c6a02992a42db45c7eee44b3a4077fe3a2b24c7404eae4"
     }
   ],
   "prompts": [
@@ -174,5 +180,140 @@
       "path": ".betterfeedback/prompts/doctor-fixes.md",
       "purpose": "Resolve doctor warnings and failures."
     }
-  ]
+  ],
+  "uiProfile": {
+    "strategy": "native",
+    "requestedFallback": false,
+    "configPath": "components.json",
+    "configRoot": ".",
+    "aliases": {
+      "ui": "@/components/ui",
+      "components": "@/components",
+      "utils": "@/lib/utils"
+    },
+    "primitives": [
+      {
+        "name": "Button",
+        "strategy": "native",
+        "importSpecifier": "@/components/ui/button",
+        "candidatePaths": [
+          "components/ui/button"
+        ],
+        "existingPaths": [
+          "components/ui/button.tsx"
+        ]
+      },
+      {
+        "name": "Card",
+        "strategy": "native",
+        "importSpecifier": "@/components/ui/card",
+        "candidatePaths": [
+          "components/ui/card"
+        ],
+        "existingPaths": [
+          "components/ui/card.tsx"
+        ]
+      },
+      {
+        "name": "Badge",
+        "strategy": "native",
+        "importSpecifier": "@/components/ui/badge",
+        "candidatePaths": [
+          "components/ui/badge"
+        ],
+        "existingPaths": [
+          "components/ui/badge.tsx"
+        ]
+      },
+      {
+        "name": "DropdownMenu",
+        "strategy": "unsupported",
+        "importSpecifier": "@/components/ui/dropdown-menu",
+        "candidatePaths": [
+          "components/ui/dropdown-menu"
+        ],
+        "existingPaths": []
+      },
+      {
+        "name": "Input",
+        "strategy": "unsupported",
+        "importSpecifier": "@/components/ui/input",
+        "candidatePaths": [
+          "components/ui/input"
+        ],
+        "existingPaths": []
+      },
+      {
+        "name": "Textarea",
+        "strategy": "unsupported",
+        "importSpecifier": "@/components/ui/textarea",
+        "candidatePaths": [
+          "components/ui/textarea"
+        ],
+        "existingPaths": []
+      },
+      {
+        "name": "Select",
+        "strategy": "unsupported",
+        "importSpecifier": "@/components/ui/select",
+        "candidatePaths": [
+          "components/ui/select"
+        ],
+        "existingPaths": []
+      },
+      {
+        "name": "cn",
+        "strategy": "native",
+        "importSpecifier": "@/lib/utils",
+        "candidatePaths": [
+          "lib/utils"
+        ],
+        "existingPaths": [
+          "lib/utils.ts"
+        ]
+      }
+    ],
+    "warnings": [],
+    "sourceFingerprints": [
+      {
+        "path": "components.json",
+        "sha256": "sha256:6ed6a4dfe943efbc117ee3b9864db380e7fc4f515b25bfa40b1fe1e83725a833"
+      },
+      {
+        "path": "tsconfig.json",
+        "sha256": "sha256:4c3fab2d416e2222c540ee8811375d0bb7b38e133fbdfa72dab3862200ef5dde"
+      },
+      {
+        "path": "app/globals.css",
+        "sha256": "sha256:e14145dc61b6087656040b2a6030424d0a5cd6cdab7a808a0afbb7fd618935ef"
+      },
+      {
+        "path": "components/ui/button.tsx",
+        "sha256": "sha256:9357f3fbfa0a02172f2d95ffd953b8dfdba200f7a1a751ab7b8e04259605439f"
+      },
+      {
+        "path": "components/ui/card.tsx",
+        "sha256": "sha256:b505d8e979ceabfbdd2571267ea8cf35f28ac448d92053c05fbb1766605be80d"
+      },
+      {
+        "path": "components/ui/badge.tsx",
+        "sha256": "sha256:6e925e729b28f1cba76eb984e0888468b74e201c29fd2d47e09597470898cca8"
+      },
+      {
+        "path": "lib/utils.ts",
+        "sha256": "sha256:7a077063c5f159c31b56a93a85e62b8f4836b7e1b191d9c8155f612597123428"
+      }
+    ],
+    "hostShell": {
+      "routeCandidates": [],
+      "layoutCandidates": [
+        "app/layout.tsx"
+      ],
+      "cssCandidates": [
+        "app/globals.css"
+      ]
+    },
+    "verificationStatus": "not-verified",
+    "detectedAt": "2026-06-11T23:29:53.858Z"
+  }
 }

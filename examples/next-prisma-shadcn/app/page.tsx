@@ -1,4 +1,5 @@
 import { BetterFeedbackWidget } from "@/betterfeedback/components/feedback-widget";
+import { BetterFeedbackKanbanBoard } from "@/betterfeedback/components/kanban-board";
 import { BetterFeedbackModerationPanel } from "@/betterfeedback/components/moderation-panel";
 
 const proofPoints = [
@@ -41,6 +42,10 @@ export default function Page() {
             <code>bun run doctor</code>
           </div>
         </aside>
+      </section>
+
+      <section className="kanban-workspace" aria-label="BetterFeedback kanban">
+        <BetterFeedbackKanbanBoard />
       </section>
 
       <section className="admin-workspace" aria-label="BetterFeedback moderation">

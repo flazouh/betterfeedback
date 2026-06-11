@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatAdminUserSnapshot, formatFeedbackError, supportedMergePolicyOptions, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,8 +27,21 @@ const defaultMergeDraft: MergeDraft = {
   attachments: "leave"
 };
 
-export const BetterFeedbackModerationPanel = () => {
-  const state = useBetterFeedback({ moderation: true });
+export type BetterFeedbackModerationPanelProps = {
+  endpoint?: string;
+  defaultBoardSlug?: string;
+};
+
+export const BetterFeedbackModerationPanel = ({
+  endpoint,
+  defaultBoardSlug = "bug-reports"
+}: BetterFeedbackModerationPanelProps) => {
+  const [activeBoardSlug, setActiveBoardSlug] = useState(defaultBoardSlug);
+  const state = useBetterFeedback({
+    ...(endpoint ? { endpoint } : {}),
+    boardSlug: activeBoardSlug,
+    moderation: true
+  });
   const [targets, setTargets] = useState<Record<string, string>>({});
   const [mergeDrafts, setMergeDrafts] = useState<Record<string, MergeDraft>>({});
   const statuses = useMemo(
@@ -43,6 +56,13 @@ export const BetterFeedbackModerationPanel = () => {
     () => state.feedback.filter((item) => item.visibility !== "deleted"),
     [state.feedback]
   );
+
+  useEffect(() => {
+    if (state.boards.length > 0 && !state.boards.some((board) => board.slug === activeBoardSlug)) {
+      setActiveBoardSlug(state.boards[0]!.slug);
+    }
+  }, [activeBoardSlug, state.boards]);
+
   const updateMergeDraft = (feedbackId: string, draft: Partial<MergeDraft>) => {
     setMergeDrafts((current) => ({
       ...current,
@@ -59,7 +79,9 @@ export const BetterFeedbackModerationPanel = () => {
         <CardHeader>
           <div>
             <p className="admin-panel__eyebrow">Moderator view</p>
-            <CardTitle id="moderation-title">Triage queue</CardTitle>
+            <CardTitle id="moderation-title" role="heading" aria-level={2}>
+              Triage queue
+            </CardTitle>
             <CardDescription>Review visibility, status, duplicate, and merge decisions.</CardDescription>
           </div>
           <CardAction>

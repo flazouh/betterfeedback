@@ -19,7 +19,7 @@ const expectNoWorkspaceOverlap = async (page: Page) => {
   expect(hasHorizontalOverflow).toBe(false);
 
   const sections = await page
-    .locator("section.intro, section.workspace, section.admin-workspace")
+    .locator("section.intro, section.workspace, section.kanban-workspace, section.admin-workspace")
     .evaluateAll((nodes) =>
       nodes.map((node) => {
         const rect = node.getBoundingClientRect();
@@ -36,7 +36,7 @@ const expectNoWorkspaceOverlap = async (page: Page) => {
       })
     );
 
-  expect(sections.length).toBe(3);
+  expect(sections.length).toBe(4);
 
   for (const section of sections) {
     expect(section.width, `${section.label} should have a visible width`).toBeGreaterThan(0);
@@ -58,12 +58,20 @@ const expectNoWorkspaceOverlap = async (page: Page) => {
 test("user and moderator feedback loops are reachable", async ({ page }, testInfo) => {
   const title = `Browser smoke feedback ${testInfo.project.name} ${Date.now()}`;
   const workspace = page.getByLabel("BetterFeedback workspace");
+  const kanban = page.getByLabel("BetterFeedback kanban");
+  const moderation = page.getByLabel("BetterFeedback moderation");
 
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "Feedback lives inside the product." })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Feedback" })).toBeVisible();
+  await expect(workspace.getByRole("heading", { name: "Bug Reports", exact: true })).toBeVisible();
   await expect(workspace.getByRole("heading", { name: "Link in-app reports to GitHub issues" })).toBeVisible();
+  await expect(kanban.getByRole("heading", { name: "Bug Reports board" })).toBeVisible();
+  await expect(kanban.getByRole("tab", { name: "Feature Requests" })).toBeVisible();
+  await kanban.getByRole("tab", { name: "Feature Requests" }).click();
+  await expect(kanban.getByRole("heading", { name: "Feature Requests board" })).toBeVisible();
+  await kanban.getByRole("tab", { name: "Bug Reports" }).click();
+  await expect(kanban.getByRole("heading", { name: "Bug Reports board" })).toBeVisible();
   await expectNoWorkspaceOverlap(page);
 
   await page.getByLabel("Feedback title").fill(title);
@@ -101,8 +109,8 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await expect(userItem.getByRole("button", { name: `Resume email updates for ${title}` })).toBeVisible();
   await expect(userItem.getByText("Email muted", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Refresh" }).click();
-  const browserItem = page.locator("article.admin-item").filter({ has: page.getByRole("heading", { name: title }) });
+  await moderation.getByRole("button", { name: "Refresh" }).click();
+  const browserItem = moderation.locator("article.admin-item").filter({ has: page.getByRole("heading", { name: title }) });
 
   await expect(browserItem).toBeVisible();
   await expect(browserItem.getByText("Downvote by Demo Founder")).toBeVisible();
@@ -118,8 +126,8 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await expect(lockedUserItem.getByText("Comments are locked.")).toBeVisible();
   await expect(lockedUserItem.getByLabel(`Comment for ${title}`)).toBeHidden();
 
-  await page.getByRole("button", { name: "Refresh" }).click();
-  const refreshedBrowserItem = page.locator("article.admin-item").filter({ has: page.getByRole("heading", { name: title }) });
+  await moderation.getByRole("button", { name: "Refresh" }).click();
+  const refreshedBrowserItem = moderation.locator("article.admin-item").filter({ has: page.getByRole("heading", { name: title }) });
 
   await refreshedBrowserItem.getByRole("button", { name: "Hide" }).click();
   await expect(refreshedBrowserItem.getByRole("button", { name: "Show" })).toBeVisible();
@@ -142,8 +150,9 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await page.getByRole("button", { name: "Send feedback" }).click();
   await expect(workspace.locator("li.feedback-widget__item").filter({ has: page.getByRole("heading", { name: deleteTitle }) })).toBeVisible();
 
-  await page.getByRole("button", { name: "Refresh" }).click();
+  await moderation.getByRole("button", { name: "Refresh" }).click();
   const deleteBrowserItem = page
+    .getByLabel("BetterFeedback moderation")
     .locator("article.admin-item")
     .filter({ has: page.getByRole("heading", { name: deleteTitle }) });
 
@@ -156,14 +165,18 @@ test("auth-required state renders in the Next widget", async ({ page }) => {
   await addApiHeader(page, "x-betterfeedback-demo-auth", "signed-out");
   await page.goto("/");
 
-  await expect(page.getByRole("alert").first()).toContainText("Sign in before using BetterFeedback.");
+  const workspace = page.getByLabel("BetterFeedback workspace");
+
+  await expect(workspace.getByRole("alert").first()).toContainText("Sign in before using BetterFeedback.");
 });
 
 test("permission-denied state renders in the Next widget", async ({ page }) => {
   await addApiHeader(page, "x-betterfeedback-demo-permission", "deny");
   await page.goto("/");
 
-  await expect(page.getByRole("alert").first()).toContainText(
+  const workspace = page.getByLabel("BetterFeedback workspace");
+
+  await expect(workspace.getByRole("alert").first()).toContainText(
     "You do not have permission to perform this BetterFeedback action."
   );
 });
@@ -174,11 +187,13 @@ test("rate-limited state renders in the Next widget", async ({ page }, testInfo)
   await addApiHeader(page, "x-betterfeedback-demo-rate-limit", "deny");
   await page.goto("/");
 
-  await page.getByLabel("Feedback title").fill(title);
-  await page.getByLabel("Feedback description").fill("The proof app renders rate-limit errors.");
-  await page.getByRole("button", { name: "Send feedback" }).click();
+  const workspace = page.getByLabel("BetterFeedback workspace");
 
-  await expect(page.getByRole("alert").first()).toContainText(
+  await workspace.getByLabel("Feedback title").fill(title);
+  await workspace.getByLabel("Feedback description").fill("The proof app renders rate-limit errors.");
+  await workspace.getByRole("button", { name: "Send feedback" }).click();
+
+  await expect(workspace.getByRole("alert").first()).toContainText(
     "Too many BetterFeedback requests. Try again later."
   );
 });
