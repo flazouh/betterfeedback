@@ -328,11 +328,28 @@ test("writes native UI profile metadata from host shadcn config", async () => {
   expect(profile?.sourceFingerprints.map((fingerprint) => fingerprint.path)).toEqual(
     expect.arrayContaining(["components.json", "components/ui/button.tsx", "app/globals.css"])
   );
+  expect(result.created).not.toContain("betterfeedback/components/ui/button.tsx");
+  expect(result.created).not.toContain("betterfeedback/components/ui/card.tsx");
+  expect(result.created).not.toContain("betterfeedback/components/ui/godmode-ui.module.css");
+  expect(existsSync(join(cwd, "betterfeedback/components/ui/button.tsx"))).toBe(false);
+  expect(existsSync(join(cwd, "betterfeedback/components/ui/card.tsx"))).toBe(false);
+  expect(existsSync(join(cwd, "betterfeedback/lib/utils.ts"))).toBe(false);
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    'import { Button } from "@/components/ui/button";'
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    'import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";'
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
+    'import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";'
+  );
 
   const manifest = readManifest(cwd);
   expect(manifest.ok).toBe(true);
   if (manifest.ok) {
     expect(manifest.manifest.uiProfile?.strategy).toBe("native");
+    expect(manifest.manifest.generatedFiles.some((file) => file.kind === "godmode-fallback-button")).toBe(false);
+    expect(manifest.manifest.generatedFiles.some((file) => file.kind === "godmode-fallback-card")).toBe(false);
   }
 });
 

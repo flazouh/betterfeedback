@@ -4,6 +4,15 @@ import { dirname, join, relative } from "node:path";
 import { createPostgresMigrationSql, createPostgresSeedSql, createPrismaSchema } from "@betterfeedback/prisma";
 import { Schema } from "effect";
 import { installedFeatureNames } from "./feature-units";
+import {
+  renderReactShadcnButtonImport,
+  renderReactShadcnCardImport,
+  renderReactShadcnCardImportWithoutAction,
+  selectReactShadcnRenderer,
+  shouldGenerateReactShadcnFallbackFile,
+  type ReactShadcnRendererSelection,
+  type ReactShadcnUiProfile
+} from "./generators/react-shadcn/ui-renderer";
 import { detectUiProfile, detectWorkspacePackages, type PackageJson, type UiProfile } from "./ui-profile";
 
 const GeneratedFileSchema = Schema.Struct({
@@ -2265,23 +2274,60 @@ const schemaFiles = (schemaPrefix: string) =>
     }
   ] as const;
 
-const generatedFilesFor = (schemaPrefix: string, mode: "single-scope" | "scoped" = "single-scope") =>
-  [
-    ...adapterFiles.map((file) =>
-      file.path === "betterfeedback/config.ts"
-        ? { ...file, body: file.body.replace('mode: "single-scope"', `mode: "${mode}"`) }
-        : file
-    ),
+const renderReactUiFileBody = (path: string, body: string, selection: ReactShadcnRendererSelection): string => {
+  if (path === "betterfeedback/components/feedback-widget.tsx" || path === "betterfeedback/components/kanban-board.tsx") {
+    return body
+      .replace('import { Button } from "./ui/button";', renderReactShadcnButtonImport(selection))
+      .replace(
+        'import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";',
+        renderReactShadcnCardImportWithoutAction(selection)
+      );
+  }
+
+  if (path === "betterfeedback/components/moderation-panel.tsx") {
+    return body
+      .replace('import { Button } from "./ui/button";', renderReactShadcnButtonImport(selection))
+      .replace(
+        'import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";',
+        renderReactShadcnCardImport(selection)
+      );
+  }
+
+  return body;
+};
+
+const generatedFilesFor = (
+  schemaPrefix: string,
+  mode: "single-scope" | "scoped" = "single-scope",
+  uiProfile?: ReactShadcnUiProfile | null
+) => {
+  const selection = selectReactShadcnRenderer(uiProfile);
+
+  return [
+    ...adapterFiles
+      .filter((file) => shouldGenerateReactShadcnFallbackFile(selection, file.path))
+      .map((file) => {
+        const body = renderReactUiFileBody(file.path, file.body, selection);
+
+        return file.path === "betterfeedback/config.ts"
+          ? { ...file, body: body.replace('mode: "single-scope"', `mode: "${mode}"`) }
+          : { ...file, body };
+      }),
     ...schemaFiles(schemaPrefix)
   ] as const;
+};
 
 const mergeUnique = <T>(left: readonly T[], right: readonly T[]): T[] => [...new Set([...left, ...right])];
 const requiredFeatureNames = (): string[] => installedFeatureNames();
 
 const hashContent = (body: string): string => `sha256:${createHash("sha256").update(body).digest("hex")}`;
 
-const bodyByPathFor = (schemaPrefix: string, mode: "single-scope" | "scoped"): Map<string, string> =>
-  new Map(generatedFilesFor(schemaPrefix, mode).map((file) => [file.path, file.body]));
+const bodyByPathFor = (
+  schemaPrefix: string,
+  mode: "single-scope" | "scoped",
+  uiProfile?: ReactShadcnUiProfile | null
+): Map<string, string> =>
+  new Map(generatedFilesFor(schemaPrefix, mode, uiProfile).map((file) => [file.path, file.body]));
 
 const readRootPackageJson = (cwd: string): PackageJson | null => {
   const path = join(cwd, "package.json");
@@ -2725,14 +2771,15 @@ const readExistingManifest = (cwd: string): BetterFeedbackManifest | null => {
 
 const requiredGeneratedFilesFor = (
   schemaPrefix: string,
-  mode: "single-scope" | "scoped" = "single-scope"
+  mode: "single-scope" | "scoped" = "single-scope",
+  uiProfile?: ReactShadcnUiProfile | null
 ): BetterFeedbackManifest["generatedFiles"] => [
   {
     path: ".betterfeedback/manifest.json",
     owner: "betterfeedback",
     kind: "manifest"
   },
-  ...generatedFilesFor(schemaPrefix, mode).map((file) => ({
+  ...generatedFilesFor(schemaPrefix, mode, uiProfile).map((file) => ({
     path: file.path,
     owner: "app" as const,
     kind: file.kind,
@@ -2744,14 +2791,21 @@ const nextRequiredManifest = (
   manifest: BetterFeedbackManifest,
   now: string,
   cwd: string
-): BetterFeedbackManifest => ({
-  ...manifest,
-  updatedAt: now,
-  features: mergeUnique(manifest.features, requiredFeatureNames()),
-  generatedFiles: mergeGeneratedFiles(manifest.generatedFiles, requiredGeneratedFilesFor(manifest.schemaPrefix, manifest.mode)),
-  prompts: promptFiles.map((prompt) => ({ ...prompt })),
-  uiProfile: detectManifestUiProfile(cwd, now)
-});
+): BetterFeedbackManifest => {
+  const uiProfile = detectManifestUiProfile(cwd, now);
+
+  return {
+    ...manifest,
+    updatedAt: now,
+    features: mergeUnique(manifest.features, requiredFeatureNames()),
+    generatedFiles: mergeGeneratedFiles(
+      manifest.generatedFiles,
+      requiredGeneratedFilesFor(manifest.schemaPrefix, manifest.mode, uiProfile)
+    ),
+    prompts: promptFiles.map((prompt) => ({ ...prompt })),
+    uiProfile
+  };
+};
 
 export const readManifest = (cwd: string): ManifestReadResult => {
   const path = manifestPath(cwd);
@@ -2817,7 +2871,8 @@ export const writeInitialManifest = (options: InitOptions): InitResult => {
   const preserved: string[] = [];
   const schemaPrefix = existing?.schemaPrefix ?? options.schemaPrefix ?? "betterfeedback_";
   const mode = existing?.mode ?? options.mode ?? "single-scope";
-  const requiredGeneratedFiles = requiredGeneratedFilesFor(schemaPrefix, mode);
+  const detectedUiProfile = detectManifestUiProfile(cwd, now);
+  const requiredGeneratedFiles = requiredGeneratedFilesFor(schemaPrefix, mode, detectedUiProfile);
 
   const manifest: BetterFeedbackManifest = existing ?? {
     version: "0.0.0",
@@ -2827,7 +2882,8 @@ export const writeInitialManifest = (options: InitOptions): InitResult => {
     mode,
     features: requiredFeatureNames(),
     generatedFiles: requiredGeneratedFiles,
-    prompts: promptFiles.map((prompt) => ({ ...prompt }))
+    prompts: promptFiles.map((prompt) => ({ ...prompt })),
+    uiProfile: detectedUiProfile
   };
 
   const nextManifest = nextRequiredManifest(manifest, now, cwd);
@@ -2853,7 +2909,7 @@ export const writeInitialManifest = (options: InitOptions): InitResult => {
     created.push(prompt.path);
   }
 
-  for (const file of generatedFilesFor(nextManifest.schemaPrefix, nextManifest.mode)) {
+  for (const file of generatedFilesFor(nextManifest.schemaPrefix, nextManifest.mode, nextManifest.uiProfile)) {
     const absolutePath = join(cwd, file.path);
     mkdirSync(dirname(absolutePath), { recursive: true });
     if (existsSync(absolutePath)) {
@@ -2889,13 +2945,13 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
   const wouldCreate: string[] = [];
   const created: string[] = [];
   const edited: string[] = [];
-  const bodyByPath = bodyByPathFor(nextManifest.schemaPrefix, nextManifest.mode);
+  const bodyByPath = bodyByPathFor(nextManifest.schemaPrefix, nextManifest.mode, nextManifest.uiProfile);
   const requiredFiles = [
     ...promptFiles.map((prompt) => ({
       path: prompt.path,
       body: promptBody(prompt.purpose)
     })),
-    ...generatedFilesFor(nextManifest.schemaPrefix, nextManifest.mode).map((file) => ({
+    ...generatedFilesFor(nextManifest.schemaPrefix, nextManifest.mode, nextManifest.uiProfile).map((file) => ({
       path: file.path,
       body: file.body
     }))
