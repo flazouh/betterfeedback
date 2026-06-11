@@ -21,6 +21,7 @@ Use `docs/install/quickstart.md` and `docs/install/next-prisma-shadcn.md` for th
 | Package | Support | Notes |
 |---|---:|---|
 | `@betterfeedback/core` | Runtime package | Framework-agnostic contracts, services, events, import/export, permissions, scope, storage, notifications, and test fakes. |
+| `@betterfeedback/http` | Runtime package | Framework-neutral Fetch Request/Response handler for hosts that can mount standard web handlers. |
 | `@betterfeedback/next` | Runtime package | Creates Next.js App Router handlers around the core service. |
 | `@betterfeedback/react` | Runtime package | Headless client/hooks and starter widget surface. |
 | `@betterfeedback/prisma` | Runtime package | Prisma/Postgres schema generation and repository adapter. |
@@ -37,7 +38,7 @@ These are intentionally preserved as adapter boundaries, not generated install p
 | tRPC | Future-compatible boundary | Placeholder package verifies API semantics can be adapted later. |
 | TanStack Start | Planned target | No generated files or runtime adapter yet. |
 | NestJS | Planned target | No generated files or runtime adapter yet. |
-| Hono / Elysia-style HTTP | Planned target | No generated files or runtime adapter yet. |
+| Hono / Elysia-style HTTP | Future-compatible target | Reuse `@betterfeedback/http`; no generated files or framework-specific package yet. |
 | Svelte, Vue, Solid, Remix, SvelteKit | Deferred | Out of the first generated-and-tested path. |
 
 Do not describe these targets as generated-and-tested until they have package exports, tests,

@@ -55,6 +55,7 @@ real host app install.
 
 External app trials:
 
+- [Luminar HTTP worktree test - 2026-06-11](release-evidence/luminar-http-worktree-2026-06-11.md)
 - [Godmode worktree test - 2026-06-08](release-evidence/godmode-worktree-2026-06-08.md)
 
 | Success criterion | Evidence to record |

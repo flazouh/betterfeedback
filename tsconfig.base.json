@@ -13,6 +13,7 @@
     "baseUrl": ".",
     "paths": {
       "@betterfeedback/core": ["packages/core/src/index.ts"],
+      "@betterfeedback/http": ["packages/http/src/index.ts"],
       "@betterfeedback/prisma": ["packages/prisma/src/index.ts"],
       "@betterfeedback/next": ["packages/next/src/index.ts"],
       "@betterfeedback/react": ["packages/react/src/index.ts"],

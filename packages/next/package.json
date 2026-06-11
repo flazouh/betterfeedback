@@ -16,7 +16,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@betterfeedback/core": "workspace:*"
+    "@betterfeedback/http": "workspace:*"
   },
   "devDependencies": {
     "tsdown": "^0.22.2",
@@ -25,4 +25,3 @@
     "@types/bun": "^1.3.4"
   }
 }
-

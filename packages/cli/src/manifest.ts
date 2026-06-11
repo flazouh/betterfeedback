@@ -1143,8 +1143,14 @@ import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import styles from "./feedback-widget.module.css";
 
-export const BetterFeedbackWidget = () => {
-  const state = useBetterFeedback();
+export type BetterFeedbackWidgetProps = {
+  endpoint?: string;
+};
+
+export const BetterFeedbackWidget = ({ endpoint }: BetterFeedbackWidgetProps) => {
+  const state = useBetterFeedback({
+    ...(endpoint ? { endpoint } : {})
+  });
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [commentBodies, setCommentBodies] = useState<Record<string, string>>({});

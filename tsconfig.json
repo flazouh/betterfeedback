@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "./packages/core" },
+    { "path": "./packages/http" },
     { "path": "./packages/prisma" },
     { "path": "./packages/next" },
     { "path": "./packages/react" },

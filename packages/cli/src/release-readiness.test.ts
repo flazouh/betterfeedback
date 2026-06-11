@@ -25,6 +25,8 @@ test("quickstart documents the first generated proof path", () => {
   expect(quickstart).toContain("@/betterfeedback/route-handlers");
   expect(quickstart).toContain("BetterFeedbackWidget");
   expect(quickstart).toContain("BetterFeedbackModerationPanel");
+  expect(read("packages/cli/src/manifest.ts")).toContain("endpoint?: string");
+  expect(read("packages/cli/src/manifest.ts")).toContain("useBetterFeedback({");
   expect(quickstart).toContain("bunx betterfeedback@latest doctor");
   expect(quickstart).toContain("bun run check:release");
   expect(quickstart).toContain("betterfeedback upgrade --apply");
@@ -218,6 +220,8 @@ test("compatibility matrix separates generated paths from future boundaries", ()
   expect(compatibility).toContain("TanStack Start");
   expect(compatibility).toContain("NestJS");
   expect(compatibility).toContain("Hono / Elysia-style HTTP");
+  expect(compatibility).toContain("@betterfeedback/http");
+  expect(compatibility).toContain("Framework-neutral Fetch Request/Response");
   expect(compatibility).toContain("Do not describe these targets as generated-and-tested");
   expect(compatibility).toContain("Core must stay framework-agnostic.");
   expect(compatibility).toContain("upgrade` must stay additive");
