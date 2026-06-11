@@ -27,8 +27,8 @@ To exercise the database handoff against a Postgres database, set `DATABASE_URL`
 bun run --filter @betterfeedback/example-next-prisma-shadcn db:setup
 ```
 
-That applies the BetterFeedback migration and seeds the default board plus the MVP semantic statuses:
-under review, planned, in progress, shipped, and closed.
+That applies the BetterFeedback migration and seeds the default Bug Reports and Feature Requests
+boards plus their MVP semantic statuses: under review, planned, in progress, shipped, and closed.
 
 The page exercises the user loop: submit feedback, view scoped feedback, upvote, downvote, clear a
 vote, comment, and see semantic status labels. The moderator panel exposes status changes,

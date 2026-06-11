@@ -171,22 +171,39 @@ INSERT INTO "${prefix}boards" (
   "defaultStatusId",
   "scope",
   "metadata"
-) VALUES (
-  'board_default',
-  'feedback',
-  'Feedback',
-  'Ideas, bugs, and product feedback',
-  'message-square',
-  '#f8f4e8',
-  'authenticated',
-  'public_post',
-  'upvote_downvote',
-  'net_score',
-  true,
-  'status_new',
-  null,
-  '{}'::jsonb
-)
+) VALUES
+  (
+    'board_bug_reports',
+    'bug-reports',
+    'Bug Reports',
+    'Broken flows, regressions, and product issues',
+    'bug',
+    '#f97316',
+    'authenticated',
+    'public_post',
+    'upvote_downvote',
+    'net_score',
+    true,
+    'status_bug_reported',
+    null,
+    '{}'::jsonb
+  ),
+  (
+    'board_feature_requests',
+    'feature-requests',
+    'Feature Requests',
+    'Product ideas, improvements, and user requests',
+    'lightbulb',
+    '#2563eb',
+    'authenticated',
+    'public_post',
+    'upvote_downvote',
+    'net_score',
+    true,
+    'status_feature_requested',
+    null,
+    '{}'::jsonb
+  )
 ON CONFLICT ("id") DO UPDATE SET
   "slug" = EXCLUDED."slug",
   "name" = EXCLUDED."name",
@@ -213,18 +230,115 @@ INSERT INTO "${prefix}statuses" (
   "behavior",
   "position",
   "isDefault"
-) VALUES (
-  'status_new',
-  'board_default',
-  'New',
-  'under_review',
-  '#f59e0b',
-  'circle-dot',
-  'public',
-  '{"startsReview":true}'::jsonb,
-  0,
-  true
-)
+) VALUES
+  (
+    'status_bug_reported',
+    'board_bug_reports',
+    'Reported',
+    'under_review',
+    '#f97316',
+    'circle-dot',
+    'public',
+    '{"startsReview":true}'::jsonb,
+    0,
+    true
+  ),
+  (
+    'status_bug_in_progress',
+    'board_bug_reports',
+    'In progress',
+    'in_progress',
+    '#7c3aed',
+    'loader',
+    'public',
+    '{"startsWork":true}'::jsonb,
+    1,
+    false
+  ),
+  (
+    'status_bug_fixed',
+    'board_bug_reports',
+    'Fixed',
+    'shipped',
+    '#059669',
+    'check',
+    'public',
+    '{"shipsResolution":true}'::jsonb,
+    2,
+    false
+  ),
+  (
+    'status_bug_closed',
+    'board_bug_reports',
+    'Closed',
+    'closed',
+    '#64748b',
+    'archive',
+    'public',
+    '{"endsReview":true}'::jsonb,
+    3,
+    false
+  ),
+  (
+    'status_feature_requested',
+    'board_feature_requests',
+    'Requested',
+    'under_review',
+    '#f59e0b',
+    'circle-dot',
+    'public',
+    '{"startsReview":true}'::jsonb,
+    0,
+    true
+  ),
+  (
+    'status_feature_planned',
+    'board_feature_requests',
+    'Planned',
+    'planned',
+    '#2563eb',
+    'calendar',
+    'public',
+    '{"commitsToRoadmap":true}'::jsonb,
+    1,
+    false
+  ),
+  (
+    'status_feature_in_progress',
+    'board_feature_requests',
+    'In progress',
+    'in_progress',
+    '#7c3aed',
+    'loader',
+    'public',
+    '{"startsWork":true}'::jsonb,
+    2,
+    false
+  ),
+  (
+    'status_feature_shipped',
+    'board_feature_requests',
+    'Shipped',
+    'shipped',
+    '#059669',
+    'rocket',
+    'public',
+    '{"shipsResolution":true}'::jsonb,
+    3,
+    false
+  ),
+  (
+    'status_feature_closed',
+    'board_feature_requests',
+    'Closed',
+    'closed',
+    '#64748b',
+    'archive',
+    'public',
+    '{"endsReview":true}'::jsonb,
+    4,
+    false
+  )
 ON CONFLICT ("id") DO UPDATE SET
   "boardId" = EXCLUDED."boardId",
   "name" = EXCLUDED."name",

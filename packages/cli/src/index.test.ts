@@ -578,7 +578,7 @@ test("upgrade dry-run renders JSON without writing", () => {
     ],
     guidance: [
       "Review generated Prisma schema and SQL before applying database changes.",
-      "Review and apply .betterfeedback/prisma/seed.sql after migrations so the default board and status exist.",
+      "Review and apply .betterfeedback/prisma/seed.sql after migrations so the default boards and statuses exist.",
       "Export or back up BetterFeedback data before running host-owned migrations.",
       "Apply migrations only through the host app's reviewed migration process."
     ]

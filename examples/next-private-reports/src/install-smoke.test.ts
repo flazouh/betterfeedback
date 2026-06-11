@@ -103,7 +103,10 @@ test("Next example exposes executable Prisma setup artifacts", () => {
   expect(migration).toContain('CREATE TABLE "betterfeedback_boards"');
   expect(migration).toContain('"votePresentation" text NOT NULL DEFAULT \'net_score\'');
   expect(migration).toContain('CREATE TABLE "betterfeedback_activity"');
-  expect(seed).toContain("'board_default'");
+  expect(seed).toContain("'board_bug_reports'");
+  expect(seed).toContain("'bug-reports'");
+  expect(seed).toContain("'board_feature_requests'");
+  expect(seed).toContain("'feature-requests'");
   expect(seed).toContain("'under_review'");
   expect(seed).toContain("'planned'");
   expect(seed).toContain("'in_progress'");

@@ -28,8 +28,8 @@ To exercise the database handoff against a Postgres database, set `DATABASE_URL`
 bun run --filter @betterfeedback/example-next-private-reports db:setup
 ```
 
-That applies the BetterFeedback migration and seeds the default board plus the MVP semantic statuses:
-under review, planned, in progress, shipped, and closed.
+That applies the BetterFeedback migration and seeds the default Bug Reports and Feature Requests
+boards plus their MVP semantic statuses: under review, planned, in progress, shipped, and closed.
 
 The page exercises a private reports loop: submit a report, see only the signed-in user's own
 reports in the normal view, comment on the report, and keep moderator review separate through the

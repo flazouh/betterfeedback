@@ -616,8 +616,12 @@ test("generates idempotent Postgres seed SQL for the default board bootstrap", (
   expect(sql).toContain('INSERT INTO "acme_feedback_boards"');
   expect(sql).toContain('INSERT INTO "acme_feedback_statuses"');
   expect(sql).toContain("ON CONFLICT (\"id\") DO UPDATE SET");
-  expect(sql).toContain("'board_default'");
-  expect(sql).toContain("'status_new'");
+  expect(sql).toContain("'board_bug_reports'");
+  expect(sql).toContain("'bug-reports'");
+  expect(sql).toContain("'board_feature_requests'");
+  expect(sql).toContain("'feature-requests'");
+  expect(sql).toContain("'status_bug_reported'");
+  expect(sql).toContain("'status_feature_requested'");
 });
 
 test("persists feedback through the Prisma repository contract", async () => {
