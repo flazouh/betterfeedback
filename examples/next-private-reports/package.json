@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@betterfeedback/core": "workspace:*",
+    "@betterfeedback/http": "workspace:*",
     "@betterfeedback/next": "workspace:*",
     "@betterfeedback/prisma": "workspace:*",
     "@betterfeedback/react": "workspace:*",

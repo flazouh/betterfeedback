@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { resolveCommand } from "package-manager-detector/commands";
 import { readManifest } from "./manifest";
 import type { CheckResult } from "./render";
@@ -43,6 +43,72 @@ const readPackageJson = (cwd: string): PackageJson | null => {
   if (!existsSync(path)) return null;
   return JSON.parse(readFileSync(path, "utf8")) as PackageJson;
 };
+
+type WorkspacePackage = {
+  path: string;
+  packageJson: PackageJson;
+  name?: string;
+};
+
+const workspacePatterns = (pkg: PackageJson): string[] => {
+  if (Array.isArray(pkg.workspaces)) {
+    return pkg.workspaces.filter((workspace): workspace is string => typeof workspace === "string");
+  }
+
+  if (
+    pkg.workspaces &&
+    typeof pkg.workspaces === "object" &&
+    "packages" in pkg.workspaces &&
+    Array.isArray((pkg.workspaces as { packages?: unknown }).packages)
+  ) {
+    return (pkg.workspaces as { packages: unknown[] }).packages.filter(
+      (workspace): workspace is string => typeof workspace === "string"
+    );
+  }
+
+  return [];
+};
+
+const workspacePackageDirs = (cwd: string, pkg: PackageJson): string[] => {
+  const dirs: string[] = [];
+
+  for (const pattern of workspacePatterns(pkg)) {
+    if (!pattern.endsWith("/*")) continue;
+
+    const root = pattern.slice(0, -2);
+    const absoluteRoot = join(cwd, root);
+    if (!existsSync(absoluteRoot)) continue;
+
+    for (const entry of readdirSync(absoluteRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+
+      const packagePath = join(root, entry.name);
+      if (existsSync(join(cwd, packagePath, "package.json"))) {
+        dirs.push(packagePath);
+      }
+    }
+  }
+
+  return unique(dirs);
+};
+
+const workspacePackages = (cwd: string, rootPkg: PackageJson): WorkspacePackage[] =>
+  workspacePackageDirs(cwd, rootPkg)
+    .map((path) => {
+      const packageJson = readPackageJson(join(cwd, path));
+      if (!packageJson) return null;
+      const name =
+        typeof (packageJson as PackageJson & { name?: unknown }).name === "string"
+          ? (packageJson as PackageJson & { name: string }).name
+          : undefined;
+
+      return {
+        path,
+        packageJson,
+        ...(name ? { name } : {})
+      };
+    })
+    .filter((workspacePackage): workspacePackage is WorkspacePackage => workspacePackage !== null);
 
 const hasDependency = (pkg: PackageJson, name: string): boolean =>
   Boolean(pkg.dependencies?.[name] || pkg.devDependencies?.[name]);
@@ -100,14 +166,21 @@ const addDevDependencyCommand = (cwd: string, pkg: PackageJson, name: string): s
   return commandToString(command) ?? `bun add -d ${name}`;
 };
 
-const betterFeedbackDependencyChecks = (cwd: string, pkg: PackageJson): CheckResult[] => {
+const betterFeedbackDependencyChecks = (
+  cwd: string,
+  pkg: PackageJson,
+  packages: WorkspacePackage[] = []
+): CheckResult[] => {
   const required = [
     "@betterfeedback/core",
+    "@betterfeedback/http",
     "@betterfeedback/next",
     "@betterfeedback/prisma",
     "@betterfeedback/react"
   ];
-  const missing = required.filter((name) => !hasDependency(pkg, name));
+  const allPackageJsons = [pkg, ...packages.map((workspacePackage) => workspacePackage.packageJson)];
+  const missing = required.filter((name) => !allPackageJsons.some((packageJson) => hasDependency(packageJson, name)));
+  const packageDetails = packages.length > 0 ? ` across ${[".", ...packages.map((item) => item.path)].join(", ")}` : "";
 
   if (missing.length === 0) {
     return [
@@ -115,7 +188,7 @@ const betterFeedbackDependencyChecks = (cwd: string, pkg: PackageJson): CheckRes
         status: "pass",
         label: "Packages",
         message: "BetterFeedback package dependencies detected",
-        detail: required.join(", ")
+        detail: `${required.join(", ")}${packageDetails}`
       }
     ];
   }
@@ -161,6 +234,21 @@ const readComponentsJson = (cwd: string): ComponentsJson | null => {
   if (!body) return null;
   return JSON.parse(body) as ComponentsJson;
 };
+
+const findFirstExistingFile = (
+  cwd: string,
+  paths: string[]
+): { path: string; body: string } | null => {
+  for (const path of paths) {
+    const body = readIfExists(cwd, path);
+    if (body !== null) return { path, body };
+  }
+
+  return null;
+};
+
+const workspaceFileCandidates = (paths: string[], packages: WorkspacePackage[]): string[] =>
+  unique([...paths, ...packages.flatMap((workspacePackage) => paths.map((path) => join(workspacePackage.path, path)))]);
 
 const stripJsonComments = (body: string): string =>
   body
@@ -267,9 +355,12 @@ const exportsBooleanConst = (body: string, name: string, value: boolean): boolea
   ).test(body);
 };
 
-const shadcnChecks = (cwd: string): CheckResult[] => {
-  const components = readComponentsJson(cwd);
-  const projectConfig = readProjectConfig(cwd);
+const shadcnChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResult[] => {
+  const found = findFirstExistingFile(cwd, workspaceFileCandidates(["components.json"], packages));
+  const components = found ? (JSON.parse(found.body) as ComponentsJson) : null;
+  const configRoot = found ? dirname(found.path) : ".";
+  const configCwd = join(cwd, configRoot);
+  const projectConfig = readProjectConfig(configCwd);
 
   if (!components) {
     return [
@@ -289,7 +380,7 @@ const shadcnChecks = (cwd: string): CheckResult[] => {
       status: "pass",
       label: "shadcn UI",
       message: "components.json detected",
-      detail: `style: ${typeof components.style === "string" ? components.style : "unknown"}`
+      detail: `${found?.path ?? "components.json"}; style: ${typeof components.style === "string" ? components.style : "unknown"}`
     }
   ];
 
@@ -403,7 +494,7 @@ const shadcnChecks = (cwd: string): CheckResult[] => {
 
     if (required.every((item) => item.paths.length > 0)) {
       const missing = required.filter((item) =>
-        item.paths.every((candidate) => !fileExistsWithTypeScriptExtension(cwd, candidate))
+        item.paths.every((candidate) => !fileExistsWithTypeScriptExtension(configCwd, candidate))
       );
 
       if (missing.length === 0) {
@@ -497,22 +588,33 @@ const nextRouteChecks = (cwd: string): CheckResult[] => {
 
 const prismaConfigCandidates = ["prisma.config.ts", "prisma.config.mts", "prisma.config.cts", "prisma.config.js"];
 
-const prismaSetupChecks = (cwd: string, pkg: PackageJson, schemaPrefix: string): CheckResult[] => {
+const prismaSetupChecks = (
+  cwd: string,
+  pkg: PackageJson,
+  schemaPrefix: string,
+  packages: WorkspacePackage[] = []
+): CheckResult[] => {
   const checks: CheckResult[] = [];
-  const prismaConfig = prismaConfigCandidates
-    .map((path) => ({ path, body: readIfExists(cwd, path) }))
-    .find((candidate): candidate is { path: string; body: string } => candidate.body !== null);
-  const hostSchema = readIfExists(cwd, "prisma/schema.prisma");
-  const scripts = pkg.scripts ?? {};
+  const prismaConfig = findFirstExistingFile(cwd, workspaceFileCandidates(prismaConfigCandidates, packages));
+  const hostSchema = findFirstExistingFile(cwd, workspaceFileCandidates(["prisma/schema.prisma"], packages));
+  const prismaPackage =
+    packages.find((workspacePackage) => hasDependency(workspacePackage.packageJson, "prisma")) ?? null;
+  const scriptPackage =
+    [pkg, ...packages.map((workspacePackage) => workspacePackage.packageJson)].find((packageJson) => {
+      const scripts = packageJson.scripts ?? {};
+      return typeof scripts["db:validate"] === "string" || typeof scripts["db:migrate"] === "string";
+    }) ?? pkg;
+  const scripts = scriptPackage.scripts ?? {};
   const requiredScripts = ["db:validate", "db:migrate"];
   const missingScripts = requiredScripts.filter((name) => typeof scripts[name] !== "string");
 
   checks.push(
-    hasDependency(pkg, "prisma")
+    hasDependency(pkg, "prisma") || prismaPackage
       ? {
           status: "pass",
           label: "Prisma CLI",
-          message: "Prisma CLI dependency detected"
+          message: "Prisma CLI dependency detected",
+          ...(prismaPackage ? { detail: prismaPackage.path } : {})
         }
       : {
           status: "warn",
@@ -527,7 +629,7 @@ const prismaSetupChecks = (cwd: string, pkg: PackageJson, schemaPrefix: string):
       status: "warn",
       label: "Prisma config",
       message: "Prisma config file not found",
-      detail: prismaConfigCandidates.join(", "),
+      detail: workspaceFileCandidates(prismaConfigCandidates, packages).join(", "),
       fix: "Add prisma.config.ts pointing at prisma/schema.prisma and the app's DATABASE_URL."
     });
   } else {
@@ -557,22 +659,23 @@ const prismaSetupChecks = (cwd: string, pkg: PackageJson, schemaPrefix: string):
       status: "warn",
       label: "Host Prisma schema",
       message: "host Prisma schema not found",
-      detail: "prisma/schema.prisma",
+      detail: workspaceFileCandidates(["prisma/schema.prisma"], packages).join(", "),
       fix: "Merge .betterfeedback/prisma/schema.prisma into the host Prisma schema before running migrations."
     });
-  } else if (!hostSchema.includes(`@@map("${schemaPrefix}feedback")`)) {
+  } else if (!hostSchema.body.includes(`@@map("${schemaPrefix}feedback")`)) {
     checks.push({
       status: "warn",
       label: "Host Prisma schema",
       message: "BetterFeedback models are not merged into the host schema",
-      detail: "prisma/schema.prisma",
-      fix: "Merge the generated BetterFeedback models into prisma/schema.prisma and review table prefixes before migrating."
+      detail: hostSchema.path,
+      fix: `Merge the generated BetterFeedback models into ${hostSchema.path} and review table prefixes before migrating.`
     });
   } else {
     checks.push({
       status: "pass",
       label: "Host Prisma schema",
-      message: "BetterFeedback models detected in host Prisma schema"
+      message: "BetterFeedback models detected in host Prisma schema",
+      detail: hostSchema.path
     });
   }
 
@@ -1346,7 +1449,8 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
       detail: `mode: ${manifest.manifest.mode}, schema prefix: ${manifest.manifest.schemaPrefix}`
     });
 
-    checks.push(...betterFeedbackDependencyChecks(cwd, pkg));
+    const packages = workspacePackages(cwd, pkg);
+    checks.push(...betterFeedbackDependencyChecks(cwd, pkg, packages));
 
     const missingGeneratedFiles = manifest.manifest.generatedFiles
       .filter((file) => !existsSync(join(cwd, file.path)))
@@ -1369,9 +1473,9 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
     }
 
     checks.push(
-      ...shadcnChecks(cwd),
+      ...shadcnChecks(cwd, packages),
       ...nextRouteChecks(cwd),
-      ...prismaSetupChecks(cwd, pkg, manifest.manifest.schemaPrefix),
+      ...prismaSetupChecks(cwd, pkg, manifest.manifest.schemaPrefix, packages),
       currentUserSetupCheck(cwd),
       scopeSetupCheck(cwd, manifest.manifest.mode),
       permissionSetupCheck(cwd),

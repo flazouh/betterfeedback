@@ -67,8 +67,8 @@ test("warns when generated setup glue is still stubbed", () => {
     status: "warn",
     label: "Packages",
     message: "BetterFeedback package dependencies are missing",
-    detail: "@betterfeedback/core, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react",
-    fix: "Run: bun add @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react"
+    detail: "@betterfeedback/core, @betterfeedback/http, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react",
+    fix: "Run: bun add @betterfeedback/core @betterfeedback/http @betterfeedback/next @betterfeedback/prisma @betterfeedback/react"
   });
   expect(checks).toContainEqual({
     status: "warn",
@@ -399,8 +399,8 @@ test("uses detected package manager commands in dependency fixes", () => {
     status: "warn",
     label: "Packages",
     message: "BetterFeedback package dependencies are missing",
-    detail: "@betterfeedback/core, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react",
-    fix: "Run: pnpm add @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react"
+    detail: "@betterfeedback/core, @betterfeedback/http, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react",
+    fix: "Run: pnpm add @betterfeedback/core @betterfeedback/http @betterfeedback/next @betterfeedback/prisma @betterfeedback/react"
   });
   expect(pnpmChecks).toContainEqual({
     status: "warn",
@@ -420,8 +420,8 @@ test("uses detected package manager commands in dependency fixes", () => {
     status: "warn",
     label: "Packages",
     message: "BetterFeedback package dependencies are missing",
-    detail: "@betterfeedback/core, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react",
-    fix: "Run: npm i @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react"
+    detail: "@betterfeedback/core, @betterfeedback/http, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react",
+    fix: "Run: npm i @betterfeedback/core @betterfeedback/http @betterfeedback/next @betterfeedback/prisma @betterfeedback/react"
   });
   expect(npmChecks).toContainEqual({
     status: "warn",
@@ -494,13 +494,131 @@ export default defineConfig({
   expect(checks).toContainEqual({
     status: "pass",
     label: "Host Prisma schema",
-    message: "BetterFeedback models detected in host Prisma schema"
+    message: "BetterFeedback models detected in host Prisma schema",
+    detail: "prisma/schema.prisma"
   });
   expect(checks).toContainEqual({
     status: "pass",
     label: "Database scripts",
     message: "Prisma validation and migration scripts detected",
     detail: "db:validate, db:migrate"
+  });
+});
+
+test("detects workspace package-local Prisma and shadcn setup", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
+  writeFileSync(
+    join(cwd, "package.json"),
+    JSON.stringify({
+      workspaces: ["packages/*"],
+      dependencies: {
+        typescript: "^5.9.3",
+        "@betterfeedback/core": "^0.0.0"
+      }
+    })
+  );
+  mkdirSync(join(cwd, "packages/backend/prisma"), { recursive: true });
+  mkdirSync(join(cwd, "packages/extension/components/ui"), { recursive: true });
+  mkdirSync(join(cwd, "packages/extension/lib"), { recursive: true });
+  writeFileSync(
+    join(cwd, "packages/backend/package.json"),
+    JSON.stringify({
+      name: "@app/backend",
+      scripts: {
+        "db:validate": "bun prisma validate",
+        "db:migrate": "bun prisma migrate deploy"
+      },
+      dependencies: {
+        "@betterfeedback/http": "^0.0.0",
+        "@betterfeedback/prisma": "^0.0.0",
+        prisma: "^7.8.0"
+      }
+    })
+  );
+  writeFileSync(
+    join(cwd, "packages/extension/package.json"),
+    JSON.stringify({
+      name: "@app/extension",
+      dependencies: {
+        "@betterfeedback/next": "^0.0.0",
+        "@betterfeedback/react": "^0.0.0"
+      }
+    })
+  );
+  writeFileSync(
+    join(cwd, "packages/backend/prisma.config.ts"),
+    `import { defineConfig, env } from "prisma/config";
+export default defineConfig({
+  schema: "prisma/schema.prisma",
+  datasource: { url: env("DATABASE_URL") }
+});
+`
+  );
+  writeFileSync(join(cwd, "packages/backend/prisma/schema.prisma"), `model BetterFeedbackFeedback {
+  id String @id
+  @@map("betterfeedback_feedback")
+}
+`);
+  writeFileSync(
+    join(cwd, "packages/extension/components.json"),
+    JSON.stringify({
+      style: "new-york",
+      iconLibrary: "lucide",
+      tailwind: { css: "src/styles.css", cssVariables: true },
+      aliases: {
+        ui: "@/components/ui",
+        components: "@/components",
+        utils: "@/lib/utils"
+      }
+    })
+  );
+  writeFileSync(
+    join(cwd, "packages/extension/tsconfig.json"),
+    JSON.stringify({ compilerOptions: { baseUrl: "." } })
+  );
+  writeFileSync(join(cwd, "packages/extension/components/ui/button.tsx"), "export const Button = () => null;");
+  writeFileSync(join(cwd, "packages/extension/components/ui/card.tsx"), "export const Card = () => null;");
+  writeFileSync(join(cwd, "packages/extension/components/ui/badge.tsx"), "export const Badge = () => null;");
+  writeFileSync(join(cwd, "packages/extension/lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
+  writeInitialManifest({ cwd });
+
+  const checks = runDoctorChecks(cwd);
+
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Packages",
+    message: "BetterFeedback package dependencies detected",
+    detail:
+      "@betterfeedback/core, @betterfeedback/http, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react across ., packages/extension, packages/backend"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "shadcn UI",
+    message: "components.json detected",
+    detail: "packages/extension/components.json; style: new-york"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "shadcn primitives",
+    message: "local Button Card Badge and cn files detected"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Prisma CLI",
+    message: "Prisma CLI dependency detected",
+    detail: "packages/backend"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Prisma config",
+    message: "Prisma config points at schema and DATABASE_URL",
+    detail: "packages/backend/prisma.config.ts"
+  });
+  expect(checks).toContainEqual({
+    status: "pass",
+    label: "Host Prisma schema",
+    message: "BetterFeedback models detected in host Prisma schema",
+    detail: "packages/backend/prisma/schema.prisma"
   });
 });
 
@@ -512,6 +630,7 @@ test("passes when BetterFeedback package dependencies are installed", () => {
       dependencies: {
         typescript: "^5.9.3",
         "@betterfeedback/core": "^0.0.0",
+        "@betterfeedback/http": "^0.0.0",
         "@betterfeedback/next": "^0.0.0",
         "@betterfeedback/prisma": "^0.0.0",
         "@betterfeedback/react": "^0.0.0"
@@ -524,7 +643,7 @@ test("passes when BetterFeedback package dependencies are installed", () => {
     status: "pass",
     label: "Packages",
     message: "BetterFeedback package dependencies detected",
-    detail: "@betterfeedback/core, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react"
+    detail: "@betterfeedback/core, @betterfeedback/http, @betterfeedback/next, @betterfeedback/prisma, @betterfeedback/react"
   });
 });
 
@@ -966,7 +1085,7 @@ test("detects Godmode-shaped shadcn UI configuration", () => {
     status: "pass",
     label: "shadcn UI",
     message: "components.json detected",
-    detail: "style: new-york"
+    detail: "components.json; style: new-york"
   });
   expect(checks).toContainEqual({
     status: "pass",

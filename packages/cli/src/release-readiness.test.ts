@@ -19,7 +19,7 @@ test("quickstart documents the first generated proof path", () => {
   expect(quickstart).toContain("shadcn-style UI");
   expect(quickstart).toContain("Bun");
   expect(quickstart).toContain("bunx betterfeedback@latest init");
-  expect(quickstart).toContain("bun add @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react");
+  expect(quickstart).toContain("bun add @betterfeedback/core @betterfeedback/http @betterfeedback/next @betterfeedback/prisma @betterfeedback/react");
   expect(quickstart).toContain("Use the BetterFeedback prompt files in .betterfeedback/prompts/.");
   expect(quickstart).toContain("createPrismaBetterFeedbackRepository(prisma)");
   expect(quickstart).toContain("@/betterfeedback/route-handlers");

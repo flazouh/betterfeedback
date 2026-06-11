@@ -66,7 +66,7 @@ These files are intentionally app-owned after generation. Review and edit them l
 Install the packages used by the generated app-owned files:
 
 ```bash
-bun add @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react
+bun add @betterfeedback/core @betterfeedback/http @betterfeedback/next @betterfeedback/prisma @betterfeedback/react
 ```
 
 Doctor warns until these packages are present in the host app.

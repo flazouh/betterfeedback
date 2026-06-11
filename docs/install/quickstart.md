@@ -49,7 +49,7 @@ generated fallback primitives until the app has its own component system. Godmod
 ## 2. Install Packages
 
 ```bash
-bun add @betterfeedback/core @betterfeedback/next @betterfeedback/prisma @betterfeedback/react
+bun add @betterfeedback/core @betterfeedback/http @betterfeedback/next @betterfeedback/prisma @betterfeedback/react
 ```
 
 Add optional packages only when you enable the corresponding adapter. For example, install

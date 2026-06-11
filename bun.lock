@@ -24,6 +24,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@betterfeedback/core": "workspace:*",
+        "@betterfeedback/http": "workspace:*",
         "@betterfeedback/next": "workspace:*",
         "@betterfeedback/prisma": "workspace:*",
         "@betterfeedback/react": "workspace:*",
@@ -45,6 +46,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@betterfeedback/core": "workspace:*",
+        "@betterfeedback/http": "workspace:*",
         "@betterfeedback/next": "workspace:*",
         "@betterfeedback/prisma": "workspace:*",
         "@betterfeedback/react": "workspace:*",
