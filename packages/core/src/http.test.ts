@@ -196,7 +196,6 @@ test("decodes and maps notification preference responses", () => {
       "feedback"
     )
   ).toEqual({
-    boardSlug: "feedback",
     feedbackId: "feedback_1",
     channel: "email",
     enabled: false

@@ -1557,13 +1557,13 @@ export const setNotificationPreference = async (
     return { ok: false, reason: "scope_resolution_failed", detail: scope };
   }
 
-  const board = resolved?.board ?? (await config.repository.getBoardBySlug(input.boardSlug, scope.scope));
+  const board = resolved?.board ?? (input.boardSlug ? await config.repository.getBoardBySlug(input.boardSlug, scope.scope) : null);
 
   if (!board) {
     return { ok: false, reason: "board_not_found" };
   }
 
-  if (resolved?.feedback && board.slug !== input.boardSlug) {
+  if (resolved?.feedback && input.boardSlug && board.slug !== input.boardSlug) {
     return { ok: false, reason: "feedback_not_found" };
   }
 

@@ -599,8 +599,10 @@ export const decodeSetNotificationPreferenceInput = (
     return createInvalidRequest(String(decoded.left));
   }
 
+  const boardSlug = decoded.right.boardSlug ?? (decoded.right.feedbackId ? undefined : fallbackBoardSlug);
+
   return {
-    boardSlug: decoded.right.boardSlug ?? fallbackBoardSlug,
+    ...(boardSlug ? { boardSlug } : {}),
     channel: decoded.right.channel,
     enabled: decoded.right.enabled,
     ...(decoded.right.feedbackId ? { feedbackId: decoded.right.feedbackId } : {})

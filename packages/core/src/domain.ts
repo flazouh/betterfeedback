@@ -225,7 +225,7 @@ export type MergeFeedbackInput = {
 };
 
 export type SetNotificationPreferenceInput = {
-  boardSlug: string;
+  boardSlug?: string;
   feedbackId?: string;
   channel: NotificationPreferenceRecord["channel"];
   enabled: boolean;

@@ -199,6 +199,28 @@ test("PATCH votes on feedback through the core service", async () => {
 
 test("PATCH stores notification preferences through the core service", async () => {
   const repository = new InMemoryBetterFeedbackRepository();
+  repository.data.boards.push({
+    id: "board_bugs",
+    slug: "bugs",
+    name: "Bugs",
+    visibility: "authenticated",
+    submissionMode: "public_post",
+    votingMode: "upvote_downvote",
+    votePresentation: "net_score",
+    defaultStatusId: "status_bugs_new",
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
+  repository.data.statuses.push({
+    id: "status_bugs_new",
+    boardId: "board_bugs",
+    name: "New",
+    key: "under_review",
+    position: 0,
+    isDefault: true,
+    createdAt: "2026-06-07T00:00:00.000Z",
+    updatedAt: "2026-06-07T00:00:00.000Z"
+  });
   const config = createConfig({ repository });
   const handlers = createBetterFeedbackRouteHandlers(config);
 
@@ -210,12 +232,31 @@ test("PATCH stores notification preferences through the core service", async () 
   );
   const created = await json(createdResponse);
   const feedbackId = (created.data as { feedback: { id: string } }).feedback.id;
+  const bugsCreatedResponse = await handlers.POST(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "POST",
+      body: JSON.stringify({ boardSlug: "bugs", title: "Bug notification route" })
+    })
+  );
+  const bugsCreated = await json(bugsCreatedResponse);
+  const bugsFeedbackId = (bugsCreated.data as { feedback: { id: string } }).feedback.id;
   const response = await handlers.PATCH(
     new Request("https://app.test/api/betterfeedback/feedback", {
       method: "PATCH",
       body: JSON.stringify({
         notificationPreference: true,
         feedbackId,
+        channel: "email",
+        enabled: false
+      })
+    })
+  );
+  const feedbackScopedResponse = await handlers.PATCH(
+    new Request("https://app.test/api/betterfeedback/feedback", {
+      method: "PATCH",
+      body: JSON.stringify({
+        notificationPreference: true,
+        feedbackId: bugsFeedbackId,
         channel: "email",
         enabled: false
       })
@@ -238,12 +279,17 @@ test("PATCH stores notification preferences through the core service", async () 
     ok: true,
     data: { preference: { userId: "user_1", boardId: "board_default", feedbackId, enabled: false } }
   });
+  expect(feedbackScopedResponse.status).toBe(200);
+  expect(await json(feedbackScopedResponse)).toMatchObject({
+    ok: true,
+    data: { preference: { userId: "user_1", boardId: "board_bugs", feedbackId: bugsFeedbackId, enabled: false } }
+  });
   expect(boardResponse.status).toBe(200);
   expect(await json(boardResponse)).toMatchObject({
     ok: true,
     data: { preference: { userId: "user_1", boardId: "board_default", enabled: false } }
   });
-  expect(repository.data.notificationPreferences).toHaveLength(2);
+  expect(repository.data.notificationPreferences).toHaveLength(3);
   expect(repository.data.activity.map((event) => event.name)).toContain("notification.preference_changed");
 });
 
