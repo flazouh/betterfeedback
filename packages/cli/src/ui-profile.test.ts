@@ -146,6 +146,7 @@ test("detects workspace package import candidates for package-owned primitives",
       strategy: "native"
     })
   );
+  expect(profile.sourceFingerprints.map((fingerprint) => fingerprint.path)).toContain("packages/ui/package.json");
 });
 
 test("does not mark package primitives native when package exports are missing", () => {

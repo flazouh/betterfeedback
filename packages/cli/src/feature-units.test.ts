@@ -27,6 +27,7 @@ test("feature units describe additive upgrade surfaces", () => {
 
 test("manifest feature names are derived from feature units", () => {
   expect(installedFeatureNames()).toEqual(["cli", "doctor", "prompts", "prisma"]);
+  expect(coreFeedbackFeatureUnit.featureNames).not.toContain("native-ui");
 });
 
 test("feature unit validation rejects duplicate manifest feature names", () => {

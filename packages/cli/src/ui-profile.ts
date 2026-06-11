@@ -552,6 +552,12 @@ export const detectUiProfile = (options: DetectUiProfileOptions): UiProfile => {
       found.path,
       projectConfigFile ? join(config.root, projectConfigFile.path) : null,
       config.tailwindCss ? join(config.root, config.tailwindCss) : null,
+      ...unique([aliases.ui, aliases.components, aliases.utils].filter((alias): alias is string => Boolean(alias))).flatMap(
+        (alias) =>
+          packages
+            .filter((workspacePackage) => workspacePackage.name === alias)
+            .map((workspacePackage) => join(workspacePackage.path, "package.json"))
+      ),
       ...primitives.flatMap((primitive) => primitive.existingPaths.map((path) => join(config.root, path)))
     ].filter((path): path is string => Boolean(path))
   );

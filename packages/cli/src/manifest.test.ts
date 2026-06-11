@@ -12,6 +12,34 @@ const createProject = async () => {
   return cwd;
 };
 
+const writeRootShadcn = (cwd: string) => {
+  mkdirSync(join(cwd, "components/ui"), { recursive: true });
+  mkdirSync(join(cwd, "lib"), { recursive: true });
+  mkdirSync(join(cwd, "app"), { recursive: true });
+  writeFileSync(join(cwd, "components/ui/button.tsx"), "export const Button = () => null;");
+  writeFileSync(join(cwd, "components/ui/card.tsx"), "export const Card = () => null;");
+  writeFileSync(join(cwd, "components/ui/badge.tsx"), "export const Badge = () => null;");
+  writeFileSync(join(cwd, "lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
+  writeFileSync(join(cwd, "app/layout.tsx"), "export default function Layout() { return null; }");
+  writeFileSync(join(cwd, "app/globals.css"), "@theme { --radius: 0.5rem; }");
+  writeFileSync(
+    join(cwd, "components.json"),
+    JSON.stringify({
+      style: "new-york",
+      iconLibrary: "lucide",
+      tailwind: {
+        css: "app/globals.css",
+        cssVariables: true
+      },
+      aliases: {
+        ui: "@/components/ui",
+        components: "@/components",
+        utils: "@/lib/utils"
+      }
+    })
+  );
+};
+
 test("writes an initial manifest and setup prompts", async () => {
   const cwd = await createProject();
   const result = writeInitialManifest({ cwd });
@@ -236,6 +264,75 @@ test("writes an initial manifest and setup prompts", async () => {
     expect(manifest.manifest.generatedFiles.some((file) => file.path === ".betterfeedback/prisma/schema.prisma" && file.kind === "prisma-schema")).toBe(true);
     expect(manifest.manifest.generatedFiles.some((file) => file.path === ".betterfeedback/prisma/seed.sql" && file.kind === "postgres-seed")).toBe(true);
     expect(manifest.manifest.generatedFiles.find((file) => file.path === "betterfeedback/permissions.ts")?.hash).toStartWith("sha256:");
+    expect(manifest.manifest.uiProfile).toMatchObject({
+      strategy: "fallback",
+      requestedFallback: false,
+      configPath: null,
+      configRoot: null,
+      aliases: {
+        ui: null,
+        components: null,
+        utils: null
+      },
+      warnings: [
+        {
+          code: "components-json-missing",
+          message: "components.json not found"
+        }
+      ],
+      sourceFingerprints: [],
+      verificationStatus: "not-verified"
+    });
+  }
+});
+
+test("writes native UI profile metadata from host shadcn config", async () => {
+  const cwd = await createProject();
+  writeRootShadcn(cwd);
+
+  const result = writeInitialManifest({ cwd });
+  const profile = result.manifest.uiProfile;
+
+  expect(profile).toMatchObject({
+    strategy: "native",
+    requestedFallback: false,
+    configPath: "components.json",
+    configRoot: ".",
+    aliases: {
+      ui: "@/components/ui",
+      components: "@/components",
+      utils: "@/lib/utils"
+    },
+    hostShell: {
+      layoutCandidates: ["app/layout.tsx"],
+      cssCandidates: ["app/globals.css"]
+    },
+    verificationStatus: "not-verified"
+  });
+  expect(profile?.primitives).toContainEqual(
+    expect.objectContaining({
+      name: "Button",
+      strategy: "native",
+      importSpecifier: "@/components/ui/button",
+      existingPaths: ["components/ui/button.tsx"]
+    })
+  );
+  expect(profile?.primitives).toContainEqual(
+    expect.objectContaining({
+      name: "cn",
+      strategy: "native",
+      importSpecifier: "@/lib/utils",
+      existingPaths: ["lib/utils.ts"]
+    })
+  );
+  expect(profile?.sourceFingerprints.map((fingerprint) => fingerprint.path)).toEqual(
+    expect.arrayContaining(["components.json", "components/ui/button.tsx", "app/globals.css"])
+  );
+
+  const manifest = readManifest(cwd);
+  expect(manifest.ok).toBe(true);
+  if (manifest.ok) {
+    expect(manifest.manifest.uiProfile?.strategy).toBe("native");
   }
 });
 
@@ -398,11 +495,12 @@ test("backfills generated file hashes for older manifests", async () => {
   expect(current.ok).toBe(true);
   if (!current.ok) return;
 
+  const { uiProfile: _uiProfile, ...legacyManifest } = current.manifest;
   writeFileSync(
     manifestPath(cwd),
     JSON.stringify(
       {
-        ...current.manifest,
+        ...legacyManifest,
         generatedFiles: current.manifest.generatedFiles.map(({ hash: _hash, ...file }) => file)
       },
       null,
@@ -420,7 +518,22 @@ test("backfills generated file hashes for older manifests", async () => {
   expect(result.manifest.generatedFiles.find((file) => file.path === "betterfeedback/permissions.ts")?.hash).toStartWith(
     "sha256:"
   );
+  expect(result.manifest.uiProfile).toMatchObject({
+    strategy: "fallback",
+    verificationStatus: "not-verified"
+  });
   expect(readFileSync(join(cwd, "betterfeedback/permissions.ts"), "utf8")).toBe("custom permissions");
+});
+
+test("reports unchanged manifests without UI profile timestamp churn", async () => {
+  const cwd = await createProject();
+  writeInitialManifest({ cwd });
+
+  const result = upgradeManifest({ cwd });
+
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+  expect(result.manifestUpdated).toBe(false);
 });
 
 test("applies additive upgrades without overwriting app-owned files", async () => {

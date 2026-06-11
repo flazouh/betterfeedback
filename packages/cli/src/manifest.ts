@@ -4,6 +4,7 @@ import { dirname, join, relative } from "node:path";
 import { createPostgresMigrationSql, createPostgresSeedSql, createPrismaSchema } from "@betterfeedback/prisma";
 import { Schema } from "effect";
 import { installedFeatureNames } from "./feature-units";
+import { detectUiProfile, detectWorkspacePackages, type PackageJson, type UiProfile } from "./ui-profile";
 
 const GeneratedFileSchema = Schema.Struct({
   path: Schema.String,
@@ -17,6 +18,47 @@ const PromptFileSchema = Schema.Struct({
   purpose: Schema.String
 });
 
+const UiProfilePrimitiveSchema = Schema.Struct({
+  name: Schema.String,
+  strategy: Schema.Literal("native", "local-fallback", "intentional-fallback", "unsupported"),
+  importSpecifier: Schema.NullOr(Schema.String),
+  candidatePaths: Schema.Array(Schema.String),
+  existingPaths: Schema.Array(Schema.String)
+});
+
+const UiProfileWarningSchema = Schema.Struct({
+  code: Schema.String,
+  message: Schema.String,
+  detail: Schema.optional(Schema.String)
+});
+
+const UiProfileMetadataSchema = Schema.Struct({
+  strategy: Schema.Literal("native", "native-with-warnings", "fallback"),
+  requestedFallback: Schema.Boolean,
+  configPath: Schema.NullOr(Schema.String),
+  configRoot: Schema.NullOr(Schema.String),
+  aliases: Schema.Struct({
+    ui: Schema.NullOr(Schema.String),
+    components: Schema.NullOr(Schema.String),
+    utils: Schema.NullOr(Schema.String)
+  }),
+  primitives: Schema.Array(UiProfilePrimitiveSchema),
+  warnings: Schema.Array(UiProfileWarningSchema),
+  sourceFingerprints: Schema.Array(
+    Schema.Struct({
+      path: Schema.String,
+      sha256: Schema.String
+    })
+  ),
+  hostShell: Schema.Struct({
+    routeCandidates: Schema.Array(Schema.String),
+    layoutCandidates: Schema.Array(Schema.String),
+    cssCandidates: Schema.Array(Schema.String)
+  }),
+  verificationStatus: Schema.Literal("not-verified"),
+  detectedAt: Schema.String
+});
+
 export const ManifestSchema = Schema.Struct({
   version: Schema.String,
   installedAt: Schema.String,
@@ -25,10 +67,12 @@ export const ManifestSchema = Schema.Struct({
   mode: Schema.Literal("single-scope", "scoped"),
   features: Schema.Array(Schema.String),
   generatedFiles: Schema.Array(GeneratedFileSchema),
-  prompts: Schema.Array(PromptFileSchema)
+  prompts: Schema.Array(PromptFileSchema),
+  uiProfile: Schema.optional(UiProfileMetadataSchema)
 });
 
 export type BetterFeedbackManifest = Schema.Schema.Type<typeof ManifestSchema>;
+export type UiProfileMetadata = NonNullable<BetterFeedbackManifest["uiProfile"]>;
 export const supportedManifestVersions = ["0.0.0"] as const;
 
 export type InitOptions = {
@@ -78,6 +122,13 @@ export type UpgradeResult =
       path: string;
       detail?: string;
     };
+
+export type UiProfileStatusReport = {
+  state: "missing" | "current" | "stale";
+  stored: UiProfileMetadata | null;
+  current: UiProfileMetadata;
+  changedSourceFingerprints: string[];
+};
 
 export type UninstallFilePlan = {
   path: string;
@@ -2232,6 +2283,105 @@ const hashContent = (body: string): string => `sha256:${createHash("sha256").upd
 const bodyByPathFor = (schemaPrefix: string, mode: "single-scope" | "scoped"): Map<string, string> =>
   new Map(generatedFilesFor(schemaPrefix, mode).map((file) => [file.path, file.body]));
 
+const readRootPackageJson = (cwd: string): PackageJson | null => {
+  const path = join(cwd, "package.json");
+  if (!existsSync(path)) return null;
+
+  try {
+    return JSON.parse(readFileSync(path, "utf8")) as PackageJson;
+  } catch {
+    return null;
+  }
+};
+
+const detectManifestUiProfile = (cwd: string, detectedAt: string): UiProfileMetadata => {
+  const rootPackageJson = readRootPackageJson(cwd);
+  const packages = rootPackageJson ? detectWorkspacePackages(cwd, rootPackageJson) : [];
+  const profile: UiProfile = detectUiProfile({ cwd, packages });
+
+  return {
+    strategy: profile.strategy,
+    requestedFallback: profile.requestedFallback,
+    configPath: profile.config?.path ?? null,
+    configRoot: profile.config?.root ?? null,
+    aliases: {
+      ui: profile.config?.aliases.ui ?? null,
+      components: profile.config?.aliases.components ?? null,
+      utils: profile.config?.aliases.utils ?? null
+    },
+    primitives: profile.primitives.map((primitive) => ({
+      name: primitive.name,
+      strategy: primitive.strategy,
+      importSpecifier: primitive.importSpecifier,
+      candidatePaths: primitive.candidatePaths,
+      existingPaths: primitive.existingPaths
+    })),
+    warnings: profile.warnings.map((warning) => ({
+      code: warning.code,
+      message: warning.message,
+      ...(warning.detail ? { detail: warning.detail } : {})
+    })),
+    sourceFingerprints: profile.sourceFingerprints,
+    hostShell: profile.hostShell,
+    verificationStatus: "not-verified",
+    detectedAt
+  };
+};
+
+const comparableUiProfile = (profile: UiProfileMetadata): Omit<UiProfileMetadata, "detectedAt"> => {
+  const { detectedAt: _detectedAt, ...comparable } = profile;
+  return comparable;
+};
+
+const comparableManifest = (manifest: BetterFeedbackManifest): unknown => {
+  const { uiProfile, ...comparable } = manifest;
+
+  return {
+    ...comparable,
+    updatedAt: "",
+    ...(uiProfile ? { uiProfile: comparableUiProfile(uiProfile) } : {})
+  };
+};
+
+const changedSourceFingerprints = (stored: UiProfileMetadata, current: UiProfileMetadata): string[] => {
+  const storedByPath = new Map(stored.sourceFingerprints.map((fingerprint) => [fingerprint.path, fingerprint.sha256]));
+  const currentByPath = new Map(current.sourceFingerprints.map((fingerprint) => [fingerprint.path, fingerprint.sha256]));
+  const paths = mergeUnique(
+    stored.sourceFingerprints.map((fingerprint) => fingerprint.path),
+    current.sourceFingerprints.map((fingerprint) => fingerprint.path)
+  );
+
+  return paths.filter((path) => storedByPath.get(path) !== currentByPath.get(path));
+};
+
+export const getUiProfileStatus = (
+  cwd: string,
+  manifest: BetterFeedbackManifest,
+  detectedAt: string = new Date().toISOString()
+): UiProfileStatusReport => {
+  const current = detectManifestUiProfile(cwd, detectedAt);
+  const stored = manifest.uiProfile ?? null;
+
+  if (!stored) {
+    return {
+      state: "missing",
+      stored: null,
+      current,
+      changedSourceFingerprints: current.sourceFingerprints.map((fingerprint) => fingerprint.path)
+    };
+  }
+
+  const state =
+    JSON.stringify(comparableUiProfile(stored)) === JSON.stringify(comparableUiProfile(current)) ? "current" : "stale";
+
+  return {
+    state,
+    stored,
+    current,
+    changedSourceFingerprints: state === "current" ? [] : changedSourceFingerprints(stored, current)
+  };
+};
+
 const schemaPreflightFor = (schemaPrefix: string): SchemaPreflight => ({
   status: "review-required",
   schemaPath: ".betterfeedback/prisma/schema.prisma",
@@ -2592,13 +2742,15 @@ const requiredGeneratedFilesFor = (
 
 const nextRequiredManifest = (
   manifest: BetterFeedbackManifest,
-  now: string
+  now: string,
+  cwd: string
 ): BetterFeedbackManifest => ({
   ...manifest,
   updatedAt: now,
   features: mergeUnique(manifest.features, requiredFeatureNames()),
   generatedFiles: mergeGeneratedFiles(manifest.generatedFiles, requiredGeneratedFilesFor(manifest.schemaPrefix, manifest.mode)),
-  prompts: promptFiles.map((prompt) => ({ ...prompt }))
+  prompts: promptFiles.map((prompt) => ({ ...prompt })),
+  uiProfile: detectManifestUiProfile(cwd, now)
 });
 
 export const readManifest = (cwd: string): ManifestReadResult => {
@@ -2678,7 +2830,7 @@ export const writeInitialManifest = (options: InitOptions): InitResult => {
     prompts: promptFiles.map((prompt) => ({ ...prompt }))
   };
 
-  const nextManifest = nextRequiredManifest(manifest, now);
+  const nextManifest = nextRequiredManifest(manifest, now, cwd);
 
   const path = manifestPath(cwd);
   mkdirSync(dirname(path), { recursive: true });
@@ -2732,7 +2884,7 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
   }
 
   const now = new Date().toISOString();
-  const nextManifest = nextRequiredManifest(read.manifest, now);
+  const nextManifest = nextRequiredManifest(read.manifest, now, options.cwd);
   const preserved: string[] = [];
   const wouldCreate: string[] = [];
   const created: string[] = [];
@@ -2786,8 +2938,8 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
   }
 
   const manifestUpdated =
-    JSON.stringify({ ...read.manifest, updatedAt: "" }) !==
-    JSON.stringify({ ...nextManifest, updatedAt: "" });
+    JSON.stringify(comparableManifest(read.manifest)) !==
+    JSON.stringify(comparableManifest(nextManifest));
 
   if (options.apply) {
     writeFileSync(read.path, `${JSON.stringify(nextManifest, null, 2)}\n`);

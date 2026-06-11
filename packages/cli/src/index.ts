@@ -16,7 +16,15 @@ import {
 import { renderBox, renderChecks, renderPill, summarizeChecks, type CheckResult } from "./render";
 import { createTheme, type ColorMode } from "./theme";
 import { runDoctorChecks } from "./doctor";
-import { getGeneratedFileStatus, planUninstall, readManifest, upgradeManifest, writeInitialManifest } from "./manifest";
+import {
+  getGeneratedFileStatus,
+  getUiProfileStatus,
+  planUninstall,
+  readManifest,
+  upgradeManifest,
+  writeInitialManifest,
+  type BetterFeedbackManifest
+} from "./manifest";
 
 export type BetterFeedbackCliCommand = "init" | "doctor" | "status" | "upgrade" | "uninstall" | "export" | "import";
 
@@ -72,6 +80,39 @@ const targetCwd = (args: readonly string[], fallback: string): string => {
 const shouldApply = (args: readonly string[]): boolean => args.includes("--apply");
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+
+const uiProfileSummary = (
+  cwd: string,
+  manifest: BetterFeedbackManifest,
+  manifestAction: "unchanged" | "would-update" | "updated"
+) => {
+  const report = getUiProfileStatus(cwd, manifest);
+  const profile = report.stored ?? report.current;
+
+  return {
+    state: report.state,
+    manifestAction,
+    strategy: profile.strategy,
+    currentStrategy: report.current.strategy,
+    verificationStatus: profile.verificationStatus,
+    requestedFallback: profile.requestedFallback,
+    configPath: profile.configPath,
+    nativePrimitives: profile.primitives
+      .filter((primitive) => primitive.strategy === "native")
+      .map((primitive) => ({
+        name: primitive.name,
+        importSpecifier: primitive.importSpecifier
+      })),
+    fallbackPrimitives: profile.primitives
+      .filter((primitive) => primitive.strategy !== "native")
+      .map((primitive) => ({
+        name: primitive.name,
+        strategy: primitive.strategy
+      })),
+    warningCodes: profile.warnings.map((warning) => warning.code),
+    changedSourceFingerprints: report.changedSourceFingerprints
+  };
+};
 
 const optionValue = (args: readonly string[], name: string): string | undefined => {
   const index = args.indexOf(name);
@@ -327,6 +368,7 @@ ${theme.warning("!")} ${parsed.message}
         ok: true,
         created: result.created,
         preserved: result.preserved,
+        uiProfile: uiProfileSummary(cwd, result.manifest, "updated"),
         manifest: result.manifest,
         next: [
           "Open .betterfeedback/prompts/ with your coding agent.",
@@ -394,6 +436,7 @@ ${detail}
 
   const manifest = result.manifest;
   const fileStatus = getGeneratedFileStatus(cwd, manifest);
+  const uiProfile = uiProfileSummary(cwd, manifest, "unchanged");
   return {
     exitCode: 0,
     stdout: `${theme.brand("BetterFeedback Status")} ${theme.dim(`v${version}`)}
@@ -413,6 +456,13 @@ ${renderBox("Generated files", [
   fileStatus.edited.length > 0
     ? `Edited: ${fileStatus.edited.join(", ")}`
     : "No manifest-hash drift detected."
+])}
+
+${renderBox("UI profile", [
+  `${renderPill(theme, "state", uiProfile.state)}   ${renderPill(theme, "strategy", uiProfile.strategy)}`,
+  `Verification: ${uiProfile.verificationStatus}`,
+  uiProfile.configPath ? `Config: ${uiProfile.configPath}` : "Config: fallback primitives",
+  uiProfile.warningCodes.length ? `Warnings: ${uiProfile.warningCodes.join(", ")}` : "No UI profile warnings."
 ])}
 
 ${theme.heading("Mode:")} ${manifest.mode}
@@ -463,6 +513,7 @@ const runStatus = (
         cwd,
         ok: true,
         path: result.path,
+        uiProfile: uiProfileSummary(cwd, result.manifest, "unchanged"),
         manifest: result.manifest,
         generatedFiles: getGeneratedFileStatus(cwd, result.manifest),
         summary: {
@@ -470,7 +521,8 @@ const runStatus = (
           schemaPrefix: result.manifest.schemaPrefix,
           features: result.manifest.features.length,
           prompts: result.manifest.prompts.length,
-          generatedFiles: result.manifest.generatedFiles.length
+          generatedFiles: result.manifest.generatedFiles.length,
+          uiProfile: uiProfileSummary(cwd, result.manifest, "unchanged")
         }
       })
     };
@@ -560,6 +612,7 @@ ${theme.heading("Next:")} Run ${theme.info("betterfeedback init")} before additi
         preserved: result.preserved,
         edited: result.edited,
         manifestUpdated: result.manifestUpdated,
+        uiProfile: uiProfileSummary(cwd, result.manifest, result.applied ? "updated" : result.manifestUpdated ? "would-update" : "unchanged"),
         safety: upgradeSafety,
         schemaPreflight: result.schemaPreflight,
         manifest: result.manifest

@@ -284,6 +284,13 @@ test("initializes BetterFeedback files as JSON for agents", () => {
   });
   expect(Array.isArray(body.created)).toBe(true);
   expect((body.created as string[])).toContain(".betterfeedback/manifest.json");
+  expect(body.uiProfile).toMatchObject({
+    state: "current",
+    manifestAction: "updated",
+    strategy: "fallback",
+    verificationStatus: "not-verified",
+    warningCodes: ["components-json-missing"]
+  });
   expect(existsSync(join(cwd, ".betterfeedback/manifest.json"))).toBe(true);
 });
 
@@ -373,9 +380,20 @@ test("status renders JSON", () => {
     version: "0.0.0",
     cwd,
     ok: true,
+    uiProfile: {
+      state: "current",
+      manifestAction: "unchanged",
+      strategy: "fallback",
+      verificationStatus: "not-verified",
+      warningCodes: ["components-json-missing"]
+    },
     summary: {
       mode: "single-scope",
-      schemaPrefix: "betterfeedback_"
+      schemaPrefix: "betterfeedback_",
+      uiProfile: {
+        state: "current",
+        strategy: "fallback"
+      }
     }
   });
   const generatedFiles = body.generatedFiles as StatusGeneratedFilesJson;
@@ -388,6 +406,28 @@ test("status renders JSON", () => {
     kind: "permission-adapter",
     exists: true,
     edited: true
+  });
+});
+
+test("status JSON reports missing UI profile metadata for older manifests", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+  const manifestPath = join(cwd, ".betterfeedback/manifest.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
+  const { uiProfile: _uiProfile, ...legacyManifest } = manifest;
+  writeFileSync(manifestPath, `${JSON.stringify(legacyManifest, null, 2)}\n`);
+
+  const result = runCli(["bun", "betterfeedback", "status", "--json"], cwd);
+  const body = parseJson(result.stdout);
+
+  expect(result.exitCode).toBe(0);
+  expect(body.uiProfile).toMatchObject({
+    state: "missing",
+    manifestAction: "unchanged",
+    strategy: "fallback",
+    currentStrategy: "fallback",
+    verificationStatus: "not-verified",
+    warningCodes: ["components-json-missing"]
   });
 });
 
@@ -549,7 +589,13 @@ test("upgrade dry-run renders JSON without writing", () => {
     version: "0.0.0",
     cwd,
     ok: true,
-    applied: false
+    applied: false,
+    uiProfile: {
+      state: "current",
+      manifestAction: "unchanged",
+      strategy: "fallback",
+      verificationStatus: "not-verified"
+    }
   });
   expect((body.wouldCreate as string[])).toContain("betterfeedback/route-handlers.ts");
   expect(Array.isArray(body.edited)).toBe(true);
