@@ -8,6 +8,7 @@ import {
   createGetAttachmentAccessInput,
   createGetBoardInput,
   createInvalidRequest,
+  createServerError,
   createListAttachmentsInput,
   createListBoardsInput,
   createListCommentsInput,
@@ -127,6 +128,8 @@ const statusFor = (body: BetterFeedbackApiResponse<unknown>): number => {
     case "feedback_locked":
     case "storage_required":
       return 409;
+    case "server_error":
+      return 500;
   }
 
   return 500;
@@ -414,32 +417,46 @@ export const createBetterFeedbackRequestHandler = (
   return async (request) => {
     const method = request.method.toUpperCase();
 
-    switch (method) {
-      case "GET":
-        return handlers.GET(request);
-      case "POST":
-        return handlers.POST(request);
-      case "PUT":
-        return handlers.PUT(request);
-      case "PATCH":
-        return handlers.PATCH(request);
-      case "DELETE":
-        return handlers.DELETE(request);
-      default:
-        return new Response(
-          JSON.stringify({
-            ok: false,
-            state: "invalid_request",
-            message: `Unsupported BetterFeedback method: ${method}.`
-          }),
-          {
-            status: 405,
-            headers: {
-              allow: "GET, POST, PUT, PATCH, DELETE",
-              "content-type": "application/json; charset=utf-8"
+    try {
+      switch (method) {
+        case "GET":
+          return await handlers.GET(request);
+        case "POST":
+          return await handlers.POST(request);
+        case "PUT":
+          return await handlers.PUT(request);
+        case "PATCH":
+          return await handlers.PATCH(request);
+        case "DELETE":
+          return await handlers.DELETE(request);
+        default:
+          return new Response(
+            JSON.stringify({
+              ok: false,
+              state: "invalid_request",
+              message: `Unsupported BetterFeedback method: ${method}.`
+            }),
+            {
+              status: 405,
+              headers: {
+                allow: "GET, POST, PUT, PATCH, DELETE",
+                "content-type": "application/json; charset=utf-8"
+              }
             }
-          }
-        );
+          );
+      }
+    } catch (error) {
+      return json(
+        createServerError(
+          error instanceof Error
+            ? {
+                name: error.name,
+                message: error.message
+              }
+            : { message: String(error) }
+        ),
+        500
+      );
     }
   };
 };

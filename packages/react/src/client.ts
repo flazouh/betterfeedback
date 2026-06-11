@@ -555,6 +555,8 @@ export const getFeedbackSubmitState = (input: {
       return { disabled: true, label: "Board unavailable", reason: input.error.state };
     case "default_status_missing":
       return { disabled: true, label: "Setup incomplete", reason: input.error.state };
+    case "server_error":
+      return { disabled: true, label: "Try again later", reason: input.error.state };
     case "rate_limited":
       return { disabled: true, label: "Try again later", reason: input.error.state };
     default:

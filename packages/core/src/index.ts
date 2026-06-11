@@ -152,6 +152,7 @@ export {
   createGetBoardInput,
   createAuthRequired,
   createInvalidRequest,
+  createServerError,
   createListBoardsInput,
   createListAttachmentsInput,
   createListFeedbackInput,

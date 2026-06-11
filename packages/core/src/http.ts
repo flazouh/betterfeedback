@@ -145,7 +145,8 @@ export type BetterFeedbackApiErrorState =
   | "comments_disabled"
   | "feedback_locked"
   | "storage_required"
-  | "rate_limited";
+  | "rate_limited"
+  | "server_error";
 
 export type BetterFeedbackApiError = {
   ok: false;
@@ -212,6 +213,14 @@ export const createInvalidRequest = (detail?: unknown): BetterFeedbackApiError =
   ok: false,
   state: "invalid_request",
   message: "The request body is not valid BetterFeedback input.",
+  ...(detail !== undefined ? { detail } : {})
+});
+
+export const createServerError = (detail?: unknown): BetterFeedbackApiError => ({
+  ok: false,
+  state: "server_error",
+  message: "BetterFeedback hit an unexpected server error.",
+  reason: "unexpected_exception",
   ...(detail !== undefined ? { detail } : {})
 });
 

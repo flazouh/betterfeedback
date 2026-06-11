@@ -50,4 +50,27 @@ describe("@betterfeedback/http", () => {
     const response = await handlers.GET(new Request("https://app.test/api/betterfeedback/feedback?boards=1"));
     expect(response.status).toBe(200);
   });
+
+  test("returns typed JSON for unexpected adapter failures", async () => {
+    const handle = createBetterFeedbackRequestHandler({
+      ...config,
+      currentUser: async () => {
+        throw new Error("database connection failed");
+      }
+    });
+
+    const response = await handle(new Request("https://app.test/api/betterfeedback/feedback"));
+    const body = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(body).toMatchObject({
+      ok: false,
+      state: "server_error",
+      reason: "unexpected_exception",
+      detail: {
+        name: "Error",
+        message: "database connection failed"
+      }
+    });
+  });
 });
