@@ -110,8 +110,9 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(doctorPrompt).toContain("Do not silence doctor");
   const uiPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/ui-component.md"), "utf8");
   expect(uiPrompt).toContain("BetterFeedbackWidget");
+  expect(uiPrompt).toContain("BetterFeedbackKanbanBoard");
   expect(uiPrompt).toContain("BetterFeedbackModerationPanel");
-  expect(uiPrompt).toContain("moderator UI can load with `?moderation=1`");
+  expect(uiPrompt).toContain("kanban UI can switch boards with `?moderation=1`");
   expect(uiPrompt).toContain("Do not expose the moderator panel");
   expect(uiPrompt).toContain("components.json");
   expect(uiPrompt).toContain("Button, Card, Badge");

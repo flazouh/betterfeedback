@@ -876,6 +876,12 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
   gap: 10px;
 }
 
+.boardSwitcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .field {
   width: 100%;
   min-width: 0;
@@ -1131,7 +1137,7 @@ export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">)
     kind: "react-feedback-widget",
     body: `"use client";
 
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   formatFeedbackError,
   formatFeedbackVisibility,
@@ -1145,11 +1151,14 @@ import styles from "./feedback-widget.module.css";
 
 export type BetterFeedbackWidgetProps = {
   endpoint?: string;
+  defaultBoardSlug?: string;
 };
 
-export const BetterFeedbackWidget = ({ endpoint }: BetterFeedbackWidgetProps) => {
+export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports" }: BetterFeedbackWidgetProps) => {
+  const [activeBoardSlug, setActiveBoardSlug] = useState(defaultBoardSlug);
   const state = useBetterFeedback({
-    ...(endpoint ? { endpoint } : {})
+    ...(endpoint ? { endpoint } : {}),
+    boardSlug: activeBoardSlug
   });
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -1166,11 +1175,19 @@ export const BetterFeedbackWidget = ({ endpoint }: BetterFeedbackWidgetProps) =>
   );
   const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
   const submitState = getFeedbackSubmitState({ submitting: state.submitting, error: state.error });
+  const activeBoard = state.currentBoard ?? state.boards.find((board) => board.slug === activeBoardSlug);
+
+  useEffect(() => {
+    if (state.boards.length > 0 && !state.boards.some((board) => board.slug === activeBoardSlug)) {
+      setActiveBoardSlug(state.boards[0]!.slug);
+    }
+  }, [activeBoardSlug, state.boards]);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const ok = await state.submit({
+      boardSlug: activeBoardSlug,
       title,
       ...(description.trim() ? { description: description.trim() } : {})
     });
@@ -1262,8 +1279,10 @@ export const BetterFeedbackWidget = ({ endpoint }: BetterFeedbackWidgetProps) =>
       <section aria-labelledby="betterfeedback-title" className={styles.section}>
         <CardHeader>
           <div>
-            <CardTitle id="betterfeedback-title">Feedback</CardTitle>
-            <CardDescription>Share bugs, ideas, and product requests.</CardDescription>
+            <CardTitle id="betterfeedback-title">{activeBoard?.name ?? "Feedback"}</CardTitle>
+            <CardDescription>
+              {activeBoard?.description ?? "Share bugs, ideas, and product requests."}
+            </CardDescription>
           </div>
           {state.currentBoard?.slug ? (
             <Button
@@ -1281,6 +1300,24 @@ export const BetterFeedbackWidget = ({ endpoint }: BetterFeedbackWidgetProps) =>
         </CardHeader>
 
         <CardContent className={styles.content}>
+          {state.boards.length > 1 ? (
+            <div className={styles.boardSwitcher} role="tablist" aria-label="Feedback board">
+              {state.boards.map((board) => (
+                <Button
+                  key={board.id}
+                  type="button"
+                  variant={board.slug === activeBoardSlug ? "default" : "secondary"}
+                  size="sm"
+                  role="tab"
+                  aria-selected={board.slug === activeBoardSlug}
+                  onClick={() => setActiveBoardSlug(board.slug)}
+                >
+                  {board.name}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+
           <form className={styles.form} onSubmit={onSubmit}>
             <input
               className={styles.field}
@@ -1499,6 +1536,211 @@ export const BetterFeedbackWidget = ({ endpoint }: BetterFeedbackWidgetProps) =>
                 );
               })}
             </ul>
+          ) : null}
+        </CardContent>
+      </section>
+    </Card>
+  );
+};
+`
+  },
+  {
+    path: "betterfeedback/components/kanban-board.tsx",
+    kind: "react-kanban-board",
+    body: `"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { formatFeedbackError, useBetterFeedback } from "@betterfeedback/react";
+import { Button } from "./ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+
+export type BetterFeedbackKanbanBoardProps = {
+  endpoint?: string;
+  defaultBoardSlug?: string;
+};
+
+const stack = {
+  display: "grid",
+  gap: 16
+} as const;
+
+const boardSwitcher = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: 8
+} as const;
+
+const columns = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+  gap: 12,
+  alignItems: "start"
+} as const;
+
+const column = {
+  display: "grid",
+  gap: 10,
+  minHeight: 180,
+  border: "1px solid var(--border, #ded8ea)",
+  borderRadius: "var(--radius, 8px)",
+  padding: 10,
+  background: "var(--muted, #f1eef8)"
+} as const;
+
+const card = {
+  display: "grid",
+  gap: 8,
+  border: "1px solid var(--border, #ded8ea)",
+  borderRadius: "calc(var(--radius, 8px) - 2px)",
+  padding: 10,
+  background: "var(--background, #f7f4ff)"
+} as const;
+
+const muted = {
+  margin: 0,
+  color: "var(--muted-foreground, #696574)",
+  fontSize: 13
+} as const;
+
+const field = {
+  minHeight: 34,
+  border: "1px solid var(--input, #ded8ea)",
+  borderRadius: "calc(var(--radius, 8px) - 4px)",
+  background: "var(--background, #f7f4ff)",
+  color: "var(--foreground, #111113)",
+  padding: "6px 8px"
+} as const;
+
+export const BetterFeedbackKanbanBoard = ({
+  endpoint,
+  defaultBoardSlug = "bug-reports"
+}: BetterFeedbackKanbanBoardProps) => {
+  const [activeBoardSlug, setActiveBoardSlug] = useState(defaultBoardSlug);
+  const state = useBetterFeedback({
+    ...(endpoint ? { endpoint } : {}),
+    boardSlug: activeBoardSlug,
+    moderation: true
+  });
+  const activeBoard = state.currentBoard ?? state.boards.find((board) => board.slug === activeBoardSlug);
+  const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
+  const visibleFeedback = useMemo(
+    () => state.feedback.filter((item) => item.visibility !== "deleted"),
+    [state.feedback]
+  );
+  const feedbackByStatus = useMemo(() => {
+    const grouped = new Map<string, typeof visibleFeedback>();
+
+    for (const status of state.statuses) {
+      grouped.set(status.id, []);
+    }
+
+    for (const item of visibleFeedback) {
+      grouped.set(item.statusId, [...(grouped.get(item.statusId) ?? []), item]);
+    }
+
+    return grouped;
+  }, [state.statuses, visibleFeedback]);
+
+  useEffect(() => {
+    if (state.boards.length > 0 && !state.boards.some((board) => board.slug === activeBoardSlug)) {
+      setActiveBoardSlug(state.boards[0]!.slug);
+    }
+  }, [activeBoardSlug, state.boards]);
+
+  return (
+    <Card>
+      <section aria-labelledby="betterfeedback-kanban-title" style={stack}>
+        <CardHeader>
+          <div>
+            <CardTitle id="betterfeedback-kanban-title">{activeBoard?.name ?? "Feedback"} board</CardTitle>
+            <CardDescription>{activeBoard?.description ?? "Review feedback by workflow status."}</CardDescription>
+          </div>
+          <Button type="button" variant="secondary" onClick={() => void state.refresh()}>
+            Refresh
+          </Button>
+        </CardHeader>
+
+        <CardContent style={stack}>
+          {state.boards.length > 1 ? (
+            <div style={boardSwitcher} role="tablist" aria-label="Feedback board">
+              {state.boards.map((board) => (
+                <Button
+                  key={board.id}
+                  type="button"
+                  variant={board.slug === activeBoardSlug ? "default" : "secondary"}
+                  size="sm"
+                  role="tab"
+                  aria-selected={board.slug === activeBoardSlug}
+                  onClick={() => setActiveBoardSlug(board.slug)}
+                >
+                  {board.name}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+
+          {errorDisplay ? (
+            <p style={{ color: "var(--destructive, #b42318)" }} role="alert">
+              {errorDisplay.title}: {errorDisplay.message}
+            </p>
+          ) : null}
+
+          {state.loading ? <p style={muted}>Loading board...</p> : null}
+
+          {!state.loading && state.statuses.length === 0 ? <p style={muted}>No statuses configured.</p> : null}
+
+          {state.statuses.length > 0 ? (
+            <div style={columns}>
+              {state.statuses.map((status) => {
+                const items = feedbackByStatus.get(status.id) ?? [];
+
+                return (
+                  <section key={status.id} style={column} aria-label={status.name}>
+                    <div>
+                      <h2 style={{ margin: 0, fontSize: 14 }}>{status.name}</h2>
+                      <p style={muted}>{items.length} items</p>
+                    </div>
+                    {items.map((item) => (
+                      <article key={item.id} style={card}>
+                        <div>
+                          <h3 style={{ margin: 0, fontSize: 14 }}>{item.title}</h3>
+                          {item.description ? (
+                            <p style={{ ...muted, marginTop: 4 }}>{item.description}</p>
+                          ) : null}
+                        </div>
+                        <dl style={{ display: "flex", gap: 12, margin: 0, fontSize: 12 }}>
+                          <div>
+                            <dt style={muted}>Score</dt>
+                            <dd style={{ margin: 0 }}>{item.score}</dd>
+                          </div>
+                          <div>
+                            <dt style={muted}>Comments</dt>
+                            <dd style={{ margin: 0 }}>{item.commentCount}</dd>
+                          </div>
+                        </dl>
+                        <select
+                          style={field}
+                          aria-label={"Move " + item.title}
+                          value={item.statusId}
+                          onChange={(event) =>
+                            void state.changeStatus({
+                              feedbackId: item.id,
+                              statusId: event.currentTarget.value
+                            })
+                          }
+                        >
+                          {state.statuses.map((candidate) => (
+                            <option key={candidate.id} value={candidate.id}>
+                              {candidate.name}
+                            </option>
+                          ))}
+                        </select>
+                      </article>
+                    ))}
+                  </section>
+                );
+              })}
+            </div>
           ) : null}
         </CardContent>
       </section>
@@ -2165,15 +2407,17 @@ Place the app-owned BetterFeedback components where users report bugs and modera
 Agent task:
 
 1. Import \`BetterFeedbackWidget\` from \`betterfeedback/components/feedback-widget\`.
-2. Render it inside an authenticated product page, settings page, command menu panel, or support drawer.
-3. Import \`BetterFeedbackModerationPanel\` from \`betterfeedback/components/moderation-panel\`.
-4. Render it only inside an existing admin, owner, maintainer, or support route whose access is already protected by the host app.
-5. If \`components.json\` exists, read its shadcn aliases, Tailwind CSS path, style, and CSS-variable mode.
-6. Prefer this app's local shadcn primitives, especially Button, Card, Badge, and the local \`cn\` utility. Match local spacing, typography, colors, radius, focus states, and dark-mode strategy.
-7. If no shadcn setup exists, keep the generated Godmode fallback primitives in \`betterfeedback/components/ui\`. Godmode is Luminar: \`/Users/ace/personal/godmode\` is the canonical Luminar design source of truth. Use \`packages/extension/components.json\` for shadcn setup, \`packages/extension/src/styles/app.css\` for the injected product surface, \`packages/ui/src/components/{button,card,badge}.tsx\` for primitive geometry, \`packages/ui/src/styles/tokens.css\` for tokens, and \`packages/landing/src/styles.css\` plus \`packages/landing/public/fonts/Matter-*.woff2\` for the landing typography until the app has its own component system.
-8. Keep both components app-owned. They may use \`@betterfeedback/react\` headless hooks, the generated fallback primitives, or local shadcn primitives, but local edits belong to this app.
-9. Verify the user UI can list feedback and submit a new item against \`/api/betterfeedback/feedback\`.
-10. Verify the moderator UI can load with \`?moderation=1\` and perform at least one permission-gated status or visibility action.
+2. Render it inside an authenticated product page, settings page, command menu panel, or support drawer. Keep the Bug Reports and Feature Requests board switcher visible unless the product intentionally pins a board with \`defaultBoardSlug\`.
+3. Import \`BetterFeedbackKanbanBoard\` from \`betterfeedback/components/kanban-board\`.
+4. Render it on a protected admin, owner, maintainer, or support route for board-level triage.
+5. Import \`BetterFeedbackModerationPanel\` from \`betterfeedback/components/moderation-panel\` when the product also needs detailed duplicate, merge, visibility, and comment moderation controls.
+6. Render moderation surfaces only inside routes whose access is already protected by the host app.
+7. If \`components.json\` exists, read its shadcn aliases, Tailwind CSS path, style, and CSS-variable mode.
+8. Prefer this app's local shadcn primitives, especially Button, Card, Badge, and the local \`cn\` utility. Match local spacing, typography, colors, radius, focus states, and dark-mode strategy.
+9. If no shadcn setup exists, keep the generated Godmode fallback primitives in \`betterfeedback/components/ui\`. Godmode is Luminar: \`/Users/ace/personal/godmode\` is the canonical Luminar design source of truth. Use \`packages/extension/components.json\` for shadcn setup, \`packages/extension/src/styles/app.css\` for the injected product surface, \`packages/ui/src/components/{button,card,badge}.tsx\` for primitive geometry, \`packages/ui/src/styles/tokens.css\` for tokens, and \`packages/landing/src/styles.css\` plus \`packages/landing/public/fonts/Matter-*.woff2\` for the landing typography until the app has its own component system.
+10. Keep components app-owned. They may use \`@betterfeedback/react\` headless hooks, the generated fallback primitives, or local shadcn primitives, but local edits belong to this app.
+11. Verify the user UI can switch boards, list feedback, and submit a new item to each default board against \`/api/betterfeedback/feedback\`.
+12. Verify the kanban UI can switch boards with \`?moderation=1\` and perform at least one permission-gated status action.
 
 Constraints:
 

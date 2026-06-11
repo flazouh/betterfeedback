@@ -63,9 +63,9 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     command: "upgrade",
     ok: true,
     applied: false,
-    wouldCreate: [],
+    wouldCreate: ["betterfeedback/components/kanban-board.tsx"],
     created: [],
-    manifestUpdated: false
+    manifestUpdated: true
   });
   expect(upgradeBody.preserved).toContain("betterfeedback/route-handlers.ts");
   expect(upgradeBody.edited).toContain("betterfeedback/components/feedback-widget.tsx");
