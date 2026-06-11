@@ -1,42 +1,19 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { resolveCommand } from "package-manager-detector/commands";
 import { readManifest } from "./manifest";
 import type { CheckResult } from "./render";
+import {
+  detectUiProfile,
+  detectWorkspacePackages,
+  workspaceFileCandidates,
+  type PackageJson,
+  type UiPrimitiveProfile,
+  type UiProfile,
+  type WorkspacePackage
+} from "./ui-profile";
 
 type PackageManagerAgent = "npm" | "yarn" | "yarn@berry" | "pnpm" | "pnpm@6" | "bun" | "deno";
-
-type PackageJson = {
-  scripts?: Record<string, string>;
-  dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
-  packageManager?: unknown;
-  devEngines?: {
-    packageManager?: unknown;
-  };
-  workspaces?: unknown;
-};
-
-type ComponentsJson = {
-  style?: unknown;
-  iconLibrary?: unknown;
-  tailwind?: {
-    css?: unknown;
-    cssVariables?: unknown;
-  };
-  aliases?: {
-    ui?: unknown;
-    components?: unknown;
-    utils?: unknown;
-  };
-};
-
-type ProjectConfigJson = {
-  compilerOptions?: {
-    baseUrl?: unknown;
-    paths?: unknown;
-  };
-};
 
 const readPackageJson = (cwd: string): PackageJson | null => {
   const path = join(cwd, "package.json");
@@ -44,71 +21,7 @@ const readPackageJson = (cwd: string): PackageJson | null => {
   return JSON.parse(readFileSync(path, "utf8")) as PackageJson;
 };
 
-type WorkspacePackage = {
-  path: string;
-  packageJson: PackageJson;
-  name?: string;
-};
-
-const workspacePatterns = (pkg: PackageJson): string[] => {
-  if (Array.isArray(pkg.workspaces)) {
-    return pkg.workspaces.filter((workspace): workspace is string => typeof workspace === "string");
-  }
-
-  if (
-    pkg.workspaces &&
-    typeof pkg.workspaces === "object" &&
-    "packages" in pkg.workspaces &&
-    Array.isArray((pkg.workspaces as { packages?: unknown }).packages)
-  ) {
-    return (pkg.workspaces as { packages: unknown[] }).packages.filter(
-      (workspace): workspace is string => typeof workspace === "string"
-    );
-  }
-
-  return [];
-};
-
-const workspacePackageDirs = (cwd: string, pkg: PackageJson): string[] => {
-  const dirs: string[] = [];
-
-  for (const pattern of workspacePatterns(pkg)) {
-    if (!pattern.endsWith("/*")) continue;
-
-    const root = pattern.slice(0, -2);
-    const absoluteRoot = join(cwd, root);
-    if (!existsSync(absoluteRoot)) continue;
-
-    for (const entry of readdirSync(absoluteRoot, { withFileTypes: true })) {
-      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-
-      const packagePath = join(root, entry.name);
-      if (existsSync(join(cwd, packagePath, "package.json"))) {
-        dirs.push(packagePath);
-      }
-    }
-  }
-
-  return unique(dirs);
-};
-
-const workspacePackages = (cwd: string, rootPkg: PackageJson): WorkspacePackage[] =>
-  workspacePackageDirs(cwd, rootPkg)
-    .map((path) => {
-      const packageJson = readPackageJson(join(cwd, path));
-      if (!packageJson) return null;
-      const name =
-        typeof (packageJson as PackageJson & { name?: unknown }).name === "string"
-          ? (packageJson as PackageJson & { name: string }).name
-          : undefined;
-
-      return {
-        path,
-        packageJson,
-        ...(name ? { name } : {})
-      };
-    })
-    .filter((workspacePackage): workspacePackage is WorkspacePackage => workspacePackage !== null);
+const workspacePackages = detectWorkspacePackages;
 
 const hasDependency = (pkg: PackageJson, name: string): boolean =>
   Boolean(pkg.dependencies?.[name] || pkg.devDependencies?.[name]);
@@ -229,12 +142,6 @@ const requiredPermissionActions = [
   "settings.manage"
 ];
 
-const readComponentsJson = (cwd: string): ComponentsJson | null => {
-  const body = readIfExists(cwd, "components.json");
-  if (!body) return null;
-  return JSON.parse(body) as ComponentsJson;
-};
-
 const findFirstExistingFile = (
   cwd: string,
   paths: string[]
@@ -247,82 +154,7 @@ const findFirstExistingFile = (
   return null;
 };
 
-const workspaceFileCandidates = (paths: string[], packages: WorkspacePackage[]): string[] =>
-  unique([...paths, ...packages.flatMap((workspacePackage) => paths.map((path) => join(workspacePackage.path, path)))]);
-
-const stripJsonComments = (body: string): string =>
-  body
-    .replace(/\\"|"(?:\\"|[^"])*"|(\/\/.*|\/\*[\s\S]*?\*\/)/g, (match, comment) => (comment ? "" : match))
-    .replace(/,(?=\s*[}\]])/g, "");
-
-const readProjectConfig = (cwd: string): ProjectConfigJson | null => {
-  const body = readIfExists(cwd, "tsconfig.json") ?? readIfExists(cwd, "jsconfig.json");
-  if (!body) return null;
-  try {
-    return JSON.parse(stripJsonComments(body)) as ProjectConfigJson;
-  } catch {
-    return null;
-  }
-};
-
-const aliasToRelativePath = (alias: string): string | null => {
-  if (alias.startsWith("@/")) return alias.slice(2);
-  if (alias.startsWith("~/")) return alias.slice(2);
-  if (alias.startsWith("./")) return alias.slice(2);
-  if (alias.startsWith("/")) return alias.slice(1);
-  return null;
-};
-
-const resolvePathAlias = (specifier: string, projectConfig: ProjectConfigJson | null): string[] => {
-  const compilerOptions = projectConfig?.compilerOptions;
-  const paths = compilerOptions?.paths;
-  if (!paths || typeof paths !== "object" || Array.isArray(paths)) {
-    return [];
-  }
-
-  const baseUrl = typeof compilerOptions?.baseUrl === "string" ? compilerOptions.baseUrl : ".";
-  const resolved: string[] = [];
-
-  for (const [pattern, targets] of Object.entries(paths)) {
-    if (!Array.isArray(targets)) continue;
-    const starIndex = pattern.indexOf("*");
-    const match =
-      starIndex === -1
-        ? pattern === specifier
-          ? ""
-          : null
-        : specifier.startsWith(pattern.slice(0, starIndex)) && specifier.endsWith(pattern.slice(starIndex + 1))
-          ? specifier.slice(pattern.slice(0, starIndex).length, specifier.length - pattern.slice(starIndex + 1).length)
-          : null;
-
-    if (match === null) continue;
-
-    for (const target of targets) {
-      if (typeof target !== "string") continue;
-      resolved.push(join(baseUrl, starIndex === -1 ? target : target.replace("*", match)));
-    }
-  }
-
-  return resolved;
-};
-
-const aliasToCandidatePaths = (alias: string, projectConfig: ProjectConfigJson | null): string[] => {
-  const resolved = resolvePathAlias(alias, projectConfig);
-  if (resolved.length > 0) return resolved;
-
-  const relativePath = aliasToRelativePath(alias);
-  return relativePath ? [relativePath] : [];
-};
-
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
-
-const fileExistsWithTypeScriptExtension = (cwd: string, relativePath: string): boolean => {
-  const candidates = relativePath.match(/\.[cm]?[tj]sx?$/)
-    ? [relativePath]
-    : [`${relativePath}.tsx`, `${relativePath}.ts`, `${relativePath}/index.tsx`, `${relativePath}/index.ts`];
-
-  return candidates.some((candidate) => existsSync(join(cwd, candidate)));
-};
 
 const routeExportsName = (body: string, name: string): boolean => {
   const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -355,14 +187,28 @@ const exportsBooleanConst = (body: string, name: string, value: boolean): boolea
   ).test(body);
 };
 
-const shadcnChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResult[] => {
-  const found = findFirstExistingFile(cwd, workspaceFileCandidates(["components.json"], packages));
-  const components = found ? (JSON.parse(found.body) as ComponentsJson) : null;
-  const configRoot = found ? dirname(found.path) : ".";
-  const configCwd = join(cwd, configRoot);
-  const projectConfig = readProjectConfig(configCwd);
+const primaryUiPrimitives = (profile: UiProfile): UiPrimitiveProfile[] =>
+  ["Button", "Card", "Badge", "cn"]
+    .map((name) => profile.primitives.find((primitive) => primitive.name === name))
+    .filter((primitive): primitive is UiPrimitiveProfile => primitive !== undefined);
 
-  if (!components) {
+const shadcnChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResult[] => {
+  const profile = detectUiProfile({ cwd, packages });
+
+  if (!profile.config) {
+    const invalidConfig = profile.warnings.find((warning) => warning.code === "components-json-invalid");
+    if (invalidConfig) {
+      return [
+        {
+          status: "warn",
+          label: "shadcn UI",
+          message: "components.json could not be parsed",
+          ...(invalidConfig.detail ? { detail: invalidConfig.detail } : {}),
+          fix: "Fix components.json so BetterFeedback can detect local UI primitives."
+        }
+      ];
+    }
+
     return [
       {
         status: "warn",
@@ -380,11 +226,11 @@ const shadcnChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResu
       status: "pass",
       label: "shadcn UI",
       message: "components.json detected",
-      detail: `${found?.path ?? "components.json"}; style: ${typeof components.style === "string" ? components.style : "unknown"}`
+      detail: `${profile.config.path}; style: ${profile.config.style ?? "unknown"}`
     }
   ];
 
-  if (components.style === "new-york") {
+  if (profile.config.style === "new-york") {
     checks.push({
       status: "pass",
       label: "shadcn style",
@@ -395,17 +241,17 @@ const shadcnChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResu
       status: "warn",
       label: "shadcn style",
       message: "shadcn style is not new-york",
-      detail: typeof components.style === "string" ? components.style : "missing style",
+      detail: profile.config.style ?? "missing style",
       fix: "BetterFeedback can still work, but compare generated UI against your local shadcn style before shipping."
     });
   }
 
-  if (typeof components.tailwind?.css === "string" && components.tailwind.css.length > 0) {
+  if (profile.config.tailwindCss) {
     checks.push({
       status: "pass",
       label: "shadcn CSS",
       message: "Tailwind CSS entry detected",
-      detail: components.tailwind.css
+      detail: profile.config.tailwindCss
     });
   } else {
     checks.push({
@@ -416,7 +262,7 @@ const shadcnChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResu
     });
   }
 
-  if (components.tailwind?.cssVariables === true) {
+  if (profile.config.cssVariables) {
     checks.push({
       status: "pass",
       label: "shadcn tokens",
@@ -431,7 +277,7 @@ const shadcnChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResu
     });
   }
 
-  if (components.iconLibrary === "lucide") {
+  if (profile.config.iconLibrary === "lucide") {
     checks.push({
       status: "pass",
       label: "shadcn icons",
@@ -442,16 +288,16 @@ const shadcnChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResu
       status: "warn",
       label: "shadcn icons",
       message: "lucide icon library is not declared",
-      detail: typeof components.iconLibrary === "string" ? components.iconLibrary : "missing iconLibrary",
+      detail: profile.config.iconLibrary ?? "missing iconLibrary",
       fix: "Set iconLibrary to lucide in components.json or verify generated BetterFeedback icons against your local icon set."
     });
   }
 
-  const aliases = components.aliases;
+  const aliases = profile.config.aliases;
   if (
-    typeof aliases?.ui === "string" &&
-    typeof aliases.components === "string" &&
-    typeof aliases.utils === "string"
+    aliases.ui &&
+    aliases.components &&
+    aliases.utils
   ) {
     checks.push({
       status: "pass",
@@ -468,34 +314,11 @@ const shadcnChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResu
     });
   }
 
-  if (typeof aliases?.ui === "string" && typeof aliases.utils === "string") {
-    const uiRoots = aliasToCandidatePaths(aliases.ui, projectConfig);
-    const utilsPaths = aliasToCandidatePaths(aliases.utils, projectConfig);
-    const primitivePaths = (name: string): string[] =>
-      unique([
-        ...aliasToCandidatePaths(`${aliases.ui}/${name}`, projectConfig),
-        ...uiRoots.map((uiRoot) => `${uiRoot}/${name}`)
-      ]);
-    const required = [
-      {
-        name: "Button",
-        paths: primitivePaths("button")
-      },
-      {
-        name: "Card",
-        paths: primitivePaths("card")
-      },
-      {
-        name: "Badge",
-        paths: primitivePaths("badge")
-      },
-      { name: "cn", paths: unique(utilsPaths) }
-    ];
+  if (aliases.ui && aliases.utils) {
+    const required = primaryUiPrimitives(profile);
 
-    if (required.every((item) => item.paths.length > 0)) {
-      const missing = required.filter((item) =>
-        item.paths.every((candidate) => !fileExistsWithTypeScriptExtension(configCwd, candidate))
-      );
+    if (required.every((item) => item.candidatePaths.length > 0 || item.strategy === "native")) {
+      const missing = required.filter((item) => item.strategy !== "native");
 
       if (missing.length === 0) {
         checks.push({
@@ -508,7 +331,7 @@ const shadcnChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResu
           status: "warn",
           label: "shadcn primitives",
           message: "local shadcn primitive files are incomplete",
-          detail: missing.map((item) => `${item.name}: ${item.paths.join(" or ")}`).join(", "),
+          detail: missing.map((item) => `${item.name}: ${item.candidatePaths.join(" or ")}`).join(", "),
           fix: "Add the missing local shadcn primitive files or keep BetterFeedback using its generated fallback primitives."
         });
       }
