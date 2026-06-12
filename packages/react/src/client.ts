@@ -91,9 +91,17 @@ export type BetterFeedbackMergeRequest = {
   attachments?: MergeDataPolicy;
 };
 
-export type BetterFeedbackNotificationPreferenceRequest = {
-  feedbackId?: string;
-  boardSlug?: string;
+export type BetterFeedbackNotificationPreferenceTargetRequest =
+  | {
+      boardSlug: string;
+      feedbackId?: undefined;
+    }
+  | {
+      feedbackId: string;
+      boardSlug?: string;
+    };
+
+export type BetterFeedbackNotificationPreferenceRequest = BetterFeedbackNotificationPreferenceTargetRequest & {
   channel: "email";
   enabled: boolean;
 };

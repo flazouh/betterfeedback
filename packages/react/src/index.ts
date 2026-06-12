@@ -10,6 +10,7 @@ export type {
   BetterFeedbackMergeRequest,
   BetterFeedbackModerationRequest,
   BetterFeedbackNotificationPreferenceRequest,
+  BetterFeedbackNotificationPreferenceTargetRequest,
   BetterFeedbackStatusRequest,
   BetterFeedbackTriageRequest,
   BetterFeedbackVoteRequest,

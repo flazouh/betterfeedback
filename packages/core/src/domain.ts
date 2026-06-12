@@ -224,9 +224,17 @@ export type MergeFeedbackInput = {
   attachments?: MergeDataPolicy;
 };
 
-export type SetNotificationPreferenceInput = {
-  boardSlug?: string;
-  feedbackId?: string;
+export type SetNotificationPreferenceTargetInput =
+  | {
+      boardSlug: string;
+      feedbackId?: undefined;
+    }
+  | {
+      feedbackId: string;
+      boardSlug?: string;
+    };
+
+export type SetNotificationPreferenceInput = SetNotificationPreferenceTargetInput & {
   channel: NotificationPreferenceRecord["channel"];
   enabled: boolean;
 };

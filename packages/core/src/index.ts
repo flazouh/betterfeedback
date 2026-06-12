@@ -52,6 +52,7 @@ export type {
   NotificationPreferenceRecord,
   SemanticStatusKey,
   SetNotificationPreferenceInput,
+  SetNotificationPreferenceTargetInput,
   Status,
   SubmissionMode,
   UpdateFeedbackTriageInput,
