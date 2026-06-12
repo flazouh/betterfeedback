@@ -1,7 +1,7 @@
 ---
 title: "feat: Native host UI generation"
 type: feat
-status: active
+status: completed
 date: 2026-06-11
 origin: docs/brainstorms/2026-06-07-betterfeedback-requirements.md
 parent: docs/plans/2026-06-07-003-feat-betterfeedback-product-surfaces-plan.md

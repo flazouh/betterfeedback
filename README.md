@@ -15,6 +15,7 @@ BetterFeedback does not send your users to a separate portal. It installs review
 - Prisma repository adapter for boards, statuses, feedback, votes, comments, attachments, and activity.
 - Adapter conformance test utilities in `@betterfeedback/test-utils` for custom repository contracts.
 - React client, hook, starter widget, and generated moderation panel for feedback, voting, clear vote, comments, comment counts, headless attachment calls, and moderator triage.
+- native-first UI profile detection for shadcn-style hosts, including root apps and workspace UI packages, with fallback primitives only when native fit is missing or intentional.
 - CLI commands: `init`, `doctor`, `status`, additive `upgrade` / `upgrade --apply`, and dry-run `uninstall`, with terminal handoff prompts for coding agents.
 - Generated setup prompts for the app-specific auth, permissions, rate-limit, storage, notification, scope, route, and UI glue a coding agent should finish.
 - Runnable React headless demo with seeded feedback, downvotes, and comments.
@@ -27,7 +28,11 @@ bunx betterfeedback@latest init
 bunx betterfeedback@latest doctor
 ```
 
-`init` writes app-owned files:
+`init` writes app-owned files and records a reviewable `uiProfile` in `.betterfeedback/manifest.json`.
+When the host exposes compatible shadcn-style primitives, generated UI imports those native
+components. When no compatible UI exists, BetterFeedback creates its fallback inventory instead.
+
+Core generated files include:
 
 - `.betterfeedback/manifest.json`
 - `.betterfeedback/prompts/*.md`
@@ -44,11 +49,16 @@ bunx betterfeedback@latest doctor
 - `betterfeedback/components/feedback-widget.tsx`
 - `betterfeedback/components/feedback-widget.module.css`
 - `betterfeedback/components/moderation-panel.tsx`
+- `betterfeedback/components/kanban-board.tsx`
+- `betterfeedback/scope.ts`
+
+Fallback-only UI inventory:
+
 - `betterfeedback/components/ui/button.tsx`
 - `betterfeedback/components/ui/badge.tsx`
 - `betterfeedback/components/ui/card.tsx`
 - `betterfeedback/components/ui/godmode-ui.module.css`
-- `betterfeedback/scope.ts`
+- `betterfeedback/lib/utils.ts`
 
 Then give the prompt files to your coding agent, wire the host app's current user, permissions, scope, Prisma client, optional storage, and UI placement, and rerun `doctor`.
 
@@ -61,6 +71,7 @@ Permissions and scope safety are documented in [docs/security/permissions-and-sc
 Production readiness is documented in [docs/security/production-checklist.md](docs/security/production-checklist.md).
 Release readiness is documented in [docs/release-checklist.md](docs/release-checklist.md).
 Early tester evidence should be recorded with [docs/release-evidence/early-tester-template.md](docs/release-evidence/early-tester-template.md).
+Native UI generation evidence is recorded in [docs/release-evidence/native-ui-generation-2026-06-11.md](docs/release-evidence/native-ui-generation-2026-06-11.md).
 Import/export behavior is documented in [docs/reference/import-export.md](docs/reference/import-export.md).
 Activity events are documented in [docs/reference/events.md](docs/reference/events.md).
 BetterAuth source inspiration is captured in [docs/research/betterauth-source-notes.md](docs/research/betterauth-source-notes.md).
@@ -117,7 +128,7 @@ bun run --filter @betterfeedback/example-next-prisma-shadcn doctor
 bun run --filter @betterfeedback/example-next-prisma-shadcn test:browser
 ```
 
-The Next.js proof app exercises the install surface, user loop, moderator loop, and typed setup failures: submit feedback, view scoped feedback, upvote, downvote, clear a vote, comment, see semantic status labels, change status, hide, lock, soft delete, mark duplicates, merge feedback with explicit policies, and render auth-required, permission-denied, and rate-limited states.
+The Next.js proof app exercises the install surface, native shadcn imports, Bug Reports and Feature Requests boards, board switchers, kanban triage, user loop, moderator loop, and typed setup failures: submit feedback, view scoped feedback, upvote, downvote, clear a vote, comment, see semantic status labels, change status, hide, lock, soft delete, mark duplicates, merge feedback with explicit policies, and render auth-required, permission-denied, and rate-limited states.
 
 Next.js private reports proof path:
 

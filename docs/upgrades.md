@@ -17,6 +17,11 @@ betterfeedback uninstall
 
 `upgrade --apply` creates only missing files. Existing files are preserved, including edited prompts, route glue, UI wrappers, adapters, Prisma schema artifacts, and migration artifacts.
 
+Native UI profile changes follow the same rule. The CLI can backfill `uiProfile` metadata, report
+selected native imports, warn when profile fingerprints are stale, and add missing surfaces such as
+`betterfeedback/components/kanban-board.tsx`; it does not overwrite edited app-owned components to
+force a new design-system choice.
+
 Future features should be planned as internal additive feature units before they become installable.
 Each unit declares its schema artifacts, generated files, prompts, doctor checks, docs, tests, and
 upgrade recovery policy. See [docs/architecture/feature-units.md](architecture/feature-units.md).
@@ -38,6 +43,7 @@ migration path, schema prefix, forward-only label, backup/review guidance, and c
 - Computes the current required prompt files, app glue files, Prisma schema artifact, and migration artifact.
 - Reports files that would be created.
 - Reports app-owned generated files that differ from their manifest hash.
+- Reports native UI profile state, selected imports, stale fingerprints, and native-fit checks.
 - Reports a structured `schemaPreflight` for the generated Prisma schema and SQL migration artifacts.
 - With `--apply`, creates only those missing files.
 - Preserves all existing app-owned files.
@@ -108,6 +114,7 @@ Forward compatibility should be additive wherever possible:
 - New feature glue appears through internal feature units as new app-owned files or explicit manifest entries.
 - Existing files are never overwritten without an explicit future diff/regeneration flow.
 - Edited generated files are surfaced during upgrade so agents and humans can preserve local intent.
+- UI profile adoption is reviewable: native imports, fallback intent, and stale metadata are visible before any app-owned UI merge.
 - Unsupported future manifest versions are refused until the CLI is upgraded.
 - Schema changes are generated as reviewable artifacts before they touch the database.
 - Doctor explains incomplete setup instead of hiding risk.

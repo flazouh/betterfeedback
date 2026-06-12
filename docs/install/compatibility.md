@@ -9,7 +9,7 @@ matrix as the source of truth for what an early tester can expect today.
 |---|---:|---|
 | Next.js App Router | Generated and tested | First route-handler proof path on Node runtime. |
 | React | Generated and tested | Headless client, hook, and generated widget. |
-| shadcn-style UI | Generated and tested | Uses local shadcn primitives when available; otherwise generated Godmode fallback primitives. |
+| shadcn-style UI | Generated and tested | native-first UI profile imports local primitives when available; otherwise generated Godmode fallback primitives. |
 | Prisma | Generated and tested | Schema artifacts, migration SQL, and repository adapter. |
 | Postgres | Generated and tested | First database target through Prisma-generated artifacts. |
 | Bun | Generated and tested | Repo package manager and documented setup command path. |
@@ -56,11 +56,14 @@ documentation, and an example or fixture that proves the path end to end.
 | Notifications | Adapter contract, preferences, and optional Resend package | Host app |
 | Database migrations | Generated artifacts only | Host app |
 | UI components | Generated app-owned files | Host app after generation |
+| UI profile metadata | Manifest snapshot plus doctor checks | Host app after generation |
 
 ## Compatibility Rules
 
 - Core must stay framework-agnostic.
 - Generated files become app-owned after `init`.
+- Native UI generation is preferred when `components.json`, aliases, package exports, and primitive files prove a compatible host surface.
+- Generated fallback primitives are a deliberate safety net, not the happy path for apps with an existing component system.
 - `upgrade` must stay additive and must not overwrite edited app-owned files.
 - Scoped installs must fail closed when scope is missing.
 - Missing, errored, timed-out, or malformed permission decisions must deny protected actions.

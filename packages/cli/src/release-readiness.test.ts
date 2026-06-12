@@ -24,7 +24,9 @@ test("quickstart documents the first generated proof path", () => {
   expect(quickstart).toContain("createPrismaBetterFeedbackRepository(prisma)");
   expect(quickstart).toContain("@/betterfeedback/route-handlers");
   expect(quickstart).toContain("BetterFeedbackWidget");
+  expect(quickstart).toContain("BetterFeedbackKanbanBoard");
   expect(quickstart).toContain("BetterFeedbackModerationPanel");
+  expect(quickstart).toContain("uiProfile");
   expect(read("packages/cli/src/manifest.ts")).toContain("endpoint?: string");
   expect(read("packages/cli/src/manifest.ts")).toContain("useBetterFeedback({");
   expect(quickstart).toContain("bunx betterfeedback@latest doctor");
@@ -52,6 +54,44 @@ test("README documents the release proof gate", () => {
   expect(readme).toContain("full browser proof gate");
   expect(readme).toContain("Chromium desktop");
   expect(readme).toContain("mobile viewports");
+});
+
+test("docs describe native-first UI generation and evidence", () => {
+  const readme = read("README.md");
+  const quickstart = read("docs/install/quickstart.md");
+  const install = read("docs/install/next-prisma-shadcn.md");
+  const compatibility = read("docs/install/compatibility.md");
+  const installUpgrade = read("docs/install/upgrade.md");
+  const rootUpgrade = read("docs/upgrades.md");
+  const evidence = read("docs/release-evidence/native-ui-generation-2026-06-11.md");
+
+  expect(readme).toContain("Native UI generation evidence");
+  expect(readme).toContain("docs/release-evidence/native-ui-generation-2026-06-11.md");
+
+  for (const source of [readme, quickstart, install, compatibility]) {
+    expect(source).toContain("native-first");
+    expect(source).toContain("fallback");
+  }
+
+  for (const source of [quickstart, install]) {
+    expect(source).toContain("BetterFeedbackKanbanBoard");
+    expect(source).toContain("Bug Reports");
+    expect(source).toContain("Feature Requests");
+    expect(source).toContain("defaultBoardSlug");
+  }
+
+  expect(compatibility).toContain("UI profile metadata");
+  expect(installUpgrade).toContain("Native UI adoption is also additive");
+  expect(rootUpgrade).toContain("Native UI profile changes follow the same rule");
+  expect(rootUpgrade).toContain("betterfeedback/components/kanban-board.tsx");
+
+  expect(evidence).toContain("Native UI Generation Evidence");
+  expect(evidence).toContain("300 pass");
+  expect(evidence).toContain("8 passed");
+  expect(evidence).toContain("6 passed");
+  expect(evidence).toContain("workspace UI fixture");
+  expect(evidence).toContain("feedback notification preferences by item");
+  expect(evidence).toContain("nativeUiCandidates");
 });
 
 test("release checklist maps acceptance examples and external success evidence", () => {
@@ -151,6 +191,7 @@ test("docs keep generated fallback UI inventory aligned", () => {
   const fallbackSources = [manifestSource, nextExampleCss, privateReportsExampleCss];
   const expected = [
     "betterfeedback/components/feedback-widget.tsx",
+    "betterfeedback/components/kanban-board.tsx",
     "betterfeedback/components/moderation-panel.tsx",
     "betterfeedback/components/ui/button.tsx",
     "betterfeedback/components/ui/badge.tsx",

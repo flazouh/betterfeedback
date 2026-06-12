@@ -32,18 +32,27 @@ This writes a reviewable `.betterfeedback/manifest.json`, agent prompts under
 `.betterfeedback/prompts`, Prisma schema and migration artifacts under `.betterfeedback/prisma`,
 and app-owned setup files under `betterfeedback/`.
 
-Fresh installs include a generated React widget plus fallback Godmode UI primitives:
+Fresh installs are native-first. If the host has compatible shadcn-style primitives, the generated
+UI imports those app components and the manifest records the selected `uiProfile`. If no compatible
+UI exists or fallback is requested, BetterFeedback creates its fallback Godmode inventory.
+
+Generated UI surfaces:
 
 - `betterfeedback/components/feedback-widget.tsx`
 - `betterfeedback/components/feedback-widget.module.css`
 - `betterfeedback/components/moderation-panel.tsx`
+- `betterfeedback/components/kanban-board.tsx`
+
+Fallback-only UI inventory:
+
 - `betterfeedback/components/ui/button.tsx`
 - `betterfeedback/components/ui/badge.tsx`
 - `betterfeedback/components/ui/card.tsx`
 - `betterfeedback/components/ui/godmode-ui.module.css`
 
-If the app already has shadcn/ui, use the app's local primitives and tokens. If not, keep the
-generated fallback primitives until the app has its own component system. Godmode is Luminar:
+If the app already has shadcn/ui, the generated prompt names the selected local imports, CSS file,
+and shell hints for the agent. If not, keep the generated fallback primitives until the app has its
+own component system. Godmode is Luminar:
 `/Users/ace/personal/godmode` is the canonical Luminar design source of truth for those fallback primitives.
 
 ## 2. Install Packages
@@ -124,6 +133,16 @@ export default function FeedbackPage() {
 }
 ```
 
+Render the board-level kanban view where admins or maintainers triage Bug Reports and Feature Requests:
+
+```tsx
+import { BetterFeedbackKanbanBoard } from "@/betterfeedback/components/kanban-board";
+
+export default function FeedbackBoardPage() {
+  return <BetterFeedbackKanbanBoard />;
+}
+```
+
 Render the permission-gated moderator queue where admins triage incoming feedback:
 
 ```tsx
@@ -138,6 +157,8 @@ Review `.betterfeedback/prisma/schema.prisma` and
 `.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql` before applying database changes
 through the host app's normal migration process. Then review and adapt
 `.betterfeedback/prisma/seed.sql` and run it after migrations so the default board and status exist.
+The default seed creates Bug Reports and Feature Requests boards; keep those slugs unless the app
+also updates generated UI defaults or passes `defaultBoardSlug`.
 
 ## 5. Run Doctor
 
@@ -170,8 +191,9 @@ bun run --filter @betterfeedback/example-next-prisma-shadcn test:browser
 ```
 
 It exercises submit, vote, downvote, clear vote, comment, pending and locked states, notification
-preferences, attachment-disabled errors, moderator status changes, hide/show, lock/unlock, soft
-delete, duplicate marking, and explicit merge with disabled copy/move data-policy choices.
+preferences, attachment-disabled errors, board switching, kanban status movement, moderator status
+changes, hide/show, lock/unlock, soft delete, duplicate marking, and explicit merge with disabled
+copy/move data-policy choices.
 
 Run the full browser proof before release or after UI-affecting changes:
 

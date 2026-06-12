@@ -16,6 +16,7 @@ bunx betterfeedback@latest doctor
 - missing additive files
 - edited generated files
 - manifest tracking changes
+- UI profile state, native import selections, stale profile warnings, and fallback intent
 - migration safety guidance and structured `schemaPreflight`
 - data integrity checks for doctor, export backup, import dry-run validation, and host smoke tests
 - failure recovery steps for interrupted upgrades, diff review, restore dry-runs, and post-recovery doctor checks
@@ -23,6 +24,10 @@ bunx betterfeedback@latest doctor
 `upgrade --apply` creates only missing files and updates the manifest when required file tracking
 changes. It preserves existing app-owned files, including prompts, adapters, route glue, Prisma
 schema artifacts, migration artifacts, and UI components.
+
+Native UI adoption is also additive. Existing edited components are preserved; the CLI records the
+current UI profile, reports stale profile metadata, creates only missing UI surfaces such as the
+kanban board, and leaves local component merges to a reviewed app-owned diff.
 
 If the install manifest was written by a newer BetterFeedback version, older CLIs fail closed with
 an unsupported manifest version error instead of rewriting files they may not understand.
@@ -55,6 +60,7 @@ Review the BetterFeedback upgrade output and git diff.
 Create only missing additive files or wire newly generated files into the host app.
 Do not overwrite app-owned edits.
 Preserve current auth, permissions, scope, route, repository, storage, notification, and UI decisions.
+Use the manifest UI profile and .betterfeedback/prompts/ui-component.md before changing UI imports.
 When new permission actions appear, add explicit branches to the app-owned permission adapter.
 For this version, make `import.run` distinct from `export.run` if import dry-runs or restore flows are enabled.
 Run betterfeedback doctor and report any failed checks.
