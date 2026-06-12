@@ -5,8 +5,10 @@ import { getUiProfileStatus, readManifest, type BetterFeedbackManifest } from ".
 import type { CheckResult } from "./render";
 import {
   renderReactShadcnButtonImport,
-  renderReactShadcnCardImport,
   renderReactShadcnCardImportWithoutAction,
+  renderReactShadcnInputImport,
+  renderReactShadcnSelectImport,
+  renderReactShadcnTextareaImport,
   selectReactShadcnRenderer
 } from "./generators/react-shadcn/ui-renderer";
 import {
@@ -392,15 +394,29 @@ const uiProfileChecks = (cwd: string, manifest: BetterFeedbackManifest): CheckRe
   const surfaceChecks = [
     {
       path: "betterfeedback/components/feedback-widget.tsx",
-      imports: [renderReactShadcnButtonImport(selection), renderReactShadcnCardImportWithoutAction(selection)]
+      imports: [
+        renderReactShadcnButtonImport(selection),
+        renderReactShadcnCardImportWithoutAction(selection),
+        renderReactShadcnInputImport(selection),
+        renderReactShadcnTextareaImport(selection)
+      ]
     },
     {
       path: "betterfeedback/components/kanban-board.tsx",
-      imports: [renderReactShadcnButtonImport(selection), renderReactShadcnCardImportWithoutAction(selection)]
+      imports: [
+        renderReactShadcnButtonImport(selection),
+        renderReactShadcnCardImportWithoutAction(selection),
+        renderReactShadcnSelectImport(selection)
+      ]
     },
     {
       path: "betterfeedback/components/moderation-panel.tsx",
-      imports: [renderReactShadcnButtonImport(selection), renderReactShadcnCardImport(selection)]
+      imports: [
+        renderReactShadcnButtonImport(selection),
+        renderReactShadcnCardImportWithoutAction(selection),
+        renderReactShadcnInputImport(selection),
+        renderReactShadcnSelectImport(selection)
+      ]
     }
   ];
   const missingImports = surfaceChecks.flatMap((surface) => {

@@ -1,7 +1,7 @@
 import { createBetterFeedbackRouteHandlers, runtime } from "@betterfeedback/next";
 import { betterFeedbackConfig } from "./config";
 
-const handlers = createBetterFeedbackRouteHandlers(betterFeedbackConfig);
+const handlers = createBetterFeedbackRouteHandlers(betterFeedbackConfig, { boardSlug: "bug-reports" });
 
 export { runtime };
 export const GET = handlers.GET;

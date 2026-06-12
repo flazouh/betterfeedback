@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
 import { installedFeatureNames } from "./feature-units";
-import { manifestPath, readManifest, upgradeManifest, writeInitialManifest } from "./manifest";
+import { getGeneratedFileStatus, manifestPath, readManifest, upgradeManifest, writeInitialManifest } from "./manifest";
 
 const createProject = async () => {
   const cwd = await mkdtemp(join(tmpdir(), "betterfeedback-init-"));
@@ -17,8 +17,19 @@ const writeRootShadcn = (cwd: string) => {
   mkdirSync(join(cwd, "lib"), { recursive: true });
   mkdirSync(join(cwd, "app"), { recursive: true });
   writeFileSync(join(cwd, "components/ui/button.tsx"), "export const Button = () => null;");
-  writeFileSync(join(cwd, "components/ui/card.tsx"), "export const Card = () => null;");
+  writeFileSync(
+    join(cwd, "components/ui/card.tsx"),
+    [
+      "export const Card = () => null;",
+      "export const CardHeader = () => null;",
+      "export const CardTitle = () => null;",
+      "export const CardDescription = () => null;",
+      "export const CardContent = () => null;"
+    ].join("\n")
+  );
   writeFileSync(join(cwd, "components/ui/badge.tsx"), "export const Badge = () => null;");
+  writeFileSync(join(cwd, "components/ui/input.tsx"), "export const Input = () => null;");
+  writeFileSync(join(cwd, "components/ui/textarea.tsx"), "export const Textarea = () => null;");
   writeFileSync(join(cwd, "lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
   writeFileSync(join(cwd, "app/layout.tsx"), "export default function Layout() { return null; }");
   writeFileSync(join(cwd, "app/globals.css"), "@theme { --radius: 0.5rem; }");
@@ -86,6 +97,9 @@ test("writes an initial manifest and setup prompts", async () => {
   );
   expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
     "export const PATCH = handlers.PATCH"
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
+    '{ boardSlug: "bug-reports" }'
   );
   expect(readFileSync(join(cwd, "betterfeedback/repository.ts"), "utf8")).toContain("async mergeFeedbackData()");
   expect(readFileSync(join(cwd, "betterfeedback/repository.ts"), "utf8")).toContain(
@@ -339,18 +353,31 @@ test("writes native UI profile metadata from host shadcn config", async () => {
   );
   expect(result.created).not.toContain("betterfeedback/components/ui/button.tsx");
   expect(result.created).not.toContain("betterfeedback/components/ui/card.tsx");
-  expect(result.created).not.toContain("betterfeedback/components/ui/godmode-ui.module.css");
+  expect(result.created).not.toContain("betterfeedback/components/ui/input.tsx");
+  expect(result.created).not.toContain("betterfeedback/components/ui/textarea.tsx");
+  expect(result.created).toContain("betterfeedback/components/ui/select.tsx");
+  expect(result.created).toContain("betterfeedback/components/ui/godmode-ui.module.css");
   expect(existsSync(join(cwd, "betterfeedback/components/ui/button.tsx"))).toBe(false);
   expect(existsSync(join(cwd, "betterfeedback/components/ui/card.tsx"))).toBe(false);
-  expect(existsSync(join(cwd, "betterfeedback/lib/utils.ts"))).toBe(false);
+  expect(existsSync(join(cwd, "betterfeedback/components/ui/select.tsx"))).toBe(true);
+  expect(existsSync(join(cwd, "betterfeedback/lib/utils.ts"))).toBe(true);
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
     'import { Button } from "@/components/ui/button";'
   );
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
     'import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";'
   );
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    'import { Input } from "@/components/ui/input";'
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    'import { Textarea } from "@/components/ui/textarea";'
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/kanban-board.tsx"), "utf8")).toContain(
+    'import { Select } from "./ui/select";'
+  );
   expect(readFileSync(join(cwd, "betterfeedback/components/moderation-panel.tsx"), "utf8")).toContain(
-    'import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";'
+    'import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";'
   );
   const uiPrompt = readFileSync(join(cwd, ".betterfeedback/prompts/ui-component.md"), "utf8");
   expect(uiPrompt).toContain("UI profile strategy: native");
@@ -368,6 +395,58 @@ test("writes native UI profile metadata from host shadcn config", async () => {
     expect(manifest.manifest.generatedFiles.some((file) => file.kind === "godmode-fallback-button")).toBe(false);
     expect(manifest.manifest.generatedFiles.some((file) => file.kind === "godmode-fallback-card")).toBe(false);
   }
+});
+
+test("falls back when native shadcn config is package-local from the generation root", async () => {
+  const cwd = await createProject();
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ workspaces: ["packages/app"] }));
+  mkdirSync(join(cwd, "packages/app/components/ui"), { recursive: true });
+  mkdirSync(join(cwd, "packages/app/lib"), { recursive: true });
+  mkdirSync(join(cwd, "packages/app/app"), { recursive: true });
+  writeFileSync(join(cwd, "packages/app/package.json"), JSON.stringify({ name: "fixture-app" }));
+  writeFileSync(join(cwd, "packages/app/components/ui/button.tsx"), "export const Button = () => null;");
+  writeFileSync(
+    join(cwd, "packages/app/components/ui/card.tsx"),
+    [
+      "export const Card = () => null;",
+      "export const CardHeader = () => null;",
+      "export const CardTitle = () => null;",
+      "export const CardDescription = () => null;",
+      "export const CardContent = () => null;"
+    ].join("\n")
+  );
+  writeFileSync(join(cwd, "packages/app/components/ui/input.tsx"), "export const Input = () => null;");
+  writeFileSync(join(cwd, "packages/app/components/ui/textarea.tsx"), "export const Textarea = () => null;");
+  writeFileSync(join(cwd, "packages/app/lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
+  writeFileSync(join(cwd, "packages/app/app/globals.css"), "@theme { --radius: 0.5rem; }");
+  writeFileSync(
+    join(cwd, "packages/app/components.json"),
+    JSON.stringify({
+      style: "new-york",
+      tailwind: { css: "app/globals.css", cssVariables: true },
+      aliases: { ui: "@/components/ui", components: "@/components", utils: "@/lib/utils" }
+    })
+  );
+
+  const result = writeInitialManifest({ cwd });
+
+  expect(result.created).toContain("betterfeedback/components/ui/button.tsx");
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    'import { Button } from "./ui/button";'
+  );
+  const manifest = readManifest(cwd);
+  expect(manifest.ok).toBe(true);
+  if (!manifest.ok) return;
+
+  expect(manifest.manifest.uiProfile).toMatchObject({
+    strategy: "fallback",
+    configPath: "packages/app/components.json",
+    configRoot: "packages/app"
+  });
+  expect(manifest.manifest.uiProfile?.warnings).toContainEqual(
+    expect.objectContaining({ code: "package-config-root-unsupported" })
+  );
+  expect(manifest.manifest.uiProfile?.primitives.every((primitive) => primitive.strategy !== "native")).toBe(true);
 });
 
 test("writes Prisma artifacts with a custom schema prefix", async () => {
@@ -522,6 +601,34 @@ test("reports edited generated files during upgrade dry-run", async () => {
   expect(readFileSync(join(cwd, "betterfeedback/permissions.ts"), "utf8")).toBe("custom permissions");
 });
 
+test("writes native UI candidates without overwriting edited app-owned surfaces", async () => {
+  const cwd = await createProject();
+  writeInitialManifest({ cwd });
+  const widgetPath = join(cwd, "betterfeedback/components/feedback-widget.tsx");
+  const candidatePath = ".betterfeedback/native-ui-candidates/betterfeedback__components__feedback-widget.tsx";
+  writeFileSync(widgetPath, "custom feedback widget");
+
+  const dryRun = upgradeManifest({ cwd });
+
+  expect(dryRun.ok).toBe(true);
+  if (!dryRun.ok) return;
+
+  expect(dryRun.edited).toContain("betterfeedback/components/feedback-widget.tsx");
+  expect(dryRun.nativeUiCandidates).toContainEqual({
+    sourcePath: "betterfeedback/components/feedback-widget.tsx",
+    candidatePath
+  });
+  expect(existsSync(join(cwd, candidatePath))).toBe(false);
+
+  const applied = upgradeManifest({ cwd, apply: true });
+
+  expect(applied.ok).toBe(true);
+  if (!applied.ok) return;
+
+  expect(readFileSync(widgetPath, "utf8")).toBe("custom feedback widget");
+  expect(readFileSync(join(cwd, candidatePath), "utf8")).toContain("export const BetterFeedbackWidget");
+});
+
 test("backfills generated file hashes for older manifests", async () => {
   const cwd = await createProject();
   writeInitialManifest({ cwd });
@@ -590,4 +697,8 @@ test("applies additive upgrades without overwriting app-owned files", async () =
   expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
     "export const PUT = handlers.PUT"
   );
+  expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
+    '{ boardSlug: "bug-reports" }'
+  );
+  expect(getGeneratedFileStatus(cwd, result.manifest).edited).not.toContain("betterfeedback/route-handlers.ts");
 });

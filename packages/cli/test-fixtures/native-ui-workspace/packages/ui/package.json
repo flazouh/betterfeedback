@@ -5,6 +5,8 @@
     ".": "./src/index.ts",
     "./button": "./src/button.tsx",
     "./card": "./src/card.tsx",
-    "./badge": "./src/badge.tsx"
+    "./badge": "./src/badge.tsx",
+    "./input": "./src/input.tsx",
+    "./textarea": "./src/textarea.tsx"
   }
 }

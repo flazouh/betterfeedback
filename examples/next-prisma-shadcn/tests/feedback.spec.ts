@@ -78,10 +78,24 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await page.getByLabel("Feedback description").fill("The proof app accepts feedback in a real browser.");
   await page.getByRole("button", { name: "Send feedback" }).click();
 
-  const userItem = workspace.locator("li.feedback-widget__item").filter({ has: page.getByRole("heading", { name: title }) });
+  const userItem = workspace.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title }) });
 
   await expect(userItem).toBeVisible();
   await expect(userItem.getByText("Under review")).toBeVisible();
+
+  await kanban.getByRole("button", { name: "Refresh" }).click();
+  const underReviewColumn = kanban.locator('section[aria-label="Under review"]');
+  const shippedColumn = kanban.locator('section[aria-label="Shipped"]');
+  const kanbanItem = underReviewColumn
+    .locator("article")
+    .filter({ has: page.getByRole("heading", { name: title }) });
+
+  await expect(kanbanItem).toBeVisible();
+  await kanbanItem.getByLabel(`Move ${title}`).selectOption("status_shipped");
+  await expect(
+    shippedColumn.locator("article").filter({ has: page.getByRole("heading", { name: title }) })
+  ).toBeVisible();
+  await expect(kanbanItem).toBeHidden();
 
   await userItem.getByRole("button", { name: `Upvote ${title}` }).click();
   await expect(userItem.getByRole("button", { name: `Clear vote for ${title}` })).toBeVisible();
@@ -97,12 +111,12 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
     mimeType: "image/png",
     buffer: Buffer.from("fake screenshot")
   });
-  await expect(workspace.locator(".feedback-widget__error")).toContainText(
-    "BetterFeedback storage is not configured for attachments."
+  await expect(userItem.getByRole("alert")).toContainText(
+    "Attachment upload was not prepared. Check the file type, size, and storage setup."
   );
 
   await userItem.getByLabel(`Comment for ${title}`).fill("Browser comment is visible.");
-  await userItem.locator(".feedback-widget__comment-form").getByRole("button", { name: "Comment" }).click();
+  await userItem.getByRole("form", { name: `Comment on ${title}` }).getByRole("button", { name: "Comment" }).click();
   await expect(page.getByText("Browser comment is visible.")).toBeVisible();
 
   await userItem.getByRole("button", { name: `Mute email updates for ${title}` }).click();
@@ -110,7 +124,7 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await expect(userItem.getByText("Email muted", { exact: true })).toBeVisible();
 
   await moderation.getByRole("button", { name: "Refresh" }).click();
-  const browserItem = moderation.locator("article.admin-item").filter({ has: page.getByRole("heading", { name: title }) });
+  const browserItem = moderation.locator("article").filter({ has: page.getByRole("heading", { name: title }) });
 
   await expect(browserItem).toBeVisible();
   await expect(browserItem.getByText("Downvote by Demo Founder")).toBeVisible();
@@ -121,15 +135,15 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await expect(browserItem.getByRole("button", { name: "Unlock" })).toBeVisible();
 
   await page.reload();
-  const lockedUserItem = workspace.locator("li.feedback-widget__item").filter({ has: page.getByRole("heading", { name: title }) });
+  const lockedUserItem = workspace.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title }) });
   await expect(lockedUserItem.getByText("Locked", { exact: true })).toBeVisible();
   await expect(lockedUserItem.getByText("Comments are locked.")).toBeVisible();
   await expect(lockedUserItem.getByLabel(`Comment for ${title}`)).toBeHidden();
 
   await moderation.getByRole("button", { name: "Refresh" }).click();
-  const refreshedBrowserItem = moderation.locator("article.admin-item").filter({ has: page.getByRole("heading", { name: title }) });
+  const refreshedBrowserItem = moderation.locator("article").filter({ has: page.getByRole("heading", { name: title }) });
 
-  await refreshedBrowserItem.getByRole("button", { name: "Hide" }).click();
+  await refreshedBrowserItem.getByRole("button", { name: "Hide", exact: true }).click();
   await expect(refreshedBrowserItem.getByRole("button", { name: "Show" })).toBeVisible();
 
   await refreshedBrowserItem.getByLabel(`Merge target for ${title}`).selectOption({
@@ -148,12 +162,14 @@ test("user and moderator feedback loops are reachable", async ({ page }, testInf
   await page.getByLabel("Feedback title").fill(deleteTitle);
   await page.getByLabel("Feedback description").fill("The moderator can soft delete standalone feedback.");
   await page.getByRole("button", { name: "Send feedback" }).click();
-  await expect(workspace.locator("li.feedback-widget__item").filter({ has: page.getByRole("heading", { name: deleteTitle }) })).toBeVisible();
+  await expect(
+    workspace.getByRole("listitem").filter({ has: page.getByRole("heading", { name: deleteTitle }) })
+  ).toBeVisible();
 
   await moderation.getByRole("button", { name: "Refresh" }).click();
   const deleteBrowserItem = page
     .getByLabel("BetterFeedback moderation")
-    .locator("article.admin-item")
+    .locator("article")
     .filter({ has: page.getByRole("heading", { name: deleteTitle }) });
 
   await expect(deleteBrowserItem).toBeVisible();

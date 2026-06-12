@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { formatFeedbackError, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select } from "./ui/select";
 
 export type BetterFeedbackKanbanBoardProps = {
   endpoint?: string;
@@ -54,6 +55,9 @@ const muted = {
 } as const;
 
 const field = {
+  width: "100%",
+  maxWidth: "100%",
+  boxSizing: "border-box",
   minHeight: 34,
   border: "1px solid var(--input, #ded8ea)",
   borderRadius: "calc(var(--radius, 8px) - 4px)",
@@ -72,11 +76,14 @@ export const BetterFeedbackKanbanBoard = ({
     boardSlug: activeBoardSlug,
     moderation: true
   });
-  const activeBoard = state.currentBoard ?? state.boards.find((board) => board.slug === activeBoardSlug);
   const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
+  const currentBoardMatches = state.currentBoard?.slug === activeBoardSlug;
+  const activeBoard = currentBoardMatches ? state.currentBoard : state.boards.find((board) => board.slug === activeBoardSlug);
+  const showBoardContent = !state.loading && currentBoardMatches;
+  const boardIsResolving = state.loading || (!errorDisplay && !currentBoardMatches);
   const visibleFeedback = useMemo(
-    () => state.feedback.filter((item) => item.visibility !== "deleted"),
-    [state.feedback]
+    () => (showBoardContent ? state.feedback.filter((item) => item.visibility !== "deleted") : []),
+    [showBoardContent, state.feedback]
   );
   const feedbackByStatus = useMemo(() => {
     const grouped = new Map<string, typeof visibleFeedback>();
@@ -138,11 +145,11 @@ export const BetterFeedbackKanbanBoard = ({
             </p>
           ) : null}
 
-          {state.loading ? <p style={muted}>Loading board...</p> : null}
+          {boardIsResolving ? <p style={muted}>Loading board...</p> : null}
 
-          {!state.loading && state.statuses.length === 0 ? <p style={muted}>No statuses configured.</p> : null}
+          {showBoardContent && state.statuses.length === 0 ? <p style={muted}>No statuses configured.</p> : null}
 
-          {state.statuses.length > 0 ? (
+          {showBoardContent && state.statuses.length > 0 ? (
             <div style={columns}>
               {state.statuses.map((status) => {
                 const items = feedbackByStatus.get(status.id) ?? [];
@@ -171,7 +178,7 @@ export const BetterFeedbackKanbanBoard = ({
                             <dd style={{ margin: 0 }}>{item.commentCount}</dd>
                           </div>
                         </dl>
-                        <select
+                        <Select
                           style={field}
                           aria-label={"Move " + item.title}
                           value={item.statusId}
@@ -187,7 +194,7 @@ export const BetterFeedbackKanbanBoard = ({
                               {candidate.name}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </article>
                     ))}
                   </section>

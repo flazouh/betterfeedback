@@ -21,8 +21,19 @@ const writeRootShadcn = (cwd: string) => {
   mkdirSync(join(cwd, "lib"), { recursive: true });
   mkdirSync(join(cwd, "app"), { recursive: true });
   writeFileSync(join(cwd, "components/ui/button.tsx"), "export const Button = () => null;");
-  writeFileSync(join(cwd, "components/ui/card.tsx"), "export const Card = () => null;");
+  writeFileSync(
+    join(cwd, "components/ui/card.tsx"),
+    [
+      "export const Card = () => null;",
+      "export const CardHeader = () => null;",
+      "export const CardTitle = () => null;",
+      "export const CardDescription = () => null;",
+      "export const CardContent = () => null;"
+    ].join("\n")
+  );
   writeFileSync(join(cwd, "components/ui/badge.tsx"), "export const Badge = () => null;");
+  writeFileSync(join(cwd, "components/ui/input.tsx"), "export const Input = () => null;");
+  writeFileSync(join(cwd, "components/ui/textarea.tsx"), "export const Textarea = () => null;");
   writeFileSync(join(cwd, "lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
   writeFileSync(join(cwd, "app/layout.tsx"), "export default function Layout() { return null; }");
   writeFileSync(join(cwd, "app/globals.css"), "@theme { --radius: 0.5rem; }");
@@ -98,6 +109,19 @@ test("detects workspace package import candidates for package-owned primitives",
   mkdirSync(join(cwd, "packages/app"), { recursive: true });
   mkdirSync(join(cwd, "packages/ui/src"), { recursive: true });
   writeFileSync(join(cwd, "packages/app/package.json"), JSON.stringify({ name: "@acme/app" }));
+  writeFileSync(join(cwd, "packages/ui/src/button.tsx"), "export const Button = () => null;");
+  writeFileSync(
+    join(cwd, "packages/ui/src/card.tsx"),
+    [
+      "export const Card = () => null;",
+      "export const CardHeader = () => null;",
+      "export const CardTitle = () => null;",
+      "export const CardDescription = () => null;",
+      "export const CardContent = () => null;"
+    ].join("\n")
+  );
+  writeFileSync(join(cwd, "packages/ui/src/badge.tsx"), "export const Badge = () => null;");
+  writeFileSync(join(cwd, "packages/ui/src/index.ts"), "export const cn = (...values: string[]) => values.join(' ');");
   writeFileSync(
     join(cwd, "packages/ui/package.json"),
     JSON.stringify({
@@ -136,6 +160,7 @@ test("detects workspace package import candidates for package-owned primitives",
     expect.objectContaining({
       name: "Button",
       importSpecifier: "@acme/ui/button",
+      existingPaths: ["../ui/src/button.tsx"],
       strategy: "native"
     })
   );
@@ -143,10 +168,63 @@ test("detects workspace package import candidates for package-owned primitives",
     expect.objectContaining({
       name: "cn",
       importSpecifier: "@acme/ui",
+      existingPaths: ["../ui/src/index.ts"],
       strategy: "native"
     })
   );
   expect(profile.sourceFingerprints.map((fingerprint) => fingerprint.path)).toContain("packages/ui/package.json");
+  expect(profile.sourceFingerprints.map((fingerprint) => fingerprint.path)).toContain("packages/ui/src/button.tsx");
+});
+
+test("does not mark package primitives native when exported files are missing", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-ui-profile-"));
+  createRootPackage(cwd, {
+    workspaces: ["packages/*"]
+  });
+  mkdirSync(join(cwd, "packages/app"), { recursive: true });
+  mkdirSync(join(cwd, "packages/ui"), { recursive: true });
+  writeFileSync(join(cwd, "packages/app/package.json"), JSON.stringify({ name: "@acme/app" }));
+  writeFileSync(
+    join(cwd, "packages/ui/package.json"),
+    JSON.stringify({
+      name: "@acme/ui",
+      exports: {
+        "./button": "./src/button.tsx",
+        "./card": "./src/card.tsx",
+        "./badge": "./src/badge.tsx",
+        ".": "./src/index.ts"
+      }
+    })
+  );
+  writeFileSync(
+    join(cwd, "packages/app/components.json"),
+    JSON.stringify({
+      style: "new-york",
+      iconLibrary: "lucide",
+      tailwind: {
+        css: "src/styles.css",
+        cssVariables: true
+      },
+      aliases: {
+        ui: "@acme/ui",
+        components: "@acme/ui",
+        utils: "@acme/ui"
+      }
+    })
+  );
+
+  const packages = detectWorkspacePackages(cwd, JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")));
+  const profile = detectUiProfile({ cwd, packages });
+
+  expect(profile.strategy).toBe("native-with-warnings");
+  expect(profile.primitives).toContainEqual(
+    expect.objectContaining({
+      name: "Button",
+      candidatePaths: ["../ui/src/button.tsx"],
+      existingPaths: [],
+      strategy: "unsupported"
+    })
+  );
 });
 
 test("does not mark package primitives native when package exports are missing", () => {
@@ -188,6 +266,29 @@ test("does not mark package primitives native when package exports are missing",
   );
 });
 
+test("detects pnpm workspace package patterns", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-ui-profile-"));
+  createRootPackage(cwd);
+  writeFileSync(
+    join(cwd, "pnpm-workspace.yaml"),
+    ["packages:", "  - apps/*", "  - packages/ui", "  - packages/*/*"].join("\n")
+  );
+  mkdirSync(join(cwd, "apps/web"), { recursive: true });
+  mkdirSync(join(cwd, "packages/ui"), { recursive: true });
+  mkdirSync(join(cwd, "packages/extensions/browser"), { recursive: true });
+  writeFileSync(join(cwd, "apps/web/package.json"), JSON.stringify({ name: "@acme/web" }));
+  writeFileSync(join(cwd, "packages/ui/package.json"), JSON.stringify({ name: "@acme/ui" }));
+  writeFileSync(join(cwd, "packages/extensions/browser/package.json"), JSON.stringify({ name: "@acme/browser" }));
+
+  const packages = detectWorkspacePackages(cwd, JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")));
+
+  expect(packages.map((workspacePackage) => workspacePackage.path).sort()).toEqual([
+    "apps/web",
+    "packages/extensions/browser",
+    "packages/ui"
+  ]);
+});
+
 test("detects native UI workspace fixture through package exports", () => {
   const cwd = join(import.meta.dir, "../test-fixtures/native-ui-workspace");
   const rootPackage = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
@@ -212,6 +313,8 @@ test("detects native UI workspace fixture through package exports", () => {
     })
   );
   expect(profile.sourceFingerprints.map((fingerprint) => fingerprint.path)).toContain("packages/ui/package.json");
+  expect(profile.sourceFingerprints.map((fingerprint) => fingerprint.path)).toContain("packages/ui/src/button.tsx");
+  expect(profile.sourceFingerprints.map((fingerprint) => fingerprint.path)).toContain("packages/app/src/styles.css");
   expect(profile.hostShell.cssCandidates).toContain("packages/app/src/styles.css");
 });
 

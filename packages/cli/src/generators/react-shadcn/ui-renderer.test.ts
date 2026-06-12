@@ -19,11 +19,14 @@ test("selects fallback imports and files without a native profile", () => {
     "betterfeedback/components/ui/godmode-ui.module.css",
     "betterfeedback/components/ui/button.tsx",
     "betterfeedback/components/ui/badge.tsx",
-    "betterfeedback/components/ui/card.tsx"
+    "betterfeedback/components/ui/card.tsx",
+    "betterfeedback/components/ui/input.tsx",
+    "betterfeedback/components/ui/textarea.tsx",
+    "betterfeedback/components/ui/select.tsx"
   ]);
 });
 
-test("selects native Button and Card imports without fallback files", () => {
+test("selects native primitives and explicit Select fallback", () => {
   const selection = selectReactShadcnRenderer({
     strategy: "native",
     requestedFallback: false,
@@ -37,13 +40,34 @@ test("selects native Button and Card imports without fallback files", () => {
         name: "Card",
         strategy: "native",
         importSpecifier: "@/components/ui/card"
+      },
+      {
+        name: "Input",
+        strategy: "native",
+        importSpecifier: "@/components/ui/input"
+      },
+      {
+        name: "Textarea",
+        strategy: "native",
+        importSpecifier: "@/components/ui/textarea"
       }
     ]
   });
 
   expect(selection.button.importSpecifier).toBe("@/components/ui/button");
   expect(selection.card.importSpecifier).toBe("@/components/ui/card");
-  expect(selection.fallbackFilePaths).toEqual([]);
+  expect(selection.input.importSpecifier).toBe("@/components/ui/input");
+  expect(selection.textarea.importSpecifier).toBe("@/components/ui/textarea");
+  expect(selection.select).toEqual({
+    name: "Select",
+    strategy: "local-fallback",
+    importSpecifier: "./ui/select"
+  });
+  expect(selection.fallbackFilePaths).toEqual([
+    "betterfeedback/lib/utils.ts",
+    "betterfeedback/components/ui/godmode-ui.module.css",
+    "betterfeedback/components/ui/select.tsx"
+  ]);
 });
 
 test("keeps fallback files for only the missing surface primitive", () => {
@@ -73,6 +97,9 @@ test("keeps fallback files for only the missing surface primitive", () => {
   expect(selection.fallbackFilePaths).toEqual([
     "betterfeedback/lib/utils.ts",
     "betterfeedback/components/ui/godmode-ui.module.css",
-    "betterfeedback/components/ui/card.tsx"
+    "betterfeedback/components/ui/card.tsx",
+    "betterfeedback/components/ui/input.tsx",
+    "betterfeedback/components/ui/textarea.tsx",
+    "betterfeedback/components/ui/select.tsx"
   ]);
 });

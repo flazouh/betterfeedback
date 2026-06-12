@@ -10,8 +10,19 @@ const writeRootShadcn = (cwd: string) => {
   mkdirSync(join(cwd, "lib"), { recursive: true });
   mkdirSync(join(cwd, "app"), { recursive: true });
   writeFileSync(join(cwd, "components/ui/button.tsx"), "export const Button = () => null;");
-  writeFileSync(join(cwd, "components/ui/card.tsx"), "export const Card = () => null;");
+  writeFileSync(
+    join(cwd, "components/ui/card.tsx"),
+    [
+      "export const Card = () => null;",
+      "export const CardHeader = () => null;",
+      "export const CardTitle = () => null;",
+      "export const CardDescription = () => null;",
+      "export const CardContent = () => null;"
+    ].join("\n")
+  );
   writeFileSync(join(cwd, "components/ui/badge.tsx"), "export const Badge = () => null;");
+  writeFileSync(join(cwd, "components/ui/input.tsx"), "export const Input = () => null;");
+  writeFileSync(join(cwd, "components/ui/textarea.tsx"), "export const Textarea = () => null;");
   writeFileSync(join(cwd, "lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
   writeFileSync(join(cwd, "app/layout.tsx"), "export default function Layout() { return null; }");
   writeFileSync(join(cwd, "app/globals.css"), "@theme { --radius: 0.5rem; }");
@@ -117,7 +128,7 @@ test("warns when generated setup glue is still stubbed", () => {
     label: "Native UI fit",
     message: "generated UI uses local fallback primitives",
     detail:
-      "fallback files: betterfeedback/lib/utils.ts, betterfeedback/components/ui/godmode-ui.module.css, betterfeedback/components/ui/button.tsx, betterfeedback/components/ui/badge.tsx, betterfeedback/components/ui/card.tsx"
+      "fallback files: betterfeedback/lib/utils.ts, betterfeedback/components/ui/godmode-ui.module.css, betterfeedback/components/ui/button.tsx, betterfeedback/components/ui/badge.tsx, betterfeedback/components/ui/card.tsx, betterfeedback/components/ui/input.tsx, betterfeedback/components/ui/textarea.tsx, betterfeedback/components/ui/select.tsx"
   });
   expect(checks).toContainEqual({
     status: "warn",
@@ -194,7 +205,8 @@ test("passes native UI profile fit when generated imports match host shadcn", ()
     status: "pass",
     label: "Native UI fit",
     message: "generated UI imports selected native primitives",
-    detail: "no BetterFeedback fallback primitives selected"
+    detail:
+      "fallback files: betterfeedback/lib/utils.ts, betterfeedback/components/ui/godmode-ui.module.css, betterfeedback/components/ui/select.tsx"
   });
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
     'import { Button } from "@/components/ui/button";'
@@ -662,7 +674,16 @@ export default defineConfig({
     JSON.stringify({ compilerOptions: { baseUrl: "." } })
   );
   writeFileSync(join(cwd, "packages/extension/components/ui/button.tsx"), "export const Button = () => null;");
-  writeFileSync(join(cwd, "packages/extension/components/ui/card.tsx"), "export const Card = () => null;");
+  writeFileSync(
+    join(cwd, "packages/extension/components/ui/card.tsx"),
+    [
+      "export const Card = () => null;",
+      "export const CardHeader = () => null;",
+      "export const CardTitle = () => null;",
+      "export const CardDescription = () => null;",
+      "export const CardContent = () => null;"
+    ].join("\n")
+  );
   writeFileSync(join(cwd, "packages/extension/components/ui/badge.tsx"), "export const Badge = () => null;");
   writeFileSync(join(cwd, "packages/extension/lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
   writeInitialManifest({ cwd });
@@ -1141,7 +1162,16 @@ test("detects Godmode-shaped shadcn UI configuration", () => {
   mkdirSync(join(cwd, "src/components/ui"), { recursive: true });
   mkdirSync(join(cwd, "src/lib"), { recursive: true });
   writeFileSync(join(cwd, "src/components/ui/button.tsx"), "export const Button = () => null;");
-  writeFileSync(join(cwd, "src/components/ui/card.tsx"), "export const Card = () => null;");
+  writeFileSync(
+    join(cwd, "src/components/ui/card.tsx"),
+    [
+      "export const Card = () => null;",
+      "export const CardHeader = () => null;",
+      "export const CardTitle = () => null;",
+      "export const CardDescription = () => null;",
+      "export const CardContent = () => null;"
+    ].join("\n")
+  );
   writeFileSync(join(cwd, "src/components/ui/badge.tsx"), "export const Badge = () => null;");
   writeFileSync(join(cwd, "src/lib/utils.ts"), "export const cn = (...inputs: string[]) => inputs.join(' ');");
   writeFileSync(
@@ -1212,7 +1242,16 @@ test("detects shadcn primitives through exact tsconfig path aliases", () => {
   mkdirSync(join(cwd, "app/primitives"), { recursive: true });
   mkdirSync(join(cwd, "app/shared"), { recursive: true });
   writeFileSync(join(cwd, "app/primitives/button.tsx"), "export const Button = () => null;");
-  writeFileSync(join(cwd, "app/primitives/card.tsx"), "export const Card = () => null;");
+  writeFileSync(
+    join(cwd, "app/primitives/card.tsx"),
+    [
+      "export const Card = () => null;",
+      "export const CardHeader = () => null;",
+      "export const CardTitle = () => null;",
+      "export const CardDescription = () => null;",
+      "export const CardContent = () => null;"
+    ].join("\n")
+  );
   writeFileSync(join(cwd, "app/primitives/badge.tsx"), "export const Badge = () => null;");
   writeFileSync(join(cwd, "app/shared/utils.ts"), "export const cn = (...inputs: string[]) => inputs.join(' ');");
   writeFileSync(
@@ -1259,7 +1298,16 @@ test("detects shadcn primitives through wildcard tsconfig path aliases", () => {
   mkdirSync(join(cwd, "src/design"), { recursive: true });
   mkdirSync(join(cwd, "src/lib"), { recursive: true });
   writeFileSync(join(cwd, "src/design/button.tsx"), "export const Button = () => null;");
-  writeFileSync(join(cwd, "src/design/card.tsx"), "export const Card = () => null;");
+  writeFileSync(
+    join(cwd, "src/design/card.tsx"),
+    [
+      "export const Card = () => null;",
+      "export const CardHeader = () => null;",
+      "export const CardTitle = () => null;",
+      "export const CardDescription = () => null;",
+      "export const CardContent = () => null;"
+    ].join("\n")
+  );
   writeFileSync(join(cwd, "src/design/badge.tsx"), "export const Badge = () => null;");
   writeFileSync(join(cwd, "src/lib/utils.ts"), "export const cn = (...inputs: string[]) => inputs.join(' ');");
   writeFileSync(

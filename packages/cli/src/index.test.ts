@@ -566,13 +566,15 @@ test("upgrade dry-run reports missing additive files without writing", () => {
 test("upgrade dry-run reports edited generated files", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
   runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
-  writeFileSync(join(cwd, "betterfeedback/permissions.ts"), "custom permissions");
+  writeFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "custom widget");
 
   const result = runCli(["bun", "betterfeedback", "upgrade", "--no-color"], cwd);
 
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toContain("edited generated file");
-  expect(result.stdout).toContain("betterfeedback/permissions.ts");
+  expect(result.stdout).toContain("betterfeedback/components/feedback-widget.tsx");
+  expect(result.stdout).toContain("Native UI candidates");
+  expect(result.stdout).toContain(".betterfeedback/native-ui-candidates/betterfeedback__components__feedback-widget.tsx");
 });
 
 test("upgrade dry-run renders JSON without writing", () => {
@@ -599,6 +601,7 @@ test("upgrade dry-run renders JSON without writing", () => {
   });
   expect((body.wouldCreate as string[])).toContain("betterfeedback/route-handlers.ts");
   expect(Array.isArray(body.edited)).toBe(true);
+  expect(body.nativeUiCandidates).toEqual([]);
   expect(body.safety).toMatchObject({
     forwardOnlyLabel: "generated SQL artifacts are treated as app-owned forward migrations",
     backupGuidance: "export or back up app-owned BetterFeedback data before applying database changes"
@@ -630,6 +633,21 @@ test("upgrade dry-run renders JSON without writing", () => {
     ]
   });
   expect(existsSync(join(cwd, "betterfeedback/route-handlers.ts"))).toBe(false);
+});
+
+test("upgrade JSON reports native UI candidates for edited app-owned surfaces", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+  writeFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "custom widget");
+
+  const result = runCli(["bun", "betterfeedback", "upgrade", "--json"], cwd);
+  const body = parseJson(result.stdout);
+
+  expect(result.exitCode).toBe(0);
+  expect(body.nativeUiCandidates).toContainEqual({
+    sourcePath: "betterfeedback/components/feedback-widget.tsx",
+    candidatePath: ".betterfeedback/native-ui-candidates/betterfeedback__components__feedback-widget.tsx"
+  });
 });
 
 test("upgrade refuses unsupported manifest versions without writing", () => {

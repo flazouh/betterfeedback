@@ -1,7 +1,7 @@
 {
   "version": "0.0.0",
   "installedAt": "2026-06-07T19:55:01.421Z",
-  "updatedAt": "2026-06-11T23:29:53.858Z",
+  "updatedAt": "2026-06-12T00:17:38.593Z",
   "schemaPrefix": "betterfeedback_",
   "mode": "single-scope",
   "features": [
@@ -50,13 +50,13 @@
       "path": "betterfeedback/components/feedback-widget.tsx",
       "owner": "app",
       "kind": "react-feedback-widget",
-      "hash": "sha256:7ad9bf188fd53fed3a197b9c746b591ad3858d8ecf2ce85ccfa5e388ac44f5c3"
+      "hash": "sha256:0b32f099b6816f3dc3df766ac3ffd85758faeba19326846741286c18d8b438f4"
     },
     {
       "path": "betterfeedback/components/moderation-panel.tsx",
       "owner": "app",
       "kind": "react-moderation-panel",
-      "hash": "sha256:eccaa980466546a78aa6cc955ea8b655050a07d1954cbb9ebcbfd62a2277a24c"
+      "hash": "sha256:80e30aeb6d9c950f4857665c521d44413cc7dfd73b2222e25b23205a344a1f4a"
     },
     {
       "path": "betterfeedback/scope.ts",
@@ -140,7 +140,25 @@
       "path": "betterfeedback/components/kanban-board.tsx",
       "owner": "app",
       "kind": "react-kanban-board",
-      "hash": "sha256:faca180302c00d1ee5c6a02992a42db45c7eee44b3a4077fe3a2b24c7404eae4"
+      "hash": "sha256:c357bae035674275ab607790110d5bd9f028965c15e360883087473870987a71"
+    },
+    {
+      "path": "betterfeedback/components/ui/input.tsx",
+      "owner": "app",
+      "kind": "godmode-fallback-input",
+      "hash": "sha256:435944ce71b863c32450d67ecd7873fc2e37dfe754f2d1841e0e45c77eff4ead"
+    },
+    {
+      "path": "betterfeedback/components/ui/textarea.tsx",
+      "owner": "app",
+      "kind": "godmode-fallback-textarea",
+      "hash": "sha256:1052dc6db78ec95dfa78ebd6a91a3dbd45ed6319f6a8a4a5c5fa4c967338fcaa"
+    },
+    {
+      "path": "betterfeedback/components/ui/select.tsx",
+      "owner": "app",
+      "kind": "godmode-fallback-select",
+      "hash": "sha256:1ca682a72b0716ac3bbbc47ae932b09f8e032b382f553a1dac42d778505f87b0"
     }
   ],
   "prompts": [
@@ -314,6 +332,6 @@
       ]
     },
     "verificationStatus": "not-verified",
-    "detectedAt": "2026-06-11T23:29:53.858Z"
+    "detectedAt": "2026-06-12T00:17:38.593Z"
   }
 }

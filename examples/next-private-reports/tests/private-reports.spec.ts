@@ -71,18 +71,18 @@ test("private report author view and moderator triage are reachable", async ({ p
   await page.getByLabel("Feedback description").fill("This private report should stay visible to its author.");
   await page.getByRole("button", { name: "Send feedback" }).click();
 
-  const userItem = workspace.locator("li.feedback-widget__item").filter({ has: page.getByRole("heading", { name: title }) });
+  const userItem = workspace.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title }) });
 
   await expect(userItem).toBeVisible();
   await expect(userItem.getByText("Under review")).toBeVisible();
-  await expect(userItem.locator(".feedback-widget__meta").getByText("Visible", { exact: true })).toBeVisible();
+  await expect(userItem.getByText("Visible", { exact: true })).toBeVisible();
   await expect(userItem.getByText("None")).toBeVisible();
   await expect(userItem.getByText("your vote")).toBeVisible();
   await expect(userItem.getByRole("button", { name: `Upvote ${title}` })).toBeHidden();
   await expect(userItem.getByRole("button", { name: `Downvote ${title}` })).toBeHidden();
 
   await userItem.getByLabel(`Comment for ${title}`).fill("Private browser comment is visible to the author.");
-  await userItem.locator(".feedback-widget__comment-form").getByRole("button", { name: "Comment" }).click();
+  await userItem.getByRole("form", { name: `Comment on ${title}` }).getByRole("button", { name: "Comment" }).click();
   await expect(userItem.getByText("Private browser comment is visible to the author.")).toBeVisible();
 
   await userItem.getByLabel(`Attach file to ${title}`).setInputFiles({
@@ -94,12 +94,12 @@ test("private report author view and moderator triage are reachable", async ({ p
   await expect(userItem.getByRole("link", { name: "Upload" })).toBeVisible();
 
   await page.getByRole("button", { name: "Refresh" }).click();
-  const moderatorItem = page.locator("article.admin-item").filter({ has: page.getByRole("heading", { name: title }) });
+  const moderatorItem = page.locator("article").filter({ has: page.getByRole("heading", { name: title }) });
   const otherAuthorItem = page
-    .locator("article.admin-item")
+    .locator("article")
     .filter({ has: page.getByRole("heading", { name: "Other account cannot load exports" }) });
   const seededAuthorItem = page
-    .locator("article.admin-item")
+    .locator("article")
     .filter({ has: page.getByRole("heading", { name: "Checkout invoice export fails" }) });
 
   await expect(moderatorItem).toBeVisible();
@@ -112,7 +112,7 @@ test("private report author view and moderator triage are reachable", async ({ p
   await expect(moderatorItem.getByRole("button", { name: "Unlock" })).toBeVisible();
 
   await page.reload();
-  const lockedUserItem = workspace.locator("li.feedback-widget__item").filter({ has: page.getByRole("heading", { name: title }) });
+  const lockedUserItem = workspace.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title }) });
   await expect(lockedUserItem.getByText("Locked", { exact: true })).toBeVisible();
   await expect(lockedUserItem.getByText("Comments are locked.")).toBeVisible();
   await expect(lockedUserItem.getByLabel(`Comment for ${title}`)).toBeHidden();

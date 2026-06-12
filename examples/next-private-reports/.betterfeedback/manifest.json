@@ -1,7 +1,7 @@
 {
   "version": "0.0.0",
   "installedAt": "2026-06-07T19:55:01.421Z",
-  "updatedAt": "2026-06-11T21:02:29.123Z",
+  "updatedAt": "2026-06-12T00:17:38.683Z",
   "schemaPrefix": "betterfeedback_",
   "mode": "single-scope",
   "features": [
@@ -50,13 +50,13 @@
       "path": "betterfeedback/components/feedback-widget.tsx",
       "owner": "app",
       "kind": "react-feedback-widget",
-      "hash": "sha256:7ad9bf188fd53fed3a197b9c746b591ad3858d8ecf2ce85ccfa5e388ac44f5c3"
+      "hash": "sha256:0b32f099b6816f3dc3df766ac3ffd85758faeba19326846741286c18d8b438f4"
     },
     {
       "path": "betterfeedback/components/moderation-panel.tsx",
       "owner": "app",
       "kind": "react-moderation-panel",
-      "hash": "sha256:eccaa980466546a78aa6cc955ea8b655050a07d1954cbb9ebcbfd62a2277a24c"
+      "hash": "sha256:80e30aeb6d9c950f4857665c521d44413cc7dfd73b2222e25b23205a344a1f4a"
     },
     {
       "path": "betterfeedback/scope.ts",
@@ -135,6 +135,30 @@
       "owner": "app",
       "kind": "postgres-seed",
       "hash": "sha256:1fd17d11a65c923061f168a03a8b88abb7da8695703ea3e74181eaf699dedffa"
+    },
+    {
+      "path": "betterfeedback/components/kanban-board.tsx",
+      "owner": "app",
+      "kind": "react-kanban-board",
+      "hash": "sha256:c357bae035674275ab607790110d5bd9f028965c15e360883087473870987a71"
+    },
+    {
+      "path": "betterfeedback/components/ui/input.tsx",
+      "owner": "app",
+      "kind": "godmode-fallback-input",
+      "hash": "sha256:435944ce71b863c32450d67ecd7873fc2e37dfe754f2d1841e0e45c77eff4ead"
+    },
+    {
+      "path": "betterfeedback/components/ui/textarea.tsx",
+      "owner": "app",
+      "kind": "godmode-fallback-textarea",
+      "hash": "sha256:1052dc6db78ec95dfa78ebd6a91a3dbd45ed6319f6a8a4a5c5fa4c967338fcaa"
+    },
+    {
+      "path": "betterfeedback/components/ui/select.tsx",
+      "owner": "app",
+      "kind": "godmode-fallback-select",
+      "hash": "sha256:1ca682a72b0716ac3bbbc47ae932b09f8e032b382f553a1dac42d778505f87b0"
     }
   ],
   "prompts": [
@@ -174,5 +198,140 @@
       "path": ".betterfeedback/prompts/doctor-fixes.md",
       "purpose": "Resolve doctor warnings and failures."
     }
-  ]
+  ],
+  "uiProfile": {
+    "strategy": "native",
+    "requestedFallback": false,
+    "configPath": "components.json",
+    "configRoot": ".",
+    "aliases": {
+      "ui": "@/components/ui",
+      "components": "@/components",
+      "utils": "@/lib/utils"
+    },
+    "primitives": [
+      {
+        "name": "Button",
+        "strategy": "native",
+        "importSpecifier": "@/components/ui/button",
+        "candidatePaths": [
+          "components/ui/button"
+        ],
+        "existingPaths": [
+          "components/ui/button.tsx"
+        ]
+      },
+      {
+        "name": "Card",
+        "strategy": "native",
+        "importSpecifier": "@/components/ui/card",
+        "candidatePaths": [
+          "components/ui/card"
+        ],
+        "existingPaths": [
+          "components/ui/card.tsx"
+        ]
+      },
+      {
+        "name": "Badge",
+        "strategy": "native",
+        "importSpecifier": "@/components/ui/badge",
+        "candidatePaths": [
+          "components/ui/badge"
+        ],
+        "existingPaths": [
+          "components/ui/badge.tsx"
+        ]
+      },
+      {
+        "name": "DropdownMenu",
+        "strategy": "unsupported",
+        "importSpecifier": "@/components/ui/dropdown-menu",
+        "candidatePaths": [
+          "components/ui/dropdown-menu"
+        ],
+        "existingPaths": []
+      },
+      {
+        "name": "Input",
+        "strategy": "unsupported",
+        "importSpecifier": "@/components/ui/input",
+        "candidatePaths": [
+          "components/ui/input"
+        ],
+        "existingPaths": []
+      },
+      {
+        "name": "Textarea",
+        "strategy": "unsupported",
+        "importSpecifier": "@/components/ui/textarea",
+        "candidatePaths": [
+          "components/ui/textarea"
+        ],
+        "existingPaths": []
+      },
+      {
+        "name": "Select",
+        "strategy": "unsupported",
+        "importSpecifier": "@/components/ui/select",
+        "candidatePaths": [
+          "components/ui/select"
+        ],
+        "existingPaths": []
+      },
+      {
+        "name": "cn",
+        "strategy": "native",
+        "importSpecifier": "@/lib/utils",
+        "candidatePaths": [
+          "lib/utils"
+        ],
+        "existingPaths": [
+          "lib/utils.ts"
+        ]
+      }
+    ],
+    "warnings": [],
+    "sourceFingerprints": [
+      {
+        "path": "components.json",
+        "sha256": "sha256:6ed6a4dfe943efbc117ee3b9864db380e7fc4f515b25bfa40b1fe1e83725a833"
+      },
+      {
+        "path": "tsconfig.json",
+        "sha256": "sha256:4c3fab2d416e2222c540ee8811375d0bb7b38e133fbdfa72dab3862200ef5dde"
+      },
+      {
+        "path": "app/globals.css",
+        "sha256": "sha256:edcb1e49a7cde90b18e19ef1109626742261a3ac2631fa06846f197c8bba916d"
+      },
+      {
+        "path": "components/ui/button.tsx",
+        "sha256": "sha256:9357f3fbfa0a02172f2d95ffd953b8dfdba200f7a1a751ab7b8e04259605439f"
+      },
+      {
+        "path": "components/ui/card.tsx",
+        "sha256": "sha256:b505d8e979ceabfbdd2571267ea8cf35f28ac448d92053c05fbb1766605be80d"
+      },
+      {
+        "path": "components/ui/badge.tsx",
+        "sha256": "sha256:6e925e729b28f1cba76eb984e0888468b74e201c29fd2d47e09597470898cca8"
+      },
+      {
+        "path": "lib/utils.ts",
+        "sha256": "sha256:7a077063c5f159c31b56a93a85e62b8f4836b7e1b191d9c8155f612597123428"
+      }
+    ],
+    "hostShell": {
+      "routeCandidates": [],
+      "layoutCandidates": [
+        "app/layout.tsx"
+      ],
+      "cssCandidates": [
+        "app/globals.css"
+      ]
+    },
+    "verificationStatus": "not-verified",
+    "detectedAt": "2026-06-12T00:17:38.683Z"
+  }
 }

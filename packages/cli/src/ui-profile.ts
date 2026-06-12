@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { Schema } from "effect";
 
 export type PackageJson = {
@@ -67,6 +67,7 @@ export type UiPrimitiveProfile = {
   candidatePaths: string[];
   existingPaths: string[];
   missingPaths: string[];
+  missingExports: string[];
   strategy: PrimitiveStrategy;
 };
 
@@ -105,6 +106,7 @@ export type UiProfileWarningCode =
   | "aliases-incomplete"
   | "aliases-unresolved"
   | "primitives-incomplete"
+  | "primitive-exports-incomplete"
   | "fallback-requested";
 
 export type UiProfileWarning = {
@@ -293,29 +295,146 @@ const fingerprintFile = (cwd: string, path: string): UiProfileSourceFingerprint 
   return body === null ? null : { path, sha256: sha256(body) };
 };
 
-const candidatePackageImport = (
+const requiredPrimitiveExports = (name: UiPrimitiveName): string[] => {
+  switch (name) {
+    case "Button":
+      return ["Button"];
+    case "Card":
+      return ["Card", "CardContent", "CardDescription", "CardHeader", "CardTitle"];
+    case "Badge":
+      return ["Badge"];
+    case "Input":
+      return ["Input"];
+    case "Textarea":
+      return ["Textarea"];
+    case "Select":
+      return ["Select"];
+    case "DropdownMenu":
+      return ["DropdownMenu"];
+    case "cn":
+      return ["cn"];
+  }
+};
+
+const exportedNames = (body: string): Set<string> => {
+  const names = new Set<string>();
+  const patterns = [
+    /\bexport\s+(?:const|let|var|function|class|interface|type)\s+([A-Za-z_$][\w$]*)/g,
+    /\bexport\s+(?:declare\s+)?(?:const|let|var|function|class|interface|type)\s+([A-Za-z_$][\w$]*)/g
+  ];
+
+  for (const pattern of patterns) {
+    for (const match of body.matchAll(pattern)) {
+      if (match[1]) names.add(match[1]);
+    }
+  }
+
+  for (const match of body.matchAll(/\bexport\s*\{([^}]+)\}/g)) {
+    const specifiers = match[1]?.split(",") ?? [];
+
+    for (const specifier of specifiers) {
+      const parts = specifier.trim().split(/\s+as\s+/);
+      const exported = parts[1] ?? parts[0];
+      const name = exported?.trim();
+
+      if (name && /^[A-Za-z_$][\w$]*$/.test(name)) {
+        names.add(name);
+      }
+    }
+  }
+
+  return names;
+};
+
+const missingRequiredExports = (body: string, name: UiPrimitiveName): string[] => {
+  const names = exportedNames(body);
+  return requiredPrimitiveExports(name).filter((exportName) => !names.has(exportName));
+};
+
+const firstCompatibleExistingPath = (
+  cwd: string,
+  paths: string[],
+  name: UiPrimitiveName
+): { path: string; missingExports: string[] } => {
+  let firstMissingExports: string[] = [];
+
+  for (const path of paths) {
+    const body = readIfExists(cwd, path);
+    if (body === null) continue;
+
+    const missingExports = missingRequiredExports(body, name);
+    if (missingExports.length === 0) {
+      return { path, missingExports: [] };
+    }
+
+    if (firstMissingExports.length === 0) {
+      firstMissingExports = missingExports;
+    }
+  }
+
+  return { path: "", missingExports: firstMissingExports };
+};
+
+const exportTarget = (value: unknown): string | null => {
+  if (typeof value === "string") return value;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+
+  const record = value as Record<string, unknown>;
+  for (const key of ["import", "default", "types"]) {
+    const target = exportTarget(record[key]);
+    if (target) return target;
+  }
+
+  for (const item of Object.values(record)) {
+    const target = exportTarget(item);
+    if (target) return target;
+  }
+
+  return null;
+};
+
+const packageExportResolution = (
   name: UiPrimitiveName,
   alias: string,
-  packages: WorkspacePackage[]
-): string | null => {
+  packages: WorkspacePackage[],
+  configRoot: string,
+  rootCwd: string
+): { importSpecifier: string; candidatePaths: string[]; existingPaths: string[]; missingExports: string[] } | null => {
   const matchedPackage = packages.find((workspacePackage) => workspacePackage.name && alias === workspacePackage.name);
   if (!matchedPackage?.name) return null;
   const exportKey = name === "cn" ? "." : `./${primitiveImportName(name)}`;
   const packageExports = matchedPackage.packageJson.exports;
-  const hasExport =
+  const exportValue =
     typeof packageExports === "string"
       ? exportKey === "."
-      : packageExports && typeof packageExports === "object" && !Array.isArray(packageExports) && exportKey in packageExports;
+        ? packageExports
+        : null
+      : packageExports && typeof packageExports === "object" && !Array.isArray(packageExports)
+        ? (packageExports as Record<string, unknown>)[exportKey]
+        : null;
+  const target = exportTarget(exportValue);
 
-  if (!hasExport) return null;
+  if (!target) return null;
 
-  return name === "cn" ? matchedPackage.name : `${matchedPackage.name}/${primitiveImportName(name)}`;
+  const targetPath = join(matchedPackage.path, target.replace(/^\.\//, ""));
+  const existingPaths = existingTypeScriptPaths(rootCwd, targetPath);
+  const candidatePaths = [relative(configRoot, targetPath)];
+  const compatible = firstCompatibleExistingPath(rootCwd, existingPaths, name);
+
+  return {
+    importSpecifier: name === "cn" ? matchedPackage.name : `${matchedPackage.name}/${primitiveImportName(name)}`,
+    candidatePaths,
+    existingPaths: compatible.path ? [relative(configRoot, compatible.path)] : [],
+    missingExports: compatible.missingExports
+  };
 };
 
 const primitiveProfile = (
   name: UiPrimitiveName,
   options: {
+    rootCwd: string;
     configCwd: string;
+    configRoot: string;
     aliases: UiProfileConfig["aliases"];
     projectConfig: ProjectConfigJson | null;
     packages: WorkspacePackage[];
@@ -329,6 +448,7 @@ const primitiveProfile = (
       candidatePaths: [],
       existingPaths: [],
       missingPaths: [],
+      missingExports: [],
       strategy: "intentional-fallback"
     };
   }
@@ -341,6 +461,7 @@ const primitiveProfile = (
       candidatePaths: [],
       existingPaths: [],
       missingPaths: [],
+      missingExports: [],
       strategy: "unsupported"
     };
   }
@@ -353,15 +474,27 @@ const primitiveProfile = (
           ...aliasToCandidatePaths(alias, options.projectConfig).map((uiRoot) => `${uiRoot}/${primitiveFileName(name)}`)
         ]);
   const existingPaths = unique(candidatePaths.flatMap((candidate) => existingTypeScriptPaths(options.configCwd, candidate)));
-  const packageImport = candidatePackageImport(name, alias, options.packages);
+  const packageResolution = packageExportResolution(
+    name,
+    alias,
+    options.packages,
+    options.configRoot,
+    options.rootCwd
+  );
+  const compatible = packageResolution ? null : firstCompatibleExistingPath(options.configCwd, existingPaths, name);
+  const nativeExistingPaths = packageResolution?.existingPaths ?? (compatible?.path ? [compatible.path] : []);
+  const missingExports = packageResolution?.missingExports ?? compatible?.missingExports ?? [];
 
   return {
     name,
-    importSpecifier: packageImport ?? (name === "cn" ? alias : `${alias}/${primitiveFileName(name)}`),
-    candidatePaths,
-    existingPaths,
-    missingPaths: candidatePaths.filter((candidate) => existingTypeScriptPaths(options.configCwd, candidate).length === 0),
-    strategy: existingPaths.length > 0 || packageImport ? "native" : "unsupported"
+    importSpecifier: packageResolution?.importSpecifier ?? (name === "cn" ? alias : `${alias}/${primitiveFileName(name)}`),
+    candidatePaths: packageResolution?.candidatePaths ?? candidatePaths,
+    existingPaths: nativeExistingPaths,
+    missingPaths: (packageResolution?.candidatePaths ?? candidatePaths).filter((candidate) =>
+      existingTypeScriptPaths(options.configCwd, candidate).length === 0
+    ),
+    missingExports,
+    strategy: nativeExistingPaths.length > 0 ? "native" : "unsupported"
   };
 };
 
@@ -517,7 +650,9 @@ export const detectUiProfile = (options: DetectUiProfileOptions): UiProfile => {
     aliases.ui && aliases.utils
       ? plannedPrimitiveNames.map((name) =>
           primitiveProfile(name, {
+            rootCwd: options.cwd,
             configCwd,
+            configRoot: config.root,
             aliases,
             projectConfig,
             packages,
@@ -538,11 +673,19 @@ export const detectUiProfile = (options: DetectUiProfileOptions): UiProfile => {
       detail: `${aliases.ui}, ${aliases.utils}`
     });
   } else if (missingPrimary.length > 0 && !requestedFallback) {
+    const missingExports = missingPrimary.filter((primitive) => primitive.missingExports.length > 0);
     warnings.push({
-      code: "primitives-incomplete",
-      message: "local shadcn primitive files are incomplete",
+      code: missingExports.length > 0 ? "primitive-exports-incomplete" : "primitives-incomplete",
+      message:
+        missingExports.length > 0
+          ? "local shadcn primitive exports are incomplete"
+          : "local shadcn primitive files are incomplete",
       detail: missingPrimary
-        .map((primitive) => `${primitive.name}: ${primitive.candidatePaths.join(" or ")}`)
+        .map((primitive) =>
+          primitive.missingExports.length > 0
+            ? `${primitive.name}: missing ${primitive.missingExports.join(", ")}`
+            : `${primitive.name}: ${primitive.candidatePaths.join(" or ")}`
+        )
         .join(", ")
     });
   }
@@ -604,24 +747,81 @@ export const workspacePatterns = (pkg: PackageJson): string[] => {
 export const workspacePackageDirs = (cwd: string, pkg: PackageJson): string[] => {
   const dirs: string[] = [];
 
-  for (const pattern of workspacePatterns(pkg)) {
-    if (!pattern.endsWith("/*")) continue;
-
-    const root = pattern.slice(0, -2);
-    const absoluteRoot = join(cwd, root);
-    if (!existsSync(absoluteRoot)) continue;
-
-    for (const entry of readdirSync(absoluteRoot, { withFileTypes: true })) {
-      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-
-      const packagePath = join(root, entry.name);
-      if (existsSync(join(cwd, packagePath, "package.json"))) {
-        dirs.push(packagePath);
-      }
-    }
+  for (const pattern of unique([...workspacePatterns(pkg), ...pnpmWorkspacePatterns(cwd)])) {
+    dirs.push(...workspaceDirsForPattern(cwd, pattern));
   }
 
   return unique(dirs);
+};
+
+const pnpmWorkspacePatterns = (cwd: string): string[] => {
+  const body = readIfExists(cwd, "pnpm-workspace.yaml");
+  if (!body) return [];
+
+  const patterns: string[] = [];
+  let inPackages = false;
+
+  for (const line of body.split(/\r?\n/)) {
+    if (/^\s*packages\s*:/.test(line)) {
+      inPackages = true;
+      continue;
+    }
+
+    if (inPackages && /^\S/.test(line)) {
+      inPackages = false;
+    }
+
+    if (!inPackages) continue;
+
+    const match = line.match(/^\s*-\s*["']?([^"'\n#]+)["']?/);
+    const pattern = match?.[1]?.trim();
+
+    if (pattern && !pattern.startsWith("!")) {
+      patterns.push(pattern);
+    }
+  }
+
+  return patterns;
+};
+
+const workspaceDirsForPattern = (cwd: string, pattern: string): string[] => {
+  if (!pattern.includes("*")) {
+    return existsSync(join(cwd, pattern, "package.json")) ? [pattern] : [];
+  }
+
+  const segments = pattern.split("/");
+  const results: string[] = [];
+
+  const expand = (prefix: string, remaining: string[]) => {
+    if (remaining.length === 0) {
+      if (existsSync(join(cwd, prefix, "package.json"))) {
+        results.push(prefix);
+      }
+      return;
+    }
+
+    const [segment, ...rest] = remaining;
+    if (!segment) {
+      expand(prefix, rest);
+      return;
+    }
+
+    if (segment !== "*") {
+      expand(prefix ? join(prefix, segment) : segment, rest);
+      return;
+    }
+
+    const absoluteRoot = join(cwd, prefix || ".");
+    if (!existsSync(absoluteRoot)) return;
+
+    for (const entry of readdirSync(absoluteRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+      expand(prefix ? join(prefix, entry.name) : entry.name, rest);
+    }
+  };
+
+  expand("", segments);
+  return results;
 };
 
 const readPackageJsonAt = (cwd: string): PackageJson | null => {

@@ -33,7 +33,8 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     status: "pass",
     label: "Native UI fit",
     message: "generated UI imports selected native primitives",
-    detail: "no BetterFeedback fallback primitives selected"
+    detail:
+      "fallback files: betterfeedback/lib/utils.ts, betterfeedback/components/ui/godmode-ui.module.css, betterfeedback/components/ui/input.tsx, betterfeedback/components/ui/textarea.tsx, betterfeedback/components/ui/select.tsx"
   });
   expect(doctorBody.checks).toContainEqual({
     status: "pass",
@@ -88,8 +89,9 @@ test("Next example install health and upgrade dry-run stay stable", () => {
   });
   expect(upgradeBody.preserved).toContain("betterfeedback/route-handlers.ts");
   expect(upgradeBody.preserved).toContain("betterfeedback/components/kanban-board.tsx");
-  expect(upgradeBody.edited).toContain("betterfeedback/components/feedback-widget.tsx");
-  expect(upgradeBody.edited).toContain("betterfeedback/components/moderation-panel.tsx");
+  expect(upgradeBody.edited).not.toContain("betterfeedback/components/feedback-widget.tsx");
+  expect(upgradeBody.edited).not.toContain("betterfeedback/components/kanban-board.tsx");
+  expect(upgradeBody.edited).not.toContain("betterfeedback/components/moderation-panel.tsx");
   expect(readFileSync(manifestPath, "utf8")).toBe(manifestBefore);
 });
 

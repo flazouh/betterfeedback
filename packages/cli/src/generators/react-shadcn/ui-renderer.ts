@@ -26,12 +26,18 @@ export type ReactShadcnPrimitiveSelection = {
 export type ReactShadcnRendererSelection = {
   button: ReactShadcnPrimitiveSelection;
   card: ReactShadcnPrimitiveSelection;
+  input: ReactShadcnPrimitiveSelection;
+  textarea: ReactShadcnPrimitiveSelection;
+  select: ReactShadcnPrimitiveSelection;
   fallbackFilePaths: readonly ReactShadcnFallbackFilePath[];
 };
 
 const fallbackImportSpecifiers = {
   Button: "./ui/button",
-  Card: "./ui/card"
+  Card: "./ui/card",
+  Input: "./ui/input",
+  Textarea: "./ui/textarea",
+  Select: "./ui/select"
 } as const satisfies Record<ReactShadcnSurfacePrimitiveName, string>;
 
 const primitiveFor = (
@@ -44,7 +50,9 @@ const selectPrimitive = (
   name: ReactShadcnSurfacePrimitiveName
 ): ReactShadcnPrimitiveSelection => {
   const primitive = primitiveFor(profile, name);
+  const forceFallback = name === "Select";
   const canUseNative =
+    !forceFallback &&
     profile?.strategy !== "fallback" &&
     profile?.requestedFallback !== true &&
     primitive?.strategy === "native" &&
@@ -70,17 +78,26 @@ export const selectReactShadcnRenderer = (
 ): ReactShadcnRendererSelection => {
   const button = selectPrimitive(profile, "Button");
   const card = selectPrimitive(profile, "Card");
+  const input = selectPrimitive(profile, "Input");
+  const textarea = selectPrimitive(profile, "Textarea");
+  const select = selectPrimitive(profile, "Select");
   const fallbackFilePaths =
     !profile || profile.strategy === "fallback" || profile.requestedFallback === true
       ? reactShadcnFallbackFilePaths
       : [
           ...(button.strategy === "local-fallback" ? reactShadcnFallbackFilesByPrimitive.Button : []),
-          ...(card.strategy === "local-fallback" ? reactShadcnFallbackFilesByPrimitive.Card : [])
+          ...(card.strategy === "local-fallback" ? reactShadcnFallbackFilesByPrimitive.Card : []),
+          ...(input.strategy === "local-fallback" ? reactShadcnFallbackFilesByPrimitive.Input : []),
+          ...(textarea.strategy === "local-fallback" ? reactShadcnFallbackFilesByPrimitive.Textarea : []),
+          ...(select.strategy === "local-fallback" ? reactShadcnFallbackFilesByPrimitive.Select : [])
         ];
 
   return {
     button,
     card,
+    input,
+    textarea,
+    select,
     fallbackFilePaths: [...new Set(fallbackFilePaths)]
   };
 };
@@ -89,10 +106,19 @@ export const renderReactShadcnButtonImport = (selection: ReactShadcnRendererSele
   `import { Button } from "${selection.button.importSpecifier}";`;
 
 export const renderReactShadcnCardImport = (selection: ReactShadcnRendererSelection): string =>
-  `import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "${selection.card.importSpecifier}";`;
+  `import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "${selection.card.importSpecifier}";`;
 
 export const renderReactShadcnCardImportWithoutAction = (selection: ReactShadcnRendererSelection): string =>
   `import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "${selection.card.importSpecifier}";`;
+
+export const renderReactShadcnInputImport = (selection: ReactShadcnRendererSelection): string =>
+  `import { Input } from "${selection.input.importSpecifier}";`;
+
+export const renderReactShadcnTextareaImport = (selection: ReactShadcnRendererSelection): string =>
+  `import { Textarea } from "${selection.textarea.importSpecifier}";`;
+
+export const renderReactShadcnSelectImport = (selection: ReactShadcnRendererSelection): string =>
+  `import { Select } from "${selection.select.importSpecifier}";`;
 
 export const shouldGenerateReactShadcnFallbackFile = (
   selection: ReactShadcnRendererSelection,

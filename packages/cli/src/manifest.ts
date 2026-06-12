@@ -6,8 +6,10 @@ import { Schema } from "effect";
 import { installedFeatureNames } from "./feature-units";
 import {
   renderReactShadcnButtonImport,
-  renderReactShadcnCardImport,
   renderReactShadcnCardImportWithoutAction,
+  renderReactShadcnInputImport,
+  renderReactShadcnSelectImport,
+  renderReactShadcnTextareaImport,
   selectReactShadcnRenderer,
   shouldGenerateReactShadcnFallbackFile,
   type ReactShadcnRendererSelection,
@@ -113,6 +115,11 @@ export type SchemaPreflight = {
   guidance: string[];
 };
 
+export type NativeUiCandidate = {
+  sourcePath: string;
+  candidatePath: string;
+};
+
 export type UpgradeResult =
   | {
       ok: true;
@@ -122,6 +129,7 @@ export type UpgradeResult =
       created: string[];
       preserved: string[];
       edited: string[];
+      nativeUiCandidates: NativeUiCandidate[];
       manifestUpdated: boolean;
       schemaPreflight: SchemaPreflight;
     }
@@ -404,7 +412,7 @@ export const repository: BetterFeedbackRepository = {
     body: `import { createBetterFeedbackRouteHandlers, runtime } from "@betterfeedback/next";
 import { betterFeedbackConfig } from "./config";
 
-const handlers = createBetterFeedbackRouteHandlers(betterFeedbackConfig);
+const handlers = createBetterFeedbackRouteHandlers(betterFeedbackConfig, { boardSlug: "bug-reports" });
 
 export { runtime };
 export const GET = handlers.GET;
@@ -435,7 +443,10 @@ export const DELETE = handlers.DELETE;
  */
 .button,
 .badge,
-.card {
+.card,
+.input,
+.textarea,
+.select {
   --bf-radius: var(--radius, 8px);
   --bf-background: var(--background, #f7f4ff);
   --bf-foreground: var(--foreground, #111113);
@@ -460,7 +471,10 @@ export const DELETE = handlers.DELETE;
 
 :global(.dark) .button,
 :global(.dark) .badge,
-:global(.dark) .card {
+:global(.dark) .card,
+:global(.dark) .input,
+:global(.dark) .textarea,
+:global(.dark) .select {
   --bf-background: var(--background, #121212);
   --bf-foreground: var(--foreground, #f8f5ee);
   --bf-card: var(--card, #161615);
@@ -725,6 +739,40 @@ export const DELETE = handlers.DELETE;
   align-items: center;
   padding-inline: 24px;
 }
+
+.input,
+.textarea,
+.select {
+  width: 100%;
+  border: 1px solid var(--bf-input);
+  border-radius: calc(var(--bf-radius) - 4px);
+  background: var(--bf-background);
+  color: var(--bf-foreground);
+  font-family: var(--bf-font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.input,
+.select {
+  min-height: 36px;
+  padding: 6px 10px;
+}
+
+.textarea {
+  min-height: 96px;
+  resize: vertical;
+  padding: 8px 10px;
+}
+
+.input:focus-visible,
+.textarea:focus-visible,
+.select:focus-visible {
+  outline: none;
+  border-color: var(--bf-ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bf-ring) 45%, transparent);
+}
 `
   },
   {
@@ -907,6 +955,54 @@ export const CardContent = ({ className, ...props }: React.ComponentProps<"div">
 export const CardFooter = ({ className, ...props }: React.ComponentProps<"div">) => (
   <div data-slot="card-footer" className={cn(styles.cardFooter, className)} {...props} />
 );
+`
+  },
+  {
+    path: "betterfeedback/components/ui/input.tsx",
+    kind: "godmode-fallback-input",
+    body: `import * as React from "react";
+import { cn } from "../../lib/utils";
+import styles from "./godmode-ui.module.css";
+
+export const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
+  ({ className, ...props }, ref) => (
+    <input ref={ref} data-slot="input" className={cn(styles.input, className)} {...props} />
+  )
+);
+
+Input.displayName = "Input";
+`
+  },
+  {
+    path: "betterfeedback/components/ui/textarea.tsx",
+    kind: "godmode-fallback-textarea",
+    body: `import * as React from "react";
+import { cn } from "../../lib/utils";
+import styles from "./godmode-ui.module.css";
+
+export const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<"textarea">>(
+  ({ className, ...props }, ref) => (
+    <textarea ref={ref} data-slot="textarea" className={cn(styles.textarea, className)} {...props} />
+  )
+);
+
+Textarea.displayName = "Textarea";
+`
+  },
+  {
+    path: "betterfeedback/components/ui/select.tsx",
+    kind: "godmode-fallback-select",
+    body: `import * as React from "react";
+import { cn } from "../../lib/utils";
+import styles from "./godmode-ui.module.css";
+
+export const Select = React.forwardRef<HTMLSelectElement, React.ComponentProps<"select">>(
+  ({ className, ...props }, ref) => (
+    <select ref={ref} data-slot="select" className={cn(styles.select, className)} {...props} />
+  )
+);
+
+Select.displayName = "Select";
 `
   },
   {
@@ -1207,6 +1303,8 @@ import {
 } from "@betterfeedback/react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Input } from "./ui/input";
+import { Textarea } from "./ui/textarea";
 import styles from "./feedback-widget.module.css";
 
 export type BetterFeedbackWidgetProps = {
@@ -1235,7 +1333,10 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
   );
   const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
   const submitState = getFeedbackSubmitState({ submitting: state.submitting, error: state.error });
-  const activeBoard = state.currentBoard ?? state.boards.find((board) => board.slug === activeBoardSlug);
+  const currentBoardMatches = state.currentBoard?.slug === activeBoardSlug;
+  const activeBoard = currentBoardMatches ? state.currentBoard : state.boards.find((board) => board.slug === activeBoardSlug);
+  const showBoardContent = !state.loading && currentBoardMatches;
+  const boardIsResolving = state.loading || (!errorDisplay && !currentBoardMatches);
 
   useEffect(() => {
     if (state.boards.length > 0 && !state.boards.some((board) => board.slug === activeBoardSlug)) {
@@ -1288,15 +1389,13 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
   };
 
   const onBoardPreferenceToggle = async (enabled: boolean) => {
-    const boardSlug = state.currentBoard?.slug;
-
-    if (!boardSlug) {
+    if (!currentBoardMatches) {
       return;
     }
 
     setSavingBoardPreference(true);
     const ok = await state.setNotificationPreference({
-      boardSlug,
+      boardSlug: activeBoardSlug,
       channel: "email",
       enabled
     });
@@ -1346,7 +1445,7 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
               {activeBoard?.description ?? "Share bugs, ideas, and product requests."}
             </CardDescription>
           </div>
-          {state.currentBoard?.slug ? (
+          {currentBoardMatches ? (
             <Button
               type="button"
               variant={boardEmailEnabled ? "outline" : "secondary"}
@@ -1381,7 +1480,7 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
           ) : null}
 
           <form className={styles.form} onSubmit={onSubmit}>
-            <input
+            <Input
               className={styles.field}
               aria-label="Feedback title"
               required
@@ -1390,14 +1489,14 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
               onChange={(event) => setTitle(event.currentTarget.value)}
               placeholder="Short title"
             />
-            <textarea
+            <Textarea
               className={[styles.field, styles.textarea].join(" ")}
               aria-label="Feedback description"
               value={description}
               onChange={(event) => setDescription(event.currentTarget.value)}
               placeholder="What happened, or what should improve?"
             />
-            <Button type="submit" disabled={submitState.disabled}>
+            <Button type="submit" disabled={submitState.disabled || !currentBoardMatches}>
               {submitState.label}
             </Button>
           </form>
@@ -1408,11 +1507,11 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
             </p>
           ) : null}
 
-          {state.loading ? <p className={styles.muted}>Loading feedback...</p> : null}
+          {boardIsResolving ? <p className={styles.muted}>Loading feedback...</p> : null}
 
-          {!state.loading && state.feedback.length === 0 ? <p className={styles.muted}>No feedback yet.</p> : null}
+          {showBoardContent && state.feedback.length === 0 ? <p className={styles.muted}>No feedback yet.</p> : null}
 
-          {state.feedback.length > 0 ? (
+          {showBoardContent && state.feedback.length > 0 ? (
             <ul className={styles.list}>
               {state.feedback.map((item) => {
                 const boardForItem = state.currentBoard ?? state.boards.find((candidate) => candidate.id === item.boardId);
@@ -1428,7 +1527,7 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
                       <Button
                         type="button"
                         variant={item.currentUserVote === 1 ? "default" : "secondary"}
-                        size="icon-xs"
+                        size="sm"
                         aria-label={"Upvote " + item.title}
                         aria-pressed={item.currentUserVote === 1}
                         onClick={() => void state.vote({ feedbackId: item.id, value: 1 })}
@@ -1444,7 +1543,7 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
                       <Button
                         type="button"
                         variant={item.currentUserVote === -1 ? "default" : "secondary"}
-                        size="icon-xs"
+                        size="sm"
                         aria-label={"Downvote " + item.title}
                         aria-pressed={item.currentUserVote === -1}
                         onClick={() => void state.vote({ feedbackId: item.id, value: -1 })}
@@ -1456,7 +1555,7 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
                       <Button
                         type="button"
                         variant="ghost"
-                        size="xs"
+                        size="sm"
                         className={styles.clearVote}
                         aria-label={"Clear vote for " + item.title}
                         onClick={() => void state.vote({ feedbackId: item.id, value: null })}
@@ -1547,7 +1646,7 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
                               <Button
                                 type="button"
                                 variant="ghost"
-                                size="xs"
+                                size="sm"
                                 aria-label={\`Get access to \${attachment.fileName}\`}
                                 onClick={() => void onAttachmentAccess(attachment.id)}
                               >
@@ -1578,7 +1677,7 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
                         aria-label={"Comment on " + item.title}
                         onSubmit={(event) => void onCommentSubmit(event, item.id)}
                       >
-                        <input
+                        <Input
                           className={styles.field}
                           aria-label={"Comment for " + item.title}
                           value={commentBodies[item.id] ?? ""}
@@ -1615,6 +1714,7 @@ import { useEffect, useMemo, useState } from "react";
 import { formatFeedbackError, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Select } from "./ui/select";
 
 export type BetterFeedbackKanbanBoardProps = {
   endpoint?: string;
@@ -1665,6 +1765,9 @@ const muted = {
 } as const;
 
 const field = {
+  width: "100%",
+  maxWidth: "100%",
+  boxSizing: "border-box",
   minHeight: 34,
   border: "1px solid var(--input, #ded8ea)",
   borderRadius: "calc(var(--radius, 8px) - 4px)",
@@ -1683,11 +1786,14 @@ export const BetterFeedbackKanbanBoard = ({
     boardSlug: activeBoardSlug,
     moderation: true
   });
-  const activeBoard = state.currentBoard ?? state.boards.find((board) => board.slug === activeBoardSlug);
   const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
+  const currentBoardMatches = state.currentBoard?.slug === activeBoardSlug;
+  const activeBoard = currentBoardMatches ? state.currentBoard : state.boards.find((board) => board.slug === activeBoardSlug);
+  const showBoardContent = !state.loading && currentBoardMatches;
+  const boardIsResolving = state.loading || (!errorDisplay && !currentBoardMatches);
   const visibleFeedback = useMemo(
-    () => state.feedback.filter((item) => item.visibility !== "deleted"),
-    [state.feedback]
+    () => (showBoardContent ? state.feedback.filter((item) => item.visibility !== "deleted") : []),
+    [showBoardContent, state.feedback]
   );
   const feedbackByStatus = useMemo(() => {
     const grouped = new Map<string, typeof visibleFeedback>();
@@ -1749,11 +1855,11 @@ export const BetterFeedbackKanbanBoard = ({
             </p>
           ) : null}
 
-          {state.loading ? <p style={muted}>Loading board...</p> : null}
+          {boardIsResolving ? <p style={muted}>Loading board...</p> : null}
 
-          {!state.loading && state.statuses.length === 0 ? <p style={muted}>No statuses configured.</p> : null}
+          {showBoardContent && state.statuses.length === 0 ? <p style={muted}>No statuses configured.</p> : null}
 
-          {state.statuses.length > 0 ? (
+          {showBoardContent && state.statuses.length > 0 ? (
             <div style={columns}>
               {state.statuses.map((status) => {
                 const items = feedbackByStatus.get(status.id) ?? [];
@@ -1782,7 +1888,7 @@ export const BetterFeedbackKanbanBoard = ({
                             <dd style={{ margin: 0 }}>{item.commentCount}</dd>
                           </div>
                         </dl>
-                        <select
+                        <Select
                           style={field}
                           aria-label={"Move " + item.title}
                           value={item.statusId}
@@ -1798,7 +1904,7 @@ export const BetterFeedbackKanbanBoard = ({
                               {candidate.name}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </article>
                     ))}
                   </section>
@@ -1821,7 +1927,9 @@ export const BetterFeedbackKanbanBoard = ({
 import { useEffect, useMemo, useState } from "react";
 import { formatAdminUserSnapshot, formatFeedbackError, supportedMergePolicyOptions, useBetterFeedback } from "@betterfeedback/react";
 import { Button } from "./ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Input } from "./ui/input";
+import { Select } from "./ui/select";
 
 const fallbackStatuses = [
   { id: "status_new", label: "Under review", icon: "circle-dot", color: "#f59e0b" },
@@ -1879,6 +1987,9 @@ const mutedStyle = {
 } as const;
 
 const fieldStyle = {
+  width: "100%",
+  maxWidth: "100%",
+  boxSizing: "border-box",
   minHeight: 34,
   border: "1px solid var(--input, #ded8ea)",
   borderRadius: "calc(var(--radius, 8px) - 4px)",
@@ -1921,9 +2032,12 @@ export const BetterFeedbackModerationPanel = ({
     [state.statuses]
   );
   const errorDisplay = state.error ? formatFeedbackError(state.error) : null;
+  const currentBoardMatches = state.currentBoard?.slug === activeBoardSlug;
+  const showBoardContent = !state.loading && currentBoardMatches;
+  const boardIsResolving = state.loading || (!errorDisplay && !currentBoardMatches);
   const visibleFeedback = useMemo(
-    () => state.feedback.filter((item) => item.visibility !== "deleted"),
-    [state.feedback]
+    () => (showBoardContent ? state.feedback.filter((item) => item.visibility !== "deleted") : []),
+    [showBoardContent, state.feedback]
   );
 
   useEffect(() => {
@@ -1952,11 +2066,9 @@ export const BetterFeedbackModerationPanel = ({
             </CardTitle>
             <CardDescription>Review status, visibility, duplicates, and merge decisions.</CardDescription>
           </div>
-          <CardAction>
-            <Button type="button" onClick={() => void state.refresh()}>
-              Refresh
-            </Button>
-          </CardAction>
+          <Button type="button" onClick={() => void state.refresh()}>
+            Refresh
+          </Button>
         </CardHeader>
 
         <CardContent style={stack}>
@@ -1966,13 +2078,13 @@ export const BetterFeedbackModerationPanel = ({
             </p>
           ) : null}
 
-          {state.loading ? <p style={mutedStyle}>Loading moderation queue...</p> : null}
+          {boardIsResolving ? <p style={mutedStyle}>Loading moderation queue...</p> : null}
 
-          {!state.loading && visibleFeedback.length === 0 ? (
+          {showBoardContent && visibleFeedback.length === 0 ? (
             <p style={mutedStyle}>No visible feedback to moderate.</p>
           ) : null}
 
-          <div style={stack}>
+          {showBoardContent ? <div style={stack}>
             {visibleFeedback.map((item) => {
               const targetId = targets[item.id] ?? "";
               const priorityValue = priorities[item.id] ?? (item.priority ?? "").toString();
@@ -2069,7 +2181,7 @@ export const BetterFeedbackModerationPanel = ({
                   <div style={controlsStyle}>
                     <label style={stack}>
                       <span>Status</span>
-                      <select
+                      <Select
                         style={fieldStyle}
                         value={item.statusId}
                         onChange={(event) =>
@@ -2085,12 +2197,12 @@ export const BetterFeedbackModerationPanel = ({
                             {status.label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </label>
 
                     <label style={stack}>
                       <span>Priority</span>
-                      <input
+                      <Input
                         style={fieldStyle}
                         type="number"
                         inputMode="numeric"
@@ -2121,7 +2233,7 @@ export const BetterFeedbackModerationPanel = ({
                     <div style={controlsStyle} aria-label={"Merge choices for " + item.title}>
                       <label style={stack}>
                         <span>Source after merge</span>
-                        <select
+                        <Select
                           style={fieldStyle}
                           value={mergeDraft.sourceState}
                           onChange={(event) =>
@@ -2134,13 +2246,13 @@ export const BetterFeedbackModerationPanel = ({
                           <option value="hide">Hide source</option>
                           <option value="lock">Lock source</option>
                           <option value="leave_visible">Leave visible</option>
-                        </select>
+                        </Select>
                       </label>
 
                       {(["votes", "comments", "attachments"] as const).map((policy) => (
                         <label key={policy} style={stack}>
-                          <span>{policy[0].toUpperCase() + policy.slice(1)}</span>
-                          <select
+                          <span>{policy.charAt(0).toUpperCase() + policy.slice(1)}</span>
+                          <Select
                             style={fieldStyle}
                             value={mergeDraft[policy]}
                             onChange={(event) =>
@@ -2152,7 +2264,7 @@ export const BetterFeedbackModerationPanel = ({
                                 {option.label}
                               </option>
                             ))}
-                          </select>
+                          </Select>
                         </label>
                       ))}
                     </div>
@@ -2196,7 +2308,7 @@ export const BetterFeedbackModerationPanel = ({
 
                     <label style={stack}>
                       <span>Target</span>
-                      <select
+                      <Select
                         aria-label={"Merge target for " + item.title}
                         style={fieldStyle}
                         value={targetId}
@@ -2214,7 +2326,7 @@ export const BetterFeedbackModerationPanel = ({
                             {candidate.title}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </label>
 
                     <div style={rowStyle}>
@@ -2259,7 +2371,7 @@ export const BetterFeedbackModerationPanel = ({
                 </article>
               );
             })}
-          </div>
+          </div> : null}
         </CardContent>
       </section>
     </Card>
@@ -2301,22 +2413,36 @@ const schemaFiles = (schemaPrefix: string) =>
   ] as const;
 
 const renderReactUiFileBody = (path: string, body: string, selection: ReactShadcnRendererSelection): string => {
-  if (path === "betterfeedback/components/feedback-widget.tsx" || path === "betterfeedback/components/kanban-board.tsx") {
+  if (path === "betterfeedback/components/feedback-widget.tsx") {
     return body
       .replace('import { Button } from "./ui/button";', renderReactShadcnButtonImport(selection))
       .replace(
         'import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";',
         renderReactShadcnCardImportWithoutAction(selection)
-      );
+      )
+      .replace('import { Input } from "./ui/input";', renderReactShadcnInputImport(selection))
+      .replace('import { Textarea } from "./ui/textarea";', renderReactShadcnTextareaImport(selection));
+  }
+
+  if (path === "betterfeedback/components/kanban-board.tsx") {
+    return body
+      .replace('import { Button } from "./ui/button";', renderReactShadcnButtonImport(selection))
+      .replace(
+        'import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";',
+        renderReactShadcnCardImportWithoutAction(selection)
+      )
+      .replace('import { Select } from "./ui/select";', renderReactShadcnSelectImport(selection));
   }
 
   if (path === "betterfeedback/components/moderation-panel.tsx") {
     return body
       .replace('import { Button } from "./ui/button";', renderReactShadcnButtonImport(selection))
       .replace(
-        'import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";',
-        renderReactShadcnCardImport(selection)
-      );
+        'import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";',
+        renderReactShadcnCardImportWithoutAction(selection)
+      )
+      .replace('import { Input } from "./ui/input";', renderReactShadcnInputImport(selection))
+      .replace('import { Select } from "./ui/select";', renderReactShadcnSelectImport(selection));
   }
 
   return body;
@@ -2348,13 +2474,6 @@ const requiredFeatureNames = (): string[] => installedFeatureNames();
 
 const hashContent = (body: string): string => `sha256:${createHash("sha256").update(body).digest("hex")}`;
 
-const bodyByPathFor = (
-  schemaPrefix: string,
-  mode: "single-scope" | "scoped",
-  uiProfile?: ReactShadcnUiProfile | null
-): Map<string, string> =>
-  new Map(generatedFilesFor(schemaPrefix, mode, uiProfile).map((file) => [file.path, file.body]));
-
 const readRootPackageJson = (cwd: string): PackageJson | null => {
   const path = join(cwd, "package.json");
   if (!existsSync(path)) return null;
@@ -2371,7 +2490,7 @@ const detectManifestUiProfile = (cwd: string, detectedAt: string): UiProfileMeta
   const packages = rootPackageJson ? detectWorkspacePackages(cwd, rootPackageJson) : [];
   const profile: UiProfile = detectUiProfile({ cwd, packages });
 
-  return {
+  const metadata: UiProfileMetadata = {
     strategy: profile.strategy,
     requestedFallback: profile.requestedFallback,
     configPath: profile.config?.path ?? null,
@@ -2398,6 +2517,29 @@ const detectManifestUiProfile = (cwd: string, detectedAt: string): UiProfileMeta
     verificationStatus: "not-verified",
     detectedAt
   };
+
+  if (metadata.strategy !== "fallback" && metadata.configRoot && metadata.configRoot !== ".") {
+    return {
+      ...metadata,
+      strategy: "fallback",
+      primitives: metadata.primitives.map((primitive) => ({
+        ...primitive,
+        strategy: "local-fallback",
+        importSpecifier: null
+      })),
+      warnings: [
+        ...metadata.warnings,
+        {
+          code: "package-config-root-unsupported",
+          message:
+            "Native UI generation is disabled because the selected shadcn config is package-local while BetterFeedback is generating at the current root.",
+          detail: "Run BetterFeedback from the package root that owns components.json, or keep the generated fallback primitives."
+        }
+      ]
+    };
+  }
+
+  return metadata;
 };
 
 const comparableUiProfile = (profile: UiProfileMetadata): Omit<UiProfileMetadata, "detectedAt"> => {
@@ -2516,6 +2658,7 @@ const uninstallDataRetentionFor = (schemaPrefix: string): UninstallDataRetention
 });
 
 const mergeGeneratedFiles = (
+  cwd: string,
   existing: BetterFeedbackManifest["generatedFiles"],
   required: BetterFeedbackManifest["generatedFiles"]
 ): BetterFeedbackManifest["generatedFiles"] => {
@@ -2523,8 +2666,9 @@ const mergeGeneratedFiles = (
 
   for (const file of required) {
     const current = byPath.get(file.path);
+    const trackedFileExists = current ? existsSync(join(cwd, current.path)) : false;
 
-    byPath.set(file.path, current ? { ...current, hash: current.hash ?? file.hash } : file);
+    byPath.set(file.path, current ? { ...current, hash: current.hash && trackedFileExists ? current.hash : file.hash } : file);
   }
 
   return [...byPath.values()];
@@ -2871,6 +3015,7 @@ const nextRequiredManifest = (
     updatedAt: now,
     features: mergeUnique(manifest.features, requiredFeatureNames()),
     generatedFiles: mergeGeneratedFiles(
+      cwd,
       manifest.generatedFiles,
       requiredGeneratedFilesFor(manifest.schemaPrefix, manifest.mode, uiProfile)
     ),
@@ -2878,6 +3023,15 @@ const nextRequiredManifest = (
     uiProfile
   };
 };
+
+const nativeUiCandidateKinds = new Set([
+  "react-feedback-widget",
+  "react-kanban-board",
+  "react-moderation-panel"
+]);
+
+const nativeUiCandidatePathFor = (sourcePath: string): string =>
+  `.betterfeedback/native-ui-candidates/${sourcePath.replaceAll("/", "__")}`;
 
 export const readManifest = (cwd: string): ManifestReadResult => {
   const path = manifestPath(cwd);
@@ -3017,13 +3171,18 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
   const wouldCreate: string[] = [];
   const created: string[] = [];
   const edited: string[] = [];
-  const bodyByPath = bodyByPathFor(nextManifest.schemaPrefix, nextManifest.mode, nextManifest.uiProfile);
+  const nativeUiCandidates: NativeUiCandidate[] = [];
+  const latestGeneratedFiles = generatedFilesFor(nextManifest.schemaPrefix, nextManifest.mode, nextManifest.uiProfile);
+  const latestGeneratedFileByPath: Map<string, (typeof latestGeneratedFiles)[number]> = new Map(
+    latestGeneratedFiles.map((file) => [file.path, file])
+  );
+  const bodyByPath: Map<string, string> = new Map(latestGeneratedFiles.map((file) => [file.path, file.body]));
   const requiredFiles = [
     ...promptFiles.map((prompt) => ({
       path: prompt.path,
       body: promptBody(prompt.purpose, nextManifest.uiProfile)
     })),
-    ...generatedFilesFor(nextManifest.schemaPrefix, nextManifest.mode, nextManifest.uiProfile).map((file) => ({
+    ...latestGeneratedFiles.map((file) => ({
       path: file.path,
       body: file.body
     }))
@@ -3065,6 +3224,32 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
     }
   }
 
+  for (const file of nextManifest.generatedFiles) {
+    if (file.owner !== "app" || !nativeUiCandidateKinds.has(file.kind)) {
+      continue;
+    }
+
+    const expected = latestGeneratedFileByPath.get(file.path);
+    const absolutePath = join(options.cwd, file.path);
+
+    if (!expected || !existsSync(absolutePath)) {
+      continue;
+    }
+
+    if (hashContent(readFileSync(absolutePath, "utf8")) === hashContent(expected.body)) {
+      continue;
+    }
+
+    const candidatePath = nativeUiCandidatePathFor(file.path);
+    nativeUiCandidates.push({ sourcePath: file.path, candidatePath });
+
+    if (options.apply) {
+      const absoluteCandidatePath = join(options.cwd, candidatePath);
+      mkdirSync(dirname(absoluteCandidatePath), { recursive: true });
+      writeFileSync(absoluteCandidatePath, expected.body);
+    }
+  }
+
   const manifestUpdated =
     JSON.stringify(comparableManifest(read.manifest)) !==
     JSON.stringify(comparableManifest(nextManifest));
@@ -3081,6 +3266,7 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
     created,
     preserved,
     edited,
+    nativeUiCandidates,
     manifestUpdated,
     schemaPreflight: schemaPreflightFor(nextManifest.schemaPrefix)
   };

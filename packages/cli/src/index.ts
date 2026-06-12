@@ -302,6 +302,8 @@ const promptPathByDoctorLabel: Record<string, string> = {
   "shadcn icons": ".betterfeedback/prompts/ui-component.md",
   "shadcn aliases": ".betterfeedback/prompts/ui-component.md",
   "shadcn primitives": ".betterfeedback/prompts/ui-component.md",
+  "UI profile": ".betterfeedback/prompts/ui-component.md",
+  "Native UI fit": ".betterfeedback/prompts/ui-component.md",
   "Next route": ".betterfeedback/prompts/route-handler.md",
   "Prisma CLI": ".betterfeedback/prompts/route-handler.md",
   "Prisma config": ".betterfeedback/prompts/route-handler.md",
@@ -592,6 +594,14 @@ ${theme.heading("Next:")} Run ${theme.info("betterfeedback init")} before additi
   const editedLines = result.edited.length
     ? result.edited.map((path) => `  ${theme.warning("!")} ${path}`).join("\n")
     : `  ${theme.dim("No edited generated files detected.")}`;
+  const nativeUiCandidateLine = result.nativeUiCandidates.length
+    ? `${result.nativeUiCandidates.length} native UI candidate${result.nativeUiCandidates.length === 1 ? "" : "s"} available`
+    : "no native UI candidates needed";
+  const nativeUiCandidateLines = result.nativeUiCandidates.length
+    ? result.nativeUiCandidates
+        .map((candidate) => `  ${theme.info("~")} ${candidate.sourcePath} -> ${candidate.candidatePath}`)
+        .join("\n")
+    : `  ${theme.dim("No native UI candidate files needed.")}`;
   const manifestLine = result.manifestUpdated
     ? result.applied
       ? "manifest updated with current required files"
@@ -611,6 +621,7 @@ ${theme.heading("Next:")} Run ${theme.info("betterfeedback init")} before additi
         created: result.created,
         preserved: result.preserved,
         edited: result.edited,
+        nativeUiCandidates: result.nativeUiCandidates,
         manifestUpdated: result.manifestUpdated,
         uiProfile: uiProfileSummary(cwd, result.manifest, result.applied ? "updated" : result.manifestUpdated ? "would-update" : "unchanged"),
         safety: upgradeSafety,
@@ -630,6 +641,7 @@ ${renderBox("Additive upgrade", [
   `${renderPill(theme, "mode", mode)}   ${renderPill(theme, result.applied ? "created" : "would create", result.applied ? created : pending)}`,
   preservedLine,
   editedLine,
+  nativeUiCandidateLine,
   manifestLine
 ])}
 
@@ -638,6 +650,9 @@ ${additionLines}
 
 ${theme.heading("Edited generated files:")}
 ${editedLines}
+
+${theme.heading("Native UI candidates:")}
+${nativeUiCandidateLines}
 
 ${renderBox("Migration safety", [
   "No database migrations were applied by this command.",
@@ -655,9 +670,15 @@ ${theme.heading("Next:")} ${result.applied ? `Run ${theme.info("betterfeedback d
 
 ${renderBox("Agent handoff", [
   result.applied
-    ? "Review created files, wire any new app glue, then rerun doctor."
+    ? result.nativeUiCandidates.length
+      ? "Review created files and native UI candidates, wire any new app glue, then rerun doctor."
+      : "Review created files, wire any new app glue, then rerun doctor."
+    : result.edited.length && result.nativeUiCandidates.length
+    ? "Review edited app-owned files; applying writes native UI candidates without overwriting them."
     : result.edited.length
     ? "Review edited app-owned files before applying additive changes."
+    : result.nativeUiCandidates.length
+    ? "Apply the upgrade to write native UI candidates without overwriting app-owned surfaces."
     : "Preview is clean. Apply when you want BetterFeedback to create only missing files.",
   agentCommand(cwd)
 ])}
