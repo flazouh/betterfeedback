@@ -1,6 +1,7 @@
 {
   "name": "@betterfeedback/test-utils",
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "files": ["dist"],

@@ -6,6 +6,12 @@ AI makes it cheaper to ship apps. That makes user feedback and bug reports more 
 
 BetterFeedback does not send your users to a separate portal. It installs reviewable code, schema artifacts, route glue, adapters, prompts, and UI into the host app so the app owns the feedback system and can evolve it like the rest of the product.
 
+## Status
+
+BetterFeedback is pre-1.0 and actively evolving. The current focus is a production-grade app-owned install path for Bun, Next.js, Prisma/Postgres, React, and shadcn-style design systems, with additive upgrades so existing installs can move forward without losing local edits.
+
+Expect APIs and generated file inventories to change before the first stable release. The project is ready for early testers who are comfortable reviewing generated code, running `doctor`, and wiring the final host-app glue with their own agent or engineering workflow.
+
 ## What Works Now
 
 - Bun monorepo with package builds, tests, and publint gates.
@@ -91,6 +97,19 @@ The package provides contracts, generators, helpers, and upgrade assistance. The
 
 The strategic next layer is feedback-to-work automation: GitHub issue linking, status sync, and background agents that triage or act on feedback under the host app's permissions and audit trail.
 
+## Packages
+
+- `@betterfeedback/cli`: install, doctor, status, additive upgrade, uninstall dry-run, import, and export commands.
+- `@betterfeedback/core`: Effect schemas, service contracts, permissions, scope, repository contracts, notifications, and domain logic.
+- `@betterfeedback/http`: framework-neutral HTTP request handling.
+- `@betterfeedback/next`: Next.js App Router route factory.
+- `@betterfeedback/react`: hooks, client helpers, and generated UI-facing behavior.
+- `@betterfeedback/prisma`: Prisma schema, migration, and repository adapter helpers.
+- `@betterfeedback/drizzle`: Drizzle package placeholder for the next database adapter path.
+- `@betterfeedback/trpc`: tRPC package placeholder for typed API integration.
+- `@betterfeedback/resend`: Resend package placeholder for notification delivery.
+- `@betterfeedback/test-utils`: repository adapter conformance tests for custom integrations.
+
 ## CLI
 
 ```bash
@@ -163,3 +182,15 @@ publint, and example builds.
 `bun run check:release` adds example doctor health plus the full browser proof gate before release.
 It exercises the Next.js feedback board and private reports examples in Chromium desktop and
 mobile viewports.
+
+## Contributing
+
+This repository uses Bun. Before opening changes, run the narrow test for the package you touched, then run `bun run check` when the change crosses package boundaries. For release-facing work, run `bun run check:release`.
+
+Keep changes additive where possible. Generated app-owned files should preserve local user edits, and compatibility work should include doctor coverage or fixture coverage that proves the upgrade path.
+
+Use GitHub issues for bug reports, feature requests, and integration friction. Include the host framework, package manager, database adapter, UI system, and the relevant `betterfeedback doctor` output when reporting setup problems.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

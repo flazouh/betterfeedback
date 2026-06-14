@@ -1,8 +1,18 @@
 {
   "name": "betterfeedback",
   "version": "0.0.0",
+  "description": "App-native feedback infrastructure for AI-built apps.",
   "private": true,
+  "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/flazouh/betterfeedback.git"
+  },
+  "bugs": {
+    "url": "https://github.com/flazouh/betterfeedback/issues"
+  },
+  "homepage": "https://github.com/flazouh/betterfeedback#readme",
   "packageManager": "bun@1.3.14",
   "workspaces": [
     "packages/*",

@@ -1,6 +1,7 @@
 {
   "name": "@betterfeedback/cli",
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "files": ["dist"],
   "bin": {
