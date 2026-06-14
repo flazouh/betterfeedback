@@ -1344,6 +1344,12 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "bug-reports
     }
   }, [activeBoardSlug, state.boards]);
 
+  useEffect(() => {
+    setTitle("");
+    setDescription("");
+    setBoardEmailEnabled(true);
+  }, [activeBoardSlug]);
+
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -2487,7 +2493,7 @@ const readRootPackageJson = (cwd: string): PackageJson | null => {
 
 const detectManifestUiProfile = (cwd: string, detectedAt: string): UiProfileMetadata => {
   const rootPackageJson = readRootPackageJson(cwd);
-  const packages = rootPackageJson ? detectWorkspacePackages(cwd, rootPackageJson) : [];
+  const packages = detectWorkspacePackages(cwd, rootPackageJson ?? {});
   const profile: UiProfile = detectUiProfile({ cwd, packages });
 
   const metadata: UiProfileMetadata = {

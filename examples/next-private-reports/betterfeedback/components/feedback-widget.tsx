@@ -51,6 +51,12 @@ export const BetterFeedbackWidget = ({ endpoint, defaultBoardSlug = "feedback" }
     }
   }, [activeBoardSlug, state.boards]);
 
+  useEffect(() => {
+    setTitle("");
+    setDescription("");
+    setBoardEmailEnabled(true);
+  }, [activeBoardSlug]);
+
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 

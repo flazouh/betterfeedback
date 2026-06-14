@@ -47,6 +47,14 @@ const board: Board = {
 };
 
 const waitForEffects = () => new Promise((resolve) => setTimeout(resolve, 10));
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+
+  return { promise, resolve };
+};
 let cleanupDom: (() => Promise<void>) | null = null;
 
 const withDom = () => {
@@ -663,6 +671,66 @@ test("hook loads feedback for the configured board slug", async () => {
   expect(listCalls).toEqual([{ boardSlug: "bugs", moderation: true }]);
   expect(commentListCalls).toEqual([{ moderation: true }]);
   expect(renderedStatusName).toBe("Needs triage");
+});
+
+test("hook ignores stale refresh responses after board slug changes", async () => {
+  const bugsList = deferred<Awaited<ReturnType<BetterFeedbackClient["list"]>>>();
+  const bugsBoard = deferred<Awaited<ReturnType<BetterFeedbackClient["getBoard"]>>>();
+  let renderedBoardSlug = "";
+  let renderedFeedbackTitle = "";
+  let renderedLoading = true;
+  const { root } = withDom();
+  const listResultFor = (slug: string) => ({
+    ok: true as const,
+    data: {
+      feedback: [{ ...feedbackItem, id: `feedback_${slug}`, boardId: `board_${slug}`, title: `${slug} feedback` }],
+      statuses: []
+    }
+  });
+  const boardResultFor = (slug: string) => ({
+    ok: true as const,
+    data: { board: { ...board, id: `board_${slug}`, slug, name: `${slug} board` } }
+  });
+  const client = createClient({
+    async list(options) {
+      return options?.boardSlug === "bugs" ? bugsList.promise : listResultFor(options?.boardSlug ?? "default");
+    },
+    async getBoard(boardSlug) {
+      return boardSlug === "bugs" ? bugsBoard.promise : boardResultFor(boardSlug);
+    }
+  });
+
+  const HookProbe = ({ boardSlug }: { boardSlug: string }) => {
+    const state = useBetterFeedback({ boardSlug, client });
+    renderedBoardSlug = state.currentBoard?.slug ?? "";
+    renderedFeedbackTitle = state.feedback[0]?.title ?? "";
+    renderedLoading = state.loading;
+    return null;
+  };
+
+  await act(async () => {
+    root.render(<HookProbe boardSlug="bugs" />);
+    await waitForEffects();
+  });
+
+  await act(async () => {
+    root.render(<HookProbe boardSlug="features" />);
+    await waitForEffects();
+  });
+
+  expect(renderedBoardSlug).toBe("features");
+  expect(renderedFeedbackTitle).toBe("features feedback");
+  expect(renderedLoading).toBe(false);
+
+  await act(async () => {
+    bugsList.resolve(listResultFor("bugs"));
+    bugsBoard.resolve(boardResultFor("bugs"));
+    await waitForEffects();
+  });
+
+  expect(renderedBoardSlug).toBe("features");
+  expect(renderedFeedbackTitle).toBe("features feedback");
+  expect(renderedLoading).toBe(false);
 });
 
 test("hook removes deleted attachments from local state", async () => {

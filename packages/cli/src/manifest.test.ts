@@ -6,6 +6,22 @@ import { expect, test } from "bun:test";
 import { installedFeatureNames } from "./feature-units";
 import { getGeneratedFileStatus, manifestPath, readManifest, upgradeManifest, writeInitialManifest } from "./manifest";
 
+const shadcnButtonSource =
+  'export const Button = ({ variant, size, className, ...props }: { variant?: string; size?: string; className?: string } & Record<string, unknown>) => null;';
+const shadcnBadgeSource =
+  'export const Badge = ({ variant, className, ...props }: { variant?: string; className?: string } & Record<string, unknown>) => null;';
+const shadcnInputSource =
+  'export const Input = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;';
+const shadcnTextareaSource =
+  'export const Textarea = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;';
+const shadcnCardSource = [
+  'export const Card = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;',
+  'export const CardHeader = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;',
+  'export const CardTitle = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;',
+  'export const CardDescription = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;',
+  'export const CardContent = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;'
+].join("\n");
+
 const createProject = async () => {
   const cwd = await mkdtemp(join(tmpdir(), "betterfeedback-init-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
@@ -16,20 +32,11 @@ const writeRootShadcn = (cwd: string) => {
   mkdirSync(join(cwd, "components/ui"), { recursive: true });
   mkdirSync(join(cwd, "lib"), { recursive: true });
   mkdirSync(join(cwd, "app"), { recursive: true });
-  writeFileSync(join(cwd, "components/ui/button.tsx"), "export const Button = () => null;");
-  writeFileSync(
-    join(cwd, "components/ui/card.tsx"),
-    [
-      "export const Card = () => null;",
-      "export const CardHeader = () => null;",
-      "export const CardTitle = () => null;",
-      "export const CardDescription = () => null;",
-      "export const CardContent = () => null;"
-    ].join("\n")
-  );
-  writeFileSync(join(cwd, "components/ui/badge.tsx"), "export const Badge = () => null;");
-  writeFileSync(join(cwd, "components/ui/input.tsx"), "export const Input = () => null;");
-  writeFileSync(join(cwd, "components/ui/textarea.tsx"), "export const Textarea = () => null;");
+  writeFileSync(join(cwd, "components/ui/button.tsx"), shadcnButtonSource);
+  writeFileSync(join(cwd, "components/ui/card.tsx"), shadcnCardSource);
+  writeFileSync(join(cwd, "components/ui/badge.tsx"), shadcnBadgeSource);
+  writeFileSync(join(cwd, "components/ui/input.tsx"), shadcnInputSource);
+  writeFileSync(join(cwd, "components/ui/textarea.tsx"), shadcnTextareaSource);
   writeFileSync(join(cwd, "lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
   writeFileSync(join(cwd, "app/layout.tsx"), "export default function Layout() { return null; }");
   writeFileSync(join(cwd, "app/globals.css"), "@theme { --radius: 0.5rem; }");
@@ -192,6 +199,9 @@ test("writes an initial manifest and setup prompts", async () => {
   );
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
     "Board email muted"
+  );
+  expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain(
+    "setBoardEmailEnabled(true)"
   );
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain("boardSlug");
   expect(readFileSync(join(cwd, "betterfeedback/components/feedback-widget.tsx"), "utf8")).toContain("Email muted");
@@ -404,19 +414,10 @@ test("falls back when native shadcn config is package-local from the generation 
   mkdirSync(join(cwd, "packages/app/lib"), { recursive: true });
   mkdirSync(join(cwd, "packages/app/app"), { recursive: true });
   writeFileSync(join(cwd, "packages/app/package.json"), JSON.stringify({ name: "fixture-app" }));
-  writeFileSync(join(cwd, "packages/app/components/ui/button.tsx"), "export const Button = () => null;");
-  writeFileSync(
-    join(cwd, "packages/app/components/ui/card.tsx"),
-    [
-      "export const Card = () => null;",
-      "export const CardHeader = () => null;",
-      "export const CardTitle = () => null;",
-      "export const CardDescription = () => null;",
-      "export const CardContent = () => null;"
-    ].join("\n")
-  );
-  writeFileSync(join(cwd, "packages/app/components/ui/input.tsx"), "export const Input = () => null;");
-  writeFileSync(join(cwd, "packages/app/components/ui/textarea.tsx"), "export const Textarea = () => null;");
+  writeFileSync(join(cwd, "packages/app/components/ui/button.tsx"), shadcnButtonSource);
+  writeFileSync(join(cwd, "packages/app/components/ui/card.tsx"), shadcnCardSource);
+  writeFileSync(join(cwd, "packages/app/components/ui/input.tsx"), shadcnInputSource);
+  writeFileSync(join(cwd, "packages/app/components/ui/textarea.tsx"), shadcnTextareaSource);
   writeFileSync(join(cwd, "packages/app/lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
   writeFileSync(join(cwd, "packages/app/app/globals.css"), "@theme { --radius: 0.5rem; }");
   writeFileSync(

@@ -50,7 +50,7 @@
       "path": "betterfeedback/components/feedback-widget.tsx",
       "owner": "app",
       "kind": "react-feedback-widget",
-      "hash": "sha256:0b32f099b6816f3dc3df766ac3ffd85758faeba19326846741286c18d8b438f4"
+      "hash": "sha256:3f8f71952d3ecb86926fab778bcf9552d9faebe2c2d3dcd55de325e350fe27f6"
     },
     {
       "path": "betterfeedback/components/moderation-panel.tsx",

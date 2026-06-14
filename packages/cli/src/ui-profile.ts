@@ -68,6 +68,7 @@ export type UiPrimitiveProfile = {
   existingPaths: string[];
   missingPaths: string[];
   missingExports: string[];
+  missingContracts: string[];
   strategy: PrimitiveStrategy;
 };
 
@@ -99,6 +100,7 @@ export type UiProfileConfig = {
 export type UiProfileWarningCode =
   | "components-json-missing"
   | "components-json-invalid"
+  | "components-json-ambiguous"
   | "style-not-new-york"
   | "tailwind-css-missing"
   | "css-variables-disabled"
@@ -107,6 +109,7 @@ export type UiProfileWarningCode =
   | "aliases-unresolved"
   | "primitives-incomplete"
   | "primitive-exports-incomplete"
+  | "primitive-contract-incomplete"
   | "fallback-requested";
 
 export type UiProfileWarning = {
@@ -202,6 +205,12 @@ const findFirstExistingFile = (
 
   return null;
 };
+
+const findExistingFiles = (cwd: string, paths: string[]): Array<{ path: string; body: string }> =>
+  paths.flatMap((path) => {
+    const body = readIfExists(cwd, path);
+    return body === null ? [] : [{ path, body }];
+  });
 
 export const workspaceFileCandidates = (paths: string[], packages: WorkspacePackage[]): string[] =>
   unique([...paths, ...packages.flatMap((workspacePackage) => paths.map((path) => join(workspacePackage.path, path)))]);
@@ -316,11 +325,11 @@ const requiredPrimitiveExports = (name: UiPrimitiveName): string[] => {
   }
 };
 
-const exportedNames = (body: string): Set<string> => {
+const exportedRuntimeNames = (body: string): Set<string> => {
   const names = new Set<string>();
   const patterns = [
-    /\bexport\s+(?:const|let|var|function|class|interface|type)\s+([A-Za-z_$][\w$]*)/g,
-    /\bexport\s+(?:declare\s+)?(?:const|let|var|function|class|interface|type)\s+([A-Za-z_$][\w$]*)/g
+    /\bexport\s+(?:const|let|var|class)\s+([A-Za-z_$][\w$]*)/g,
+    /\bexport\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/g
   ];
 
   for (const pattern of patterns) {
@@ -333,6 +342,7 @@ const exportedNames = (body: string): Set<string> => {
     const specifiers = match[1]?.split(",") ?? [];
 
     for (const specifier of specifiers) {
+      if (/^\s*type\b/.test(specifier)) continue;
       const parts = specifier.trim().split(/\s+as\s+/);
       const exported = parts[1] ?? parts[0];
       const name = exported?.trim();
@@ -347,46 +357,93 @@ const exportedNames = (body: string): Set<string> => {
 };
 
 const missingRequiredExports = (body: string, name: UiPrimitiveName): string[] => {
-  const names = exportedNames(body);
+  const names = exportedRuntimeNames(body);
   return requiredPrimitiveExports(name).filter((exportName) => !names.has(exportName));
+};
+
+const hasAnyPattern = (body: string, patterns: RegExp[]): boolean => patterns.some((pattern) => pattern.test(body));
+
+const acceptsProps = (body: string, elementName: string): boolean =>
+  hasAnyPattern(body, [
+    new RegExp(`ComponentProps<["']${elementName}["']`),
+    new RegExp(`${elementName[0]?.toUpperCase() ?? ""}${elementName.slice(1)}HTMLAttributes`),
+    /\.\.\.props\b/,
+    /\bclassName\b/
+  ]);
+
+const missingPrimitiveContracts = (body: string, name: UiPrimitiveName): string[] => {
+  switch (name) {
+    case "Button":
+      return [
+        !/\bvariant\b/.test(body) ? "variant prop" : null,
+        !/\bsize\b/.test(body) ? "size prop" : null,
+        !acceptsProps(body, "button") ? "button props" : null
+      ].filter((item): item is string => Boolean(item));
+    case "Card":
+      return [
+        !acceptsProps(body, "div") ? "card props" : null,
+        !/\bCardContent\b[\s\S]*\bclassName\b/.test(body) ? "CardContent props" : null
+      ].filter((item): item is string => Boolean(item));
+    case "Badge":
+      return [
+        !/\bvariant\b/.test(body) ? "variant prop" : null,
+        !acceptsProps(body, "span") ? "badge props" : null
+      ].filter((item): item is string => Boolean(item));
+    case "Input":
+      return [!acceptsProps(body, "input") ? "input props" : null].filter((item): item is string => Boolean(item));
+    case "Textarea":
+      return [!acceptsProps(body, "textarea") ? "textarea props" : null].filter(
+        (item): item is string => Boolean(item)
+      );
+    case "Select":
+    case "DropdownMenu":
+    case "cn":
+      return [];
+  }
 };
 
 const firstCompatibleExistingPath = (
   cwd: string,
   paths: string[],
   name: UiPrimitiveName
-): { path: string; missingExports: string[] } => {
+): { path: string; missingExports: string[]; missingContracts: string[] } => {
   let firstMissingExports: string[] = [];
+  let firstMissingContracts: string[] = [];
 
   for (const path of paths) {
     const body = readIfExists(cwd, path);
     if (body === null) continue;
 
     const missingExports = missingRequiredExports(body, name);
-    if (missingExports.length === 0) {
-      return { path, missingExports: [] };
+    const missingContracts = missingExports.length === 0 ? missingPrimitiveContracts(body, name) : [];
+    if (missingExports.length === 0 && missingContracts.length === 0) {
+      return { path, missingExports: [], missingContracts: [] };
     }
 
     if (firstMissingExports.length === 0) {
       firstMissingExports = missingExports;
     }
+    if (firstMissingContracts.length === 0) {
+      firstMissingContracts = missingContracts;
+    }
   }
 
-  return { path: "", missingExports: firstMissingExports };
+  return { path: "", missingExports: firstMissingExports, missingContracts: firstMissingContracts };
 };
 
-const exportTarget = (value: unknown): string | null => {
+const runtimeExportTarget = (value: unknown): string | null => {
   if (typeof value === "string") return value;
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
 
   const record = value as Record<string, unknown>;
-  for (const key of ["import", "default", "types"]) {
-    const target = exportTarget(record[key]);
+  for (const key of ["import", "default", "module", "browser", "require", "node", "development", "production"]) {
+    const target = runtimeExportTarget(record[key]);
     if (target) return target;
   }
 
-  for (const item of Object.values(record)) {
-    const target = exportTarget(item);
+  for (const [key, item] of Object.entries(record)) {
+    if (key === "types" || key === "typings") continue;
+    const target = runtimeExportTarget(item);
     if (target) return target;
   }
 
@@ -399,7 +456,13 @@ const packageExportResolution = (
   packages: WorkspacePackage[],
   configRoot: string,
   rootCwd: string
-): { importSpecifier: string; candidatePaths: string[]; existingPaths: string[]; missingExports: string[] } | null => {
+): {
+  importSpecifier: string;
+  candidatePaths: string[];
+  existingPaths: string[];
+  missingExports: string[];
+  missingContracts: string[];
+} | null => {
   const matchedPackage = packages.find((workspacePackage) => workspacePackage.name && alias === workspacePackage.name);
   if (!matchedPackage?.name) return null;
   const exportKey = name === "cn" ? "." : `./${primitiveImportName(name)}`;
@@ -412,7 +475,7 @@ const packageExportResolution = (
       : packageExports && typeof packageExports === "object" && !Array.isArray(packageExports)
         ? (packageExports as Record<string, unknown>)[exportKey]
         : null;
-  const target = exportTarget(exportValue);
+  const target = runtimeExportTarget(exportValue);
 
   if (!target) return null;
 
@@ -425,7 +488,8 @@ const packageExportResolution = (
     importSpecifier: name === "cn" ? matchedPackage.name : `${matchedPackage.name}/${primitiveImportName(name)}`,
     candidatePaths,
     existingPaths: compatible.path ? [relative(configRoot, compatible.path)] : [],
-    missingExports: compatible.missingExports
+    missingExports: compatible.missingExports,
+    missingContracts: compatible.missingContracts
   };
 };
 
@@ -449,6 +513,7 @@ const primitiveProfile = (
       existingPaths: [],
       missingPaths: [],
       missingExports: [],
+      missingContracts: [],
       strategy: "intentional-fallback"
     };
   }
@@ -462,6 +527,7 @@ const primitiveProfile = (
       existingPaths: [],
       missingPaths: [],
       missingExports: [],
+      missingContracts: [],
       strategy: "unsupported"
     };
   }
@@ -484,6 +550,7 @@ const primitiveProfile = (
   const compatible = packageResolution ? null : firstCompatibleExistingPath(options.configCwd, existingPaths, name);
   const nativeExistingPaths = packageResolution?.existingPaths ?? (compatible?.path ? [compatible.path] : []);
   const missingExports = packageResolution?.missingExports ?? compatible?.missingExports ?? [];
+  const missingContracts = packageResolution?.missingContracts ?? compatible?.missingContracts ?? [];
 
   return {
     name,
@@ -494,6 +561,7 @@ const primitiveProfile = (
       existingTypeScriptPaths(options.configCwd, candidate).length === 0
     ),
     missingExports,
+    missingContracts,
     strategy: nativeExistingPaths.length > 0 ? "native" : "unsupported"
   };
 };
@@ -547,10 +615,34 @@ const parseComponentsJson = (
 
 export const detectUiProfile = (options: DetectUiProfileOptions): UiProfile => {
   const packages = options.packages ?? [];
-  const found = findFirstExistingFile(options.cwd, workspaceFileCandidates(["components.json"], packages));
+  const foundCandidates = findExistingFiles(options.cwd, workspaceFileCandidates(["components.json"], packages));
+  const rootCandidate = foundCandidates.find((candidate) => candidate.path === "components.json");
+  const packageCandidates = foundCandidates.filter((candidate) => candidate.path !== "components.json");
+  const found = rootCandidate ?? (packageCandidates.length === 1 ? packageCandidates[0] : null);
   const requestedFallback = options.requestedFallback === true;
 
   if (!found) {
+    if (packageCandidates.length > 1) {
+      return {
+        strategy: "fallback",
+        requestedFallback,
+        config: null,
+        primitives: [],
+        warnings: [
+          {
+            code: "components-json-ambiguous",
+            message: "multiple workspace components.json files found",
+            detail: packageCandidates.map((candidate) => candidate.path).join(", ")
+          }
+        ],
+        sourceFingerprints: packageCandidates.map((candidate) => ({
+          path: candidate.path,
+          sha256: sha256(candidate.body)
+        })),
+        hostShell: hostShell(options.cwd, null)
+      };
+    }
+
     return {
       strategy: "fallback",
       requestedFallback,
@@ -674,16 +766,26 @@ export const detectUiProfile = (options: DetectUiProfileOptions): UiProfile => {
     });
   } else if (missingPrimary.length > 0 && !requestedFallback) {
     const missingExports = missingPrimary.filter((primitive) => primitive.missingExports.length > 0);
+    const missingContracts = missingPrimary.filter((primitive) => primitive.missingContracts.length > 0);
     warnings.push({
-      code: missingExports.length > 0 ? "primitive-exports-incomplete" : "primitives-incomplete",
+      code:
+        missingExports.length > 0
+          ? "primitive-exports-incomplete"
+          : missingContracts.length > 0
+            ? "primitive-contract-incomplete"
+            : "primitives-incomplete",
       message:
         missingExports.length > 0
           ? "local shadcn primitive exports are incomplete"
+          : missingContracts.length > 0
+            ? "local shadcn primitive contracts are incomplete"
           : "local shadcn primitive files are incomplete",
       detail: missingPrimary
         .map((primitive) =>
           primitive.missingExports.length > 0
             ? `${primitive.name}: missing ${primitive.missingExports.join(", ")}`
+            : primitive.missingContracts.length > 0
+              ? `${primitive.name}: missing ${primitive.missingContracts.join(", ")}`
             : `${primitive.name}: ${primitive.candidatePaths.join(" or ")}`
         )
         .join(", ")

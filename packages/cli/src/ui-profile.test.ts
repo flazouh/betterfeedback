@@ -4,6 +4,22 @@ import { join } from "node:path";
 import { expect, test } from "bun:test";
 import { detectUiProfile, detectWorkspacePackages } from "./ui-profile";
 
+const shadcnButtonSource =
+  'export const Button = ({ variant, size, className, ...props }: { variant?: string; size?: string; className?: string } & Record<string, unknown>) => null;';
+const shadcnBadgeSource =
+  'export const Badge = ({ variant, className, ...props }: { variant?: string; className?: string } & Record<string, unknown>) => null;';
+const shadcnInputSource =
+  'export const Input = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;';
+const shadcnTextareaSource =
+  'export const Textarea = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;';
+const shadcnCardSource = [
+  'export const Card = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;',
+  'export const CardHeader = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;',
+  'export const CardTitle = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;',
+  'export const CardDescription = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;',
+  'export const CardContent = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;'
+].join("\n");
+
 const createRootPackage = (cwd: string, extra: Record<string, unknown> = {}) => {
   writeFileSync(
     join(cwd, "package.json"),
@@ -20,20 +36,11 @@ const writeRootShadcn = (cwd: string) => {
   mkdirSync(join(cwd, "components/ui"), { recursive: true });
   mkdirSync(join(cwd, "lib"), { recursive: true });
   mkdirSync(join(cwd, "app"), { recursive: true });
-  writeFileSync(join(cwd, "components/ui/button.tsx"), "export const Button = () => null;");
-  writeFileSync(
-    join(cwd, "components/ui/card.tsx"),
-    [
-      "export const Card = () => null;",
-      "export const CardHeader = () => null;",
-      "export const CardTitle = () => null;",
-      "export const CardDescription = () => null;",
-      "export const CardContent = () => null;"
-    ].join("\n")
-  );
-  writeFileSync(join(cwd, "components/ui/badge.tsx"), "export const Badge = () => null;");
-  writeFileSync(join(cwd, "components/ui/input.tsx"), "export const Input = () => null;");
-  writeFileSync(join(cwd, "components/ui/textarea.tsx"), "export const Textarea = () => null;");
+  writeFileSync(join(cwd, "components/ui/button.tsx"), shadcnButtonSource);
+  writeFileSync(join(cwd, "components/ui/card.tsx"), shadcnCardSource);
+  writeFileSync(join(cwd, "components/ui/badge.tsx"), shadcnBadgeSource);
+  writeFileSync(join(cwd, "components/ui/input.tsx"), shadcnInputSource);
+  writeFileSync(join(cwd, "components/ui/textarea.tsx"), shadcnTextareaSource);
   writeFileSync(join(cwd, "lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
   writeFileSync(join(cwd, "app/layout.tsx"), "export default function Layout() { return null; }");
   writeFileSync(join(cwd, "app/globals.css"), "@theme { --radius: 0.5rem; }");
@@ -101,6 +108,121 @@ test("detects native root shadcn UI profile with fingerprints and shell hints", 
   });
 });
 
+test("does not treat type-only primitive exports as native", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-ui-profile-"));
+  createRootPackage(cwd);
+  writeRootShadcn(cwd);
+  writeFileSync(join(cwd, "components/ui/button.tsx"), "export type Button = () => null;");
+
+  const profile = detectUiProfile({ cwd });
+
+  expect(profile.strategy).toBe("native-with-warnings");
+  expect(profile.primitives).toContainEqual(
+    expect.objectContaining({
+      name: "Button",
+      existingPaths: [],
+      missingExports: ["Button"],
+      strategy: "unsupported"
+    })
+  );
+  expect(profile.warnings).toContainEqual(
+    expect.objectContaining({
+      code: "primitive-exports-incomplete",
+      message: "local shadcn primitive exports are incomplete"
+    })
+  );
+});
+
+test("does not treat exported-but-incompatible primitives as native", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-ui-profile-"));
+  createRootPackage(cwd);
+  writeRootShadcn(cwd);
+  writeFileSync(join(cwd, "components/ui/button.tsx"), "export const Button = () => null;");
+
+  const profile = detectUiProfile({ cwd });
+
+  expect(profile.strategy).toBe("native-with-warnings");
+  expect(profile.primitives).toContainEqual(
+    expect.objectContaining({
+      name: "Button",
+      existingPaths: [],
+      missingContracts: ["variant prop", "size prop", "button props"],
+      strategy: "unsupported"
+    })
+  );
+  expect(profile.warnings).toContainEqual(
+    expect.objectContaining({
+      code: "primitive-contract-incomplete",
+      message: "local shadcn primitive contracts are incomplete"
+    })
+  );
+});
+
+test("detects native primitives through tsconfig path aliases", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-ui-profile-"));
+  createRootPackage(cwd);
+  mkdirSync(join(cwd, "src/design/ui"), { recursive: true });
+  mkdirSync(join(cwd, "src/lib"), { recursive: true });
+  mkdirSync(join(cwd, "app"), { recursive: true });
+  writeFileSync(join(cwd, "src/design/ui/button.tsx"), shadcnButtonSource);
+  writeFileSync(join(cwd, "src/design/ui/card.tsx"), shadcnCardSource);
+  writeFileSync(join(cwd, "src/design/ui/badge.tsx"), shadcnBadgeSource);
+  writeFileSync(join(cwd, "src/design/ui/input.tsx"), shadcnInputSource);
+  writeFileSync(join(cwd, "src/design/ui/textarea.tsx"), shadcnTextareaSource);
+  writeFileSync(join(cwd, "src/lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
+  writeFileSync(join(cwd, "app/globals.css"), "@theme { --radius: 0.5rem; }");
+  writeFileSync(
+    join(cwd, "tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: {
+        baseUrl: ".",
+        paths: {
+          "@ui/*": ["src/design/ui/*"],
+          "@components/*": ["src/design/*"],
+          "@utils": ["src/lib/utils"]
+        }
+      }
+    })
+  );
+  writeFileSync(
+    join(cwd, "components.json"),
+    JSON.stringify({
+      style: "new-york",
+      iconLibrary: "lucide",
+      tailwind: {
+        css: "app/globals.css",
+        cssVariables: true
+      },
+      aliases: {
+        ui: "@ui",
+        components: "@components",
+        utils: "@utils"
+      }
+    })
+  );
+
+  const profile = detectUiProfile({ cwd });
+
+  expect(profile.strategy).toBe("native");
+  expect(profile.primitives).toContainEqual(
+    expect.objectContaining({
+      name: "Button",
+      importSpecifier: "@ui/button",
+      existingPaths: ["src/design/ui/button.tsx"],
+      strategy: "native"
+    })
+  );
+  expect(profile.primitives).toContainEqual(
+    expect.objectContaining({
+      name: "cn",
+      importSpecifier: "@utils",
+      existingPaths: ["src/lib/utils.ts"],
+      strategy: "native"
+    })
+  );
+  expect(profile.sourceFingerprints.map((fingerprint) => fingerprint.path)).toContain("tsconfig.json");
+});
+
 test("detects workspace package import candidates for package-owned primitives", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-ui-profile-"));
   createRootPackage(cwd, {
@@ -109,18 +231,9 @@ test("detects workspace package import candidates for package-owned primitives",
   mkdirSync(join(cwd, "packages/app"), { recursive: true });
   mkdirSync(join(cwd, "packages/ui/src"), { recursive: true });
   writeFileSync(join(cwd, "packages/app/package.json"), JSON.stringify({ name: "@acme/app" }));
-  writeFileSync(join(cwd, "packages/ui/src/button.tsx"), "export const Button = () => null;");
-  writeFileSync(
-    join(cwd, "packages/ui/src/card.tsx"),
-    [
-      "export const Card = () => null;",
-      "export const CardHeader = () => null;",
-      "export const CardTitle = () => null;",
-      "export const CardDescription = () => null;",
-      "export const CardContent = () => null;"
-    ].join("\n")
-  );
-  writeFileSync(join(cwd, "packages/ui/src/badge.tsx"), "export const Badge = () => null;");
+  writeFileSync(join(cwd, "packages/ui/src/button.tsx"), shadcnButtonSource);
+  writeFileSync(join(cwd, "packages/ui/src/card.tsx"), shadcnCardSource);
+  writeFileSync(join(cwd, "packages/ui/src/badge.tsx"), shadcnBadgeSource);
   writeFileSync(join(cwd, "packages/ui/src/index.ts"), "export const cn = (...values: string[]) => values.join(' ');");
   writeFileSync(
     join(cwd, "packages/ui/package.json"),
@@ -174,6 +287,93 @@ test("detects workspace package import candidates for package-owned primitives",
   );
   expect(profile.sourceFingerprints.map((fingerprint) => fingerprint.path)).toContain("packages/ui/package.json");
   expect(profile.sourceFingerprints.map((fingerprint) => fingerprint.path)).toContain("packages/ui/src/button.tsx");
+});
+
+test("does not treat types-only package exports as native runtime primitives", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-ui-profile-"));
+  createRootPackage(cwd, {
+    workspaces: ["packages/*"]
+  });
+  mkdirSync(join(cwd, "packages/app"), { recursive: true });
+  mkdirSync(join(cwd, "packages/ui/src"), { recursive: true });
+  writeFileSync(join(cwd, "packages/app/package.json"), JSON.stringify({ name: "@acme/app" }));
+  writeFileSync(join(cwd, "packages/ui/src/button.d.ts"), "export type Button = () => null;");
+  writeFileSync(join(cwd, "packages/ui/src/card.tsx"), shadcnCardSource);
+  writeFileSync(join(cwd, "packages/ui/src/badge.tsx"), shadcnBadgeSource);
+  writeFileSync(join(cwd, "packages/ui/src/index.ts"), "export const cn = (...values: string[]) => values.join(' ');");
+  writeFileSync(
+    join(cwd, "packages/ui/package.json"),
+    JSON.stringify({
+      name: "@acme/ui",
+      exports: {
+        "./button": { types: "./src/button.d.ts" },
+        "./card": "./src/card.tsx",
+        "./badge": "./src/badge.tsx",
+        ".": "./src/index.ts"
+      }
+    })
+  );
+  writeFileSync(
+    join(cwd, "packages/app/components.json"),
+    JSON.stringify({
+      style: "new-york",
+      iconLibrary: "lucide",
+      tailwind: {
+        css: "src/styles.css",
+        cssVariables: true
+      },
+      aliases: {
+        ui: "@acme/ui",
+        components: "@acme/ui",
+        utils: "@acme/ui"
+      }
+    })
+  );
+
+  const packages = detectWorkspacePackages(cwd, JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")));
+  const profile = detectUiProfile({ cwd, packages });
+
+  expect(profile.strategy).toBe("native-with-warnings");
+  expect(profile.primitives).toContainEqual(
+    expect.objectContaining({
+      name: "Button",
+      importSpecifier: "@acme/ui/button",
+      existingPaths: [],
+      strategy: "unsupported"
+    })
+  );
+});
+
+test("returns fallback instead of picking a workspace components.json ambiguously", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-ui-profile-"));
+  createRootPackage(cwd, {
+    workspaces: ["apps/*"]
+  });
+  mkdirSync(join(cwd, "apps/admin"), { recursive: true });
+  mkdirSync(join(cwd, "apps/web"), { recursive: true });
+  writeFileSync(join(cwd, "apps/admin/package.json"), JSON.stringify({ name: "@acme/admin" }));
+  writeFileSync(join(cwd, "apps/web/package.json"), JSON.stringify({ name: "@acme/web" }));
+  writeFileSync(join(cwd, "apps/admin/components.json"), JSON.stringify({ aliases: { ui: "@/components/ui" } }));
+  writeFileSync(join(cwd, "apps/web/components.json"), JSON.stringify({ aliases: { ui: "@/components/ui" } }));
+
+  const packages = detectWorkspacePackages(cwd, JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")));
+  const profile = detectUiProfile({ cwd, packages });
+
+  expect(profile.strategy).toBe("fallback");
+  expect(profile.config).toBe(null);
+  expect(profile.primitives).toEqual([]);
+  expect(profile.warnings).toContainEqual(
+    expect.objectContaining({
+      code: "components-json-ambiguous",
+      message: "multiple workspace components.json files found"
+    })
+  );
+  expect(profile.warnings[0]?.detail).toContain("apps/admin/components.json");
+  expect(profile.warnings[0]?.detail).toContain("apps/web/components.json");
+  expect(profile.sourceFingerprints.map((fingerprint) => fingerprint.path).sort()).toEqual([
+    "apps/admin/components.json",
+    "apps/web/components.json"
+  ]);
 });
 
 test("does not mark package primitives native when exported files are missing", () => {
@@ -289,6 +489,17 @@ test("detects pnpm workspace package patterns", () => {
   ]);
 });
 
+test("detects pnpm workspace package patterns without a root package.json", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-ui-profile-"));
+  writeFileSync(join(cwd, "pnpm-workspace.yaml"), ["packages:", "  - apps/*"].join("\n"));
+  mkdirSync(join(cwd, "apps/web"), { recursive: true });
+  writeFileSync(join(cwd, "apps/web/package.json"), JSON.stringify({ name: "@acme/web" }));
+
+  const packages = detectWorkspacePackages(cwd, {});
+
+  expect(packages.map((workspacePackage) => workspacePackage.path)).toEqual(["apps/web"]);
+});
+
 test("detects native UI workspace fixture through package exports", () => {
   const cwd = join(import.meta.dir, "../test-fixtures/native-ui-workspace");
   const rootPackage = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
@@ -377,7 +588,7 @@ test("marks incomplete primitive capabilities as native with warnings", () => {
   createRootPackage(cwd);
   mkdirSync(join(cwd, "components/ui"), { recursive: true });
   mkdirSync(join(cwd, "lib"), { recursive: true });
-  writeFileSync(join(cwd, "components/ui/button.tsx"), "export const Button = () => null;");
+  writeFileSync(join(cwd, "components/ui/button.tsx"), shadcnButtonSource);
   writeFileSync(join(cwd, "lib/utils.ts"), "export const cn = (...values: string[]) => values.join(' ');");
   writeFileSync(
     join(cwd, "components.json"),

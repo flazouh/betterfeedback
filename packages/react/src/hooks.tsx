@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   AttachmentRecord,
   BetterFeedbackApiError,
@@ -78,6 +78,7 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
   const [commentsByFeedbackId, setCommentsByFeedbackId] = useState<Record<string, CommentRecord[]>>({});
   const [attachmentsByFeedbackId, setAttachmentsByFeedbackId] = useState<Record<string, AttachmentRecord[]>>({});
   const [votesByFeedbackId, setVotesByFeedbackId] = useState<Record<string, VoteRecord[]>>({});
+  const refreshRequestId = useRef(0);
 
   const loadBoards = useCallback(async () => {
     const result = await client.listBoards();
@@ -108,6 +109,10 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
   );
 
   const refresh = useCallback(async () => {
+    const requestId = refreshRequestId.current + 1;
+    refreshRequestId.current = requestId;
+    const isLatestRequest = () => refreshRequestId.current === requestId;
+
     setLoading(true);
     const listOptions = {
       ...(options.boardSlug ? { boardSlug: options.boardSlug } : {}),
@@ -119,26 +124,17 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
       options.boardSlug ? client.getBoard(options.boardSlug) : Promise.resolve(null)
     ]);
 
-    if (boardsResult.ok) {
-      setBoards(boardsResult.data.boards);
+    if (!isLatestRequest()) {
+      return;
     }
 
-    if (boardResult?.ok) {
-      setCurrentBoard(boardResult.data.board);
-    } else if (!options.boardSlug) {
-      setCurrentBoard(null);
-    }
+    const sortedFeedback = feedbackResult.ok ? sortFeedbackForDisplay(feedbackResult.data.feedback) : [];
+    const nextComments: Record<string, CommentRecord[]> = {};
+    const nextAttachments: Record<string, AttachmentRecord[]> = {};
 
     if (feedbackResult.ok) {
-      const sorted = sortFeedbackForDisplay(feedbackResult.data.feedback);
-      setFeedback(sorted);
-      setStatuses(feedbackResult.data.statuses ?? []);
-      setVotesByFeedbackId(feedbackResult.data.votesByFeedbackId ?? {});
-
-      const nextComments: Record<string, CommentRecord[]> = {};
-      const nextAttachments: Record<string, AttachmentRecord[]> = {};
       await Promise.all(
-        sorted.map(async (item) => {
+        sortedFeedback.map(async (item) => {
           const [comments, attachments] = await Promise.all([
             client.listComments(item.id, options.moderation ? { moderation: true } : undefined),
             client.listAttachments(item.id)
@@ -153,6 +149,26 @@ export const useBetterFeedback = (options: UseBetterFeedbackOptions = {}): UseBe
           }
         })
       );
+    }
+
+    if (!isLatestRequest()) {
+      return;
+    }
+
+    if (boardsResult.ok) {
+      setBoards(boardsResult.data.boards);
+    }
+
+    if (boardResult?.ok) {
+      setCurrentBoard(boardResult.data.board);
+    } else if (!options.boardSlug) {
+      setCurrentBoard(null);
+    }
+
+    if (feedbackResult.ok) {
+      setFeedback(sortedFeedback);
+      setStatuses(feedbackResult.data.statuses ?? []);
+      setVotesByFeedbackId(feedbackResult.data.votesByFeedbackId ?? {});
       setCommentsByFeedbackId(nextComments);
       setAttachmentsByFeedbackId(nextAttachments);
       setError(null);
