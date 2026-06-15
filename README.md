@@ -47,6 +47,21 @@ The installed surface belongs to the host app:
 
 That ownership is part of the moat. The next layer is feedback-to-work automation: GitHub issue linking, status sync, and background agents that triage or act on feedback under the host app's permissions and audit trail.
 
+## How It Compares
+
+Most popular feedback tools are managed products: you create a portal, embed a widget, connect integrations, or build against their API. That can be exactly right when you want a hosted product-management workspace. BetterFeedback is for the different case: you want the feedback system to become app code, app UI, and app data.
+
+| Product | Best fit | Integration model | Feedback data | UI and code ownership |
+| --- | --- | --- | --- | --- |
+| BetterFeedback | Product teams that want feedback boards inside their own app codebase | Generates app-owned files, schema, migrations, adapters, prompts, route handlers, and UI | Your database | Your repo and design system |
+| [Canny](https://canny.io/) | Hosted feedback portal, roadmap, and prioritization workflows | Hosted portal, embeddable widget, or custom UI built against the Canny API | Canny | Canny portal/widget, or your custom UI backed by Canny |
+| [UserVoice](https://uservoice.com/) | Enterprise feedback intake, customer intelligence, and product decision workflows | Web portal, forums, widgets, SSO, and integrations | UserVoice | UserVoice portal/widget and configuration |
+| [Productboard](https://www.productboard.com/) | Product-management teams that need feedback, insights, prioritization, and roadmap alignment | Productboard workspace with portals, integrations, APIs, and roadmaps | Productboard | Productboard workspace and portal surfaces |
+| [Featurebase](https://www.featurebase.app/) | Hosted feedback, support, changelog, and roadmap workflows in one tool | Public or embedded feedback portal, widgets, changelog, and integrations | Featurebase | Featurebase portal/widget with theme customization |
+| [Nolt](https://nolt.io/) | Lightweight feedback boards, roadmap, kanban, and changelog | Hosted boards embedded through iframe, modal, button, SSO, and API | Nolt | Nolt-hosted boards and embeds |
+
+The difference is not "hosted tools are bad." The difference is ownership. If you want a managed feedback portal, use one. If you want your agent and your engineers to own the code, database, UI, permissions, and upgrade path inside the product, BetterFeedback is built for that.
+
 ## Status
 
 BetterFeedback is pre-1.0 and actively evolving. The first production-grade path targets Bun, Next.js App Router, Prisma/Postgres, React, and shadcn-style UI.
