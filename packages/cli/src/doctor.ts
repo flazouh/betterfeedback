@@ -198,6 +198,12 @@ const generatedTypescriptFiles = (cwd: string, manifest: BetterFeedbackManifest)
     .map((file) => join(cwd, file.path))
     .filter((path) => existsSync(path));
 
+const typeRootsFor = (cwd: string): string[] =>
+  [
+    findUp(cwd, join("node_modules", "@types")),
+    findUp(cwd, join("node_modules", ".bun", "node_modules", "@types"))
+  ].filter((path): path is string => path !== null);
+
 const stripJsonComments = (body: string): string => {
   let output = "";
   let inString = false;
@@ -379,6 +385,7 @@ const generatedTypeScriptCheck = (
     ...pathConfig.paths,
     ...betterFeedbackPackageTypePaths(absoluteCwd, pathConfig.baseUrl)
   };
+  const typeRoots = typeRootsFor(absoluteCwd);
   const compilerOptions = {
     ...(existsSync(hostTsconfigPath)
       ? {}
@@ -390,6 +397,7 @@ const generatedTypeScriptCheck = (
           jsx: "react-jsx"
         }),
     ...(Object.keys(paths).length > 0 ? { baseUrl: pathConfig.baseUrl, paths } : {}),
+    ...(typeRoots.length > 0 ? { typeRoots } : {}),
     noEmit: true,
     skipLibCheck: true,
     incremental: false,

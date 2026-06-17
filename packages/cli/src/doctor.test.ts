@@ -66,6 +66,7 @@ const createTypecheckedProject = () => {
         typescript: "^5.9.3"
       },
       devDependencies: {
+        "@types/bun": "^1.3.4",
         "@types/react": "^19.2.7"
       }
     })
@@ -80,6 +81,7 @@ const createTypecheckedProject = () => {
         module: "ESNext",
         moduleResolution: "bundler",
         jsx: "react-jsx",
+        types: ["bun"],
         allowSyntheticDefaultImports: true,
         esModuleInterop: true,
         baseUrl: ".",
