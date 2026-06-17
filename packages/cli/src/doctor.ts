@@ -1,5 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { resolveCommand } from "package-manager-detector/commands";
 import { getUiProfileStatus, readManifest, type BetterFeedbackManifest } from "./manifest";
 import type { CheckResult } from "./render";
@@ -87,20 +89,28 @@ const addDevDependencyCommand = (cwd: string, pkg: PackageJson, name: string): s
   return commandToString(command) ?? `bun add -d ${name}`;
 };
 
+const requiredBetterFeedbackPackages = [
+  "@betterfeedback/core",
+  "@betterfeedback/http",
+  "@betterfeedback/next",
+  "@betterfeedback/prisma",
+  "@betterfeedback/react"
+];
+
+const missingBetterFeedbackDependencies = (
+  pkg: PackageJson,
+  packages: WorkspacePackage[] = []
+): string[] => {
+  const allPackageJsons = [pkg, ...packages.map((workspacePackage) => workspacePackage.packageJson)];
+  return requiredBetterFeedbackPackages.filter((name) => !allPackageJsons.some((packageJson) => hasDependency(packageJson, name)));
+};
+
 const betterFeedbackDependencyChecks = (
   cwd: string,
   pkg: PackageJson,
   packages: WorkspacePackage[] = []
 ): CheckResult[] => {
-  const required = [
-    "@betterfeedback/core",
-    "@betterfeedback/http",
-    "@betterfeedback/next",
-    "@betterfeedback/prisma",
-    "@betterfeedback/react"
-  ];
-  const allPackageJsons = [pkg, ...packages.map((workspacePackage) => workspacePackage.packageJson)];
-  const missing = required.filter((name) => !allPackageJsons.some((packageJson) => hasDependency(packageJson, name)));
+  const missing = missingBetterFeedbackDependencies(pkg, packages);
   const packageDetails = packages.length > 0 ? ` across ${[".", ...packages.map((item) => item.path)].join(", ")}` : "";
 
   if (missing.length === 0) {
@@ -109,7 +119,7 @@ const betterFeedbackDependencyChecks = (
         status: "pass",
         label: "Packages",
         message: "BetterFeedback package dependencies detected",
-        detail: `${required.join(", ")}${packageDetails}`
+        detail: `${requiredBetterFeedbackPackages.join(", ")}${packageDetails}`
       }
     ];
   }
@@ -163,6 +173,288 @@ const findFirstExistingFile = (
 };
 
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
+
+const hasWorkspaceDependency = (
+  pkg: PackageJson,
+  packages: WorkspacePackage[],
+  name: string
+): boolean => [pkg, ...packages.map((workspacePackage) => workspacePackage.packageJson)].some((packageJson) => hasDependency(packageJson, name));
+
+const findUp = (cwd: string, relativePath: string): string | null => {
+  let current = resolve(cwd);
+
+  while (true) {
+    const candidate = join(current, relativePath);
+    if (existsSync(candidate)) return candidate;
+    const parent = dirname(current);
+    if (parent === current) return null;
+    current = parent;
+  }
+};
+
+const generatedTypescriptFiles = (cwd: string, manifest: BetterFeedbackManifest): string[] =>
+  manifest.generatedFiles
+    .filter((file) => /\.(?:ts|tsx)$/.test(file.path))
+    .map((file) => join(cwd, file.path))
+    .filter((path) => existsSync(path));
+
+const stripJsonComments = (body: string): string => {
+  let output = "";
+  let inString = false;
+  let inLineComment = false;
+  let inBlockComment = false;
+  let escaped = false;
+
+  for (let index = 0; index < body.length; index += 1) {
+    const char = body[index];
+    const next = body[index + 1];
+
+    if (inLineComment) {
+      if (char === "\n") {
+        inLineComment = false;
+        output += char;
+      }
+      continue;
+    }
+
+    if (inBlockComment) {
+      if (char === "*" && next === "/") {
+        inBlockComment = false;
+        index += 1;
+      }
+      continue;
+    }
+
+    if (inString) {
+      output += char;
+      if (escaped) {
+        escaped = false;
+      } else if (char === "\\") {
+        escaped = true;
+      } else if (char === "\"") {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (char === "\"") {
+      inString = true;
+      output += char;
+      continue;
+    }
+
+    if (char === "/" && next === "/") {
+      inLineComment = true;
+      index += 1;
+      continue;
+    }
+
+    if (char === "/" && next === "*") {
+      inBlockComment = true;
+      index += 1;
+      continue;
+    }
+
+    output += char;
+  }
+
+  return output;
+};
+
+const readTsconfigCompilerOptions = (
+  path: string
+): { baseUrl?: string; paths?: Record<string, string[]> } => {
+  try {
+    const parsed = JSON.parse(stripJsonComments(readFileSync(path, "utf8"))) as {
+      compilerOptions?: {
+        baseUrl?: unknown;
+        paths?: unknown;
+      };
+    };
+    const baseUrl = typeof parsed.compilerOptions?.baseUrl === "string" ? parsed.compilerOptions.baseUrl : undefined;
+    const rawPaths = parsed.compilerOptions?.paths;
+    const paths =
+      rawPaths && typeof rawPaths === "object" && !Array.isArray(rawPaths)
+        ? Object.fromEntries(
+            Object.entries(rawPaths)
+              .filter(
+                (entry): entry is [string, string[]] =>
+                  typeof entry[0] === "string" && Array.isArray(entry[1]) && entry[1].every((value) => typeof value === "string")
+              )
+          )
+        : undefined;
+
+    return {
+      ...(baseUrl ? { baseUrl } : {}),
+      ...(paths ? { paths } : {})
+    };
+  } catch {
+    return {};
+  }
+};
+
+const pathRelativeToBaseUrl = (baseUrl: string, absolutePath: string): string => {
+  const value = relative(baseUrl, absolutePath).replaceAll("\\", "/");
+  return value.startsWith(".") ? value : `./${value}`;
+};
+
+const readTsconfigPathConfig = (
+  tsconfigPath: string
+): { baseUrl: string; paths: Record<string, string[]> } => {
+  const options = readTsconfigCompilerOptions(tsconfigPath);
+  const baseUrl = resolve(dirname(tsconfigPath), options.baseUrl ?? ".");
+
+  const paths = Object.fromEntries(
+    Object.entries(options.paths ?? {}).map(([alias, values]) => [
+      alias,
+      values.map((value) => (isAbsolute(value) ? pathRelativeToBaseUrl(baseUrl, value) : value))
+    ])
+  );
+
+  return { baseUrl, paths };
+};
+
+const betterFeedbackPackageTypePaths = (cwd: string, baseUrl: string): Record<string, string[]> =>
+  Object.fromEntries(
+    requiredBetterFeedbackPackages.flatMap((name) => {
+      const packageJsonPath = findUp(cwd, join("node_modules", ...name.split("/"), "package.json"));
+      if (!packageJsonPath) return [];
+
+      try {
+        const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8")) as {
+          exports?: { "."?: { types?: unknown } };
+          types?: unknown;
+        };
+        const typePath =
+          typeof packageJson.exports?.["."]?.types === "string"
+            ? packageJson.exports["."].types
+            : typeof packageJson.types === "string"
+            ? packageJson.types
+            : null;
+        if (!typePath) return [];
+
+        const absoluteTypePath = resolve(dirname(packageJsonPath), typePath);
+        return existsSync(absoluteTypePath) ? [[name, [pathRelativeToBaseUrl(baseUrl, absoluteTypePath)]] as const] : [];
+      } catch {
+        return [];
+      }
+    })
+  );
+
+const generatedTypeScriptCheck = (
+  cwd: string,
+  pkg: PackageJson,
+  manifest: BetterFeedbackManifest,
+  packages: WorkspacePackage[]
+): CheckResult | null => {
+  const absoluteCwd = resolve(cwd);
+
+  if (!hasWorkspaceDependency(pkg, packages, "typescript")) return null;
+
+  const missingPackages = missingBetterFeedbackDependencies(pkg, packages);
+  if (missingPackages.length > 0) return null;
+
+  const files = generatedTypescriptFiles(absoluteCwd, manifest);
+  if (files.length === 0) return null;
+
+  const tsc = findUp(absoluteCwd, join("node_modules", ".bin", process.platform === "win32" ? "tsc.cmd" : "tsc"));
+  if (!tsc) {
+    return {
+      status: "warn",
+      label: "Generated TypeScript",
+      message: "generated TypeScript check could not find a local tsc binary",
+      fix: `Run: ${addDevDependencyCommand(cwd, pkg, "typescript")}`
+    };
+  }
+
+  const tempDir = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-ts-"));
+  const cssModulesPath = join(tempDir, "css-modules.d.ts");
+  const typecheckConfigPath = join(tempDir, "tsconfig.json");
+  const tsBuildInfoPath = join(tempDir, "generated.tsbuildinfo");
+  const hostTsconfigPath = join(absoluteCwd, "tsconfig.json");
+  const pathConfig = existsSync(hostTsconfigPath)
+    ? readTsconfigPathConfig(hostTsconfigPath)
+    : { baseUrl: absoluteCwd, paths: {} };
+  const paths = {
+    ...pathConfig.paths,
+    ...betterFeedbackPackageTypePaths(absoluteCwd, pathConfig.baseUrl)
+  };
+  const compilerOptions = {
+    ...(existsSync(hostTsconfigPath)
+      ? {}
+      : {
+          strict: true,
+          module: "ESNext",
+          target: "ESNext",
+          moduleResolution: "bundler",
+          jsx: "react-jsx"
+        }),
+    ...(Object.keys(paths).length > 0 ? { baseUrl: pathConfig.baseUrl, paths } : {}),
+    noEmit: true,
+    skipLibCheck: true,
+    incremental: false,
+    tsBuildInfoFile: tsBuildInfoPath,
+    allowArbitraryExtensions: true
+  };
+
+  try {
+    writeFileSync(
+      cssModulesPath,
+      `declare module "*.module.css" {
+  const classes: Record<string, string>;
+  export default classes;
+}
+`
+    );
+    writeFileSync(
+      typecheckConfigPath,
+      `${JSON.stringify(
+        {
+          ...(existsSync(hostTsconfigPath) ? { extends: hostTsconfigPath } : {}),
+          compilerOptions,
+          include: [],
+          files: [cssModulesPath, ...files]
+        },
+        null,
+        2
+      )}\n`
+    );
+
+    const result = spawnSync(tsc, ["--project", typecheckConfigPath, "--pretty", "false"], {
+      cwd: absoluteCwd,
+      encoding: "utf8",
+      maxBuffer: 1024 * 1024
+    });
+
+    if (result.status === 0) {
+      return {
+        status: "pass",
+        label: "Generated TypeScript",
+        message: "manifest-tracked TypeScript files compile"
+      };
+    }
+
+    const output = [
+      result.stdout,
+      result.stderr,
+      result.error ? `${result.error.name}: ${result.error.message}` : "",
+      result.signal ? `tsc exited with signal ${result.signal}` : "",
+      result.status === null ? "tsc exited without an exit status" : ""
+    ]
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+    return {
+      status: "fail",
+      label: "Generated TypeScript",
+      message: "manifest-tracked TypeScript files do not compile",
+      detail: output.split("\n").slice(0, 12).join("\n"),
+      fix: "Fix the generated BetterFeedback TypeScript files or rerun betterfeedback init with the current packages, then rerun doctor."
+    };
+  } finally {
+    rmSync(tempDir, { force: true, recursive: true });
+  }
+};
 
 const routeExportsName = (body: string, name: string): boolean => {
   const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -1393,6 +1685,9 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
         label: "Generated files",
         message: `${manifest.manifest.generatedFiles.length} tracked file${manifest.manifest.generatedFiles.length === 1 ? "" : "s"} present`
       });
+
+      const generatedTypeScript = generatedTypeScriptCheck(cwd, pkg, manifest.manifest, packages);
+      if (generatedTypeScript) checks.push(generatedTypeScript);
     } else {
       checks.push({
         status: "fail",

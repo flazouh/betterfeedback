@@ -18,10 +18,15 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     command: "doctor",
     ok: true,
     summary: {
-      pass: 35,
+      pass: 36,
       warn: 0,
       fail: 0
     }
+  });
+  expect(doctorBody.checks).toContainEqual({
+    status: "pass",
+    label: "Generated TypeScript",
+    message: "manifest-tracked TypeScript files compile"
   });
   expect(doctorBody.checks).toContainEqual({
     status: "pass",

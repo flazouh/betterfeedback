@@ -51,6 +51,54 @@ const writeRootShadcn = (cwd: string) => {
   );
 };
 
+const createTypecheckedProject = () => {
+  const cwd = mkdtempSync(join(process.cwd(), ".tmp-betterfeedback-doctor-"));
+  writeFileSync(
+    join(cwd, "package.json"),
+    JSON.stringify({
+      dependencies: {
+        "@betterfeedback/core": "workspace:*",
+        "@betterfeedback/http": "workspace:*",
+        "@betterfeedback/next": "workspace:*",
+        "@betterfeedback/prisma": "workspace:*",
+        "@betterfeedback/react": "workspace:*",
+        react: "^19.2.1",
+        typescript: "^5.9.3"
+      },
+      devDependencies: {
+        "@types/react": "^19.2.7"
+      }
+    })
+  );
+  writeFileSync(
+    join(cwd, "tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: {
+        strict: true,
+        target: "ES2022",
+        lib: ["ES2022", "DOM"],
+        module: "ESNext",
+        moduleResolution: "bundler",
+        jsx: "react-jsx",
+        allowSyntheticDefaultImports: true,
+        esModuleInterop: true,
+        baseUrl: ".",
+        paths: {
+          "@betterfeedback/core": ["../packages/core/dist/index.d.mts"],
+          "@betterfeedback/http": ["../packages/http/dist/index.d.mts"],
+          "@betterfeedback/next": ["../packages/next/dist/index.d.mts"],
+          "@betterfeedback/prisma": ["../packages/prisma/dist/index.d.mts"],
+          "@betterfeedback/react": ["../packages/react/dist/index.d.mts"],
+          react: ["../packages/react/node_modules/@types/react/index.d.ts"],
+          "react/jsx-runtime": ["../packages/react/node_modules/@types/react/jsx-runtime.d.ts"]
+        }
+      }
+    })
+  );
+
+  return cwd;
+};
+
 test("reports a missing package.json as a failure", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
   expect(runDoctorChecks(cwd)).toContainEqual({
@@ -94,6 +142,56 @@ test("fails when manifest-tracked generated files are missing", () => {
     detail: "betterfeedback/permissions.ts",
     fix: "Restore the missing app-owned files or rerun betterfeedback init and review the diff."
   });
+});
+
+test("passes generated TypeScript check when manifest-tracked files compile", () => {
+  const cwd = createTypecheckedProject();
+
+  try {
+    writeInitialManifest({ cwd });
+
+    expect(runDoctorChecks(cwd)).toContainEqual({
+      status: "pass",
+      label: "Generated TypeScript",
+      message: "manifest-tracked TypeScript files compile"
+    });
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
+});
+
+test("fails generated TypeScript check when generated files drift from package types", () => {
+  const cwd = createTypecheckedProject();
+
+  try {
+    writeInitialManifest({ cwd });
+    const repositoryPath = join(cwd, "betterfeedback/repository.ts");
+    const repositorySource = readFileSync(repositoryPath, "utf8");
+    writeFileSync(
+      repositoryPath,
+      repositorySource.replace(
+        `  async listVotes() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+`,
+        ""
+      )
+    );
+
+    const checks = runDoctorChecks(cwd);
+    const generatedTypeScript = checks.find((check) => check.label === "Generated TypeScript");
+
+    expect(generatedTypeScript).toEqual(
+      expect.objectContaining({
+        status: "fail",
+        label: "Generated TypeScript",
+        message: "manifest-tracked TypeScript files do not compile"
+      })
+    );
+    expect(generatedTypeScript?.detail).toContain("listVotes");
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
 });
 
 test("warns when generated setup glue is still stubbed", () => {
