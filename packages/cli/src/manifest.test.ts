@@ -108,8 +108,37 @@ test("writes an initial manifest and setup prompts", async () => {
   expect(readFileSync(join(cwd, "betterfeedback/route-handlers.ts"), "utf8")).toContain(
     '{ boardSlug: "bug-reports" }'
   );
-  expect(readFileSync(join(cwd, "betterfeedback/repository.ts"), "utf8")).toContain("async mergeFeedbackData()");
-  expect(readFileSync(join(cwd, "betterfeedback/repository.ts"), "utf8")).toContain(
+  const repositorySource = readFileSync(join(cwd, "betterfeedback/repository.ts"), "utf8");
+  for (const methodName of [
+    "listBoards",
+    "getBoardBySlug",
+    "getBoardById",
+    "getDefaultStatus",
+    "getStatusById",
+    "listStatusesByBoard",
+    "getFeedbackById",
+    "createFeedback",
+    "listFeedback",
+    "updateFeedback",
+    "mergeFeedbackData",
+    "setVote",
+    "listVotes",
+    "createComment",
+    "listComments",
+    "getCommentById",
+    "updateComment",
+    "createAttachment",
+    "listAttachments",
+    "getAttachmentById",
+    "deleteAttachment",
+    "setNotificationPreference",
+    "getNotificationPreference",
+    "listNotificationPreferences",
+    "recordActivity"
+  ]) {
+    expect(repositorySource).toContain(`async ${methodName}()`);
+  }
+  expect(repositorySource).toContain(
     "BetterFeedback merge data movement is not wired yet"
   );
   expect(readFileSync(join(cwd, "betterfeedback/config.ts"), "utf8")).toContain("rateLimit");

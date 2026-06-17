@@ -347,6 +347,9 @@ export const rateLimit: RateLimitAdapter = async () => {
 
 export const repository: BetterFeedbackRepository = {
   // Replace this stub with createPrismaBetterFeedbackRepository(prisma).
+  async listBoards() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
   async getBoardBySlug() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
@@ -382,10 +385,19 @@ export const repository: BetterFeedbackRepository = {
   async setVote() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
+  async listVotes() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
   async createComment() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
   async listComments() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async getCommentById() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async updateComment() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
   async createAttachment() {
@@ -398,6 +410,15 @@ export const repository: BetterFeedbackRepository = {
     throw new Error("BetterFeedback repository is not wired yet");
   },
   async deleteAttachment() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async setNotificationPreference() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async getNotificationPreference() {
+    throw new Error("BetterFeedback repository is not wired yet");
+  },
+  async listNotificationPreferences() {
     throw new Error("BetterFeedback repository is not wired yet");
   },
   async recordActivity() {
