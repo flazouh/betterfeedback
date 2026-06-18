@@ -50,7 +50,7 @@ test("renders no-color help", () => {
   expect(result.stdout).not.toContain("\u001b[");
 });
 
-const createSetupFixture = (options: { generatedClientReady?: boolean } = {}) => {
+const createSetupFixture = (options: { generatedClientReady?: boolean; next?: boolean } = {}) => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
   writeFileSync(
     join(cwd, "package.json"),
@@ -66,23 +66,36 @@ const createSetupFixture = (options: { generatedClientReady?: boolean } = {}) =>
   mkdirSync(join(cwd, "packages/backend/src"), { recursive: true });
   mkdirSync(join(cwd, "packages/backend/prisma"), { recursive: true });
   if (options.generatedClientReady) {
-    mkdirSync(join(cwd, "packages/backend/generated/prisma"), { recursive: true });
+    mkdirSync(join(cwd, "packages/backend/generated/prisma/internal"), { recursive: true });
     writeFileSync(
       join(cwd, "packages/backend/generated/prisma/client.ts"),
-      `export class PrismaClient {
-  betterFeedbackBoard = {};
-  betterFeedbackStatus = {};
-  betterFeedbackFeedback = {};
-  betterFeedbackVote = {};
-  betterFeedbackComment = {};
-  betterFeedbackAttachment = {};
-  betterFeedbackNotificationPreference = {};
-  betterFeedbackActivity = {};
+      `import { PrismaClientImpl } from "./internal/class";
+
+export const PrismaClient = PrismaClientImpl;
+export type PrismaClient = PrismaClientImpl;
+`
+    );
+    writeFileSync(
+      join(cwd, "packages/backend/generated/prisma/internal/class.ts"),
+      `export class PrismaClientImpl {
+  get betterFeedbackBoard() {
+    return {};
+  }
+
+  get betterFeedbackFeedback() {
+    return {};
+  }
 }
 `
     );
   }
-  writeFileSync(join(cwd, "packages/landing/package.json"), JSON.stringify({ name: "@fixture/landing" }));
+  writeFileSync(
+    join(cwd, "packages/landing/package.json"),
+    JSON.stringify({
+      name: "@fixture/landing",
+      dependencies: options.next === false ? { react: "^19.0.0" } : { next: "^16.0.0" }
+    })
+  );
   writeFileSync(
     join(cwd, "packages/backend/package.json"),
     JSON.stringify({
@@ -485,6 +498,38 @@ test("setup apply wires repository when Prisma client already exposes BetterFeed
     expect(readFileSync(join(cwd, "betterfeedback/repository.ts"), "utf8")).toContain(
       'import { getPrisma } from "../packages/backend/src/prisma";'
     );
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
+});
+
+test("setup apply does not mistake a Vite src/app folder for Next App Router", () => {
+  const cwd = createSetupFixture({ next: false });
+  const routePath = "packages/landing/src/app/api/betterfeedback/feedback/route.ts";
+
+  try {
+    const result = runCli(["bun", "betterfeedback", "setup", "--apply", "--json"], cwd);
+    const body = parseJson(result.stdout);
+
+    expect(result.exitCode).toBe(0);
+    expect(body).toMatchObject({
+      command: "setup",
+      ok: true,
+      applied: true,
+      summary: {
+        applied: 1,
+        blocked: 2
+      }
+    });
+    expect(body.actions).toContainEqual(
+      expect.objectContaining({
+        key: "next-route",
+        status: "blocked",
+        message: "no Next.js App Router root found",
+        detail: "Next package or next.config.* not detected in root/workspace packages"
+      })
+    );
+    expect(existsSync(join(cwd, routePath))).toBe(false);
   } finally {
     rmSync(cwd, { force: true, recursive: true });
   }

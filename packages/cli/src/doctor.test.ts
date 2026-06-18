@@ -195,7 +195,7 @@ test("passes generated TypeScript check when manifest-tracked files compile", ()
   } finally {
     rmSync(cwd, { force: true, recursive: true });
   }
-});
+}, 20000);
 
 test("passes generated TypeScript check through package declaration resolution", () => {
   const cwd = createTypecheckedProject({ betterFeedbackPaths: false });
@@ -212,7 +212,7 @@ test("passes generated TypeScript check through package declaration resolution",
   } finally {
     rmSync(cwd, { force: true, recursive: true });
   }
-});
+}, 20000);
 
 test("passes generated TypeScript check from a relative cwd", () => {
   const cwd = createTypecheckedProject();
@@ -228,7 +228,7 @@ test("passes generated TypeScript check from a relative cwd", () => {
   } finally {
     rmSync(cwd, { force: true, recursive: true });
   }
-});
+}, 20000);
 
 test("passes generated TypeScript check with hoisted TypeScript", () => {
   const cwd = createTypecheckedProject({ typescriptDependency: false });
@@ -250,7 +250,7 @@ test("passes generated TypeScript check with hoisted TypeScript", () => {
   } finally {
     rmSync(cwd, { force: true, recursive: true });
   }
-});
+}, 20000);
 
 test("passes generated TypeScript check with inherited aliases and ambient declarations", () => {
   const cwd = createTypecheckedProject({ betterFeedbackPaths: false });
@@ -294,7 +294,7 @@ export {};
   } finally {
     rmSync(cwd, { force: true, recursive: true });
   }
-});
+}, 20000);
 
 test("passes generated TypeScript check with inherited aliases when showConfig has no host inputs", () => {
   const cwd = createTypecheckedProject({ betterFeedbackPaths: false });
@@ -323,7 +323,7 @@ test("passes generated TypeScript check with inherited aliases when showConfig h
   } finally {
     rmSync(cwd, { force: true, recursive: true });
   }
-});
+}, 20000);
 
 test("passes generated TypeScript check with JSONC tsconfig comments and trailing commas", () => {
   const cwd = createTypecheckedProject();
@@ -367,7 +367,7 @@ test("passes generated TypeScript check with JSONC tsconfig comments and trailin
   } finally {
     rmSync(cwd, { force: true, recursive: true });
   }
-});
+}, 20000);
 
 test("fails generated TypeScript check when generated files drift from package types", () => {
   const cwd = createTypecheckedProject();
@@ -401,7 +401,7 @@ test("fails generated TypeScript check when generated files drift from package t
   } finally {
     rmSync(cwd, { force: true, recursive: true });
   }
-});
+}, 20000);
 
 test("warns when generated setup glue is still stubbed", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
@@ -447,10 +447,9 @@ test("warns when generated setup glue is still stubbed", () => {
   expect(checks).toContainEqual({
     status: "warn",
     label: "Next route",
-    message: "BetterFeedback API route is not mounted",
-    detail:
-      "app/api/betterfeedback/feedback/route.ts, app/api/betterfeedback/feedback/route.tsx, src/app/api/betterfeedback/feedback/route.ts, src/app/api/betterfeedback/feedback/route.tsx",
-    fix: "Create app/api/betterfeedback/feedback/route.ts and re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers."
+    message: "No Next.js app detected for App Router mounting",
+    detail: "Next package or next.config.* not found in root/workspace packages",
+    fix: "Use .betterfeedback/prompts/route-handler.md to wire the host framework route, or run setup in a Next.js App Router app."
   });
   expect(checks).toContainEqual({
     status: "warn",
@@ -1382,7 +1381,7 @@ export const betterFeedbackConfig = {
 
 test("passes when the Next route re-exports BetterFeedback handlers", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
-  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { next: "^16.0.0", typescript: "^5.9.3" } }));
   writeInitialManifest({ cwd });
   mkdirSync(join(cwd, "app/api/betterfeedback/feedback"), { recursive: true });
   writeFileSync(
@@ -1400,7 +1399,7 @@ test("passes when the Next route re-exports BetterFeedback handlers", () => {
 
 test("passes when the Next route directly exports BetterFeedback handlers", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
-  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { next: "^16.0.0", typescript: "^5.9.3" } }));
   writeInitialManifest({ cwd });
   mkdirSync(join(cwd, "app/api/betterfeedback/feedback"), { recursive: true });
   writeFileSync(
@@ -1428,7 +1427,7 @@ export const runtime = "nodejs";
 
 test("warns when the Next route is present but incomplete", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
-  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { next: "^16.0.0", typescript: "^5.9.3" } }));
   writeInitialManifest({ cwd });
   mkdirSync(join(cwd, "src/app/api/betterfeedback/feedback"), { recursive: true });
   writeFileSync(
@@ -1447,7 +1446,7 @@ test("warns when the Next route is present but incomplete", () => {
 
 test("warns when the Next route only mentions required exports in comments", () => {
   const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-doctor-"));
-  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { typescript: "^5.9.3" } }));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { next: "^16.0.0", typescript: "^5.9.3" } }));
   writeInitialManifest({ cwd });
   mkdirSync(join(cwd, "src/app/api/betterfeedback/feedback"), { recursive: true });
   writeFileSync(

@@ -805,8 +805,21 @@ const uiProfileChecks = (cwd: string, manifest: BetterFeedbackManifest): CheckRe
   return checks;
 };
 
-const nextRouteChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResult[] => {
-  const candidates = nextRouteCandidatePaths(packages);
+const nextRouteChecks = (cwd: string, pkg: PackageJson, packages: WorkspacePackage[] = []): CheckResult[] => {
+  const candidates = nextRouteCandidatePaths(cwd, pkg, packages);
+
+  if (candidates.length === 0) {
+    return [
+      {
+        status: "warn",
+        label: "Next route",
+        message: "No Next.js app detected for App Router mounting",
+        detail: "Next package or next.config.* not found in root/workspace packages",
+        fix: "Use .betterfeedback/prompts/route-handler.md to wire the host framework route, or run setup in a Next.js App Router app."
+      }
+    ];
+  }
+
   const found = candidates
     .map((path) => ({ path, body: readIfExists(cwd, path) }))
     .find((candidate): candidate is { path: string; body: string } => candidate.body !== null);
@@ -1762,7 +1775,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
     checks.push(
       ...uiProfileChecks(cwd, manifest.manifest),
       ...shadcnChecks(cwd, packages),
-      ...nextRouteChecks(cwd, packages),
+      ...nextRouteChecks(cwd, pkg, packages),
       ...prismaSetupChecks(cwd, pkg, manifest.manifest.schemaPrefix, packages),
       currentUserSetupCheck(cwd),
       scopeSetupCheck(cwd, manifest.manifest.mode),

@@ -53,19 +53,29 @@ const relativeImport = (fromDir: string, toPath: string): string => {
   return value.startsWith(".") ? value : `./${value}`;
 };
 
-const routeRootCandidates = (packages: WorkspacePackage[]): string[] =>
+const hasDependency = (pkg: PackageJson, dependencyName: string): boolean =>
+  Boolean(pkg.dependencies?.[dependencyName] ?? pkg.devDependencies?.[dependencyName]);
+
+const nextConfigCandidates = ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.mts"];
+
+const hasNextConfig = (cwd: string, packagePath = ""): boolean =>
+  nextConfigCandidates.some((path) => existsSync(join(cwd, packagePath, path)));
+
+const isNextPackage = (cwd: string, pkg: PackageJson, packagePath = ""): boolean =>
+  hasDependency(pkg, "next") || hasNextConfig(cwd, packagePath);
+
+const routeRootCandidates = (cwd: string, pkg: PackageJson, packages: WorkspacePackage[]): string[] =>
   unique([
-    "app",
-    "src/app",
-    ...packages.flatMap((workspacePackage) => [
-      join(workspacePackage.path, "app"),
-      join(workspacePackage.path, "src/app")
-    ])
+    ...(isNextPackage(cwd, pkg) ? ["app", "src/app"] : []),
+    ...packages.flatMap((workspacePackage) => {
+      if (!isNextPackage(cwd, workspacePackage.packageJson, workspacePackage.path)) return [];
+      return [join(workspacePackage.path, "app"), join(workspacePackage.path, "src/app")];
+    })
   ]);
 
-export const nextRouteCandidatePaths = (packages: WorkspacePackage[] = []): string[] =>
+export const nextRouteCandidatePaths = (cwd: string, pkg: PackageJson, packages: WorkspacePackage[] = []): string[] =>
   unique(
-    routeRootCandidates(packages).flatMap((root) => [
+    routeRootCandidates(cwd, pkg, packages).flatMap((root) => [
       join(root, "api/betterfeedback/feedback/route.ts"),
       join(root, "api/betterfeedback/feedback/route.tsx")
     ])
@@ -80,8 +90,9 @@ const routeBody = (cwd: string, routePath: string): string => {
 `;
 };
 
-const planNextRoute = (cwd: string, packages: WorkspacePackage[], apply: boolean): SetupAction => {
-  const existing = nextRouteCandidatePaths(packages)
+const planNextRoute = (cwd: string, pkg: PackageJson, packages: WorkspacePackage[], apply: boolean): SetupAction => {
+  const candidates = nextRouteCandidatePaths(cwd, pkg, packages);
+  const existing = candidates
     .map((path) => ({ path, body: readIfExists(cwd, path) }))
     .find((candidate): candidate is { path: string; body: string } => candidate.body !== null);
 
@@ -104,14 +115,14 @@ const planNextRoute = (cwd: string, packages: WorkspacePackage[], apply: boolean
         };
   }
 
-  const roots = routeRootCandidates(packages).filter((path) => existsSync(join(cwd, path)));
+  const roots = routeRootCandidates(cwd, pkg, packages).filter((path) => existsSync(join(cwd, path)));
   if (roots.length !== 1) {
     return {
       key: "next-route",
       label: "Next route",
       status: "blocked",
-      message: roots.length === 0 ? "no obvious Next.js App Router root found" : "multiple App Router roots found",
-      detail: roots.length > 0 ? roots.join(", ") : routeRootCandidates(packages).join(", "),
+      message: roots.length === 0 ? "no Next.js App Router root found" : "multiple App Router roots found",
+      detail: roots.length > 0 ? roots.join(", ") : "Next package or next.config.* not detected in root/workspace packages",
       promptPath: ".betterfeedback/prompts/route-handler.md"
     };
   }
@@ -122,8 +133,8 @@ const planNextRoute = (cwd: string, packages: WorkspacePackage[], apply: boolean
       key: "next-route",
       label: "Next route",
       status: "blocked",
-      message: "no obvious Next.js App Router root found",
-      detail: routeRootCandidates(packages).join(", "),
+      message: "no Next.js App Router root found",
+      detail: "Next package or next.config.* not detected in root/workspace packages",
       promptPath: ".betterfeedback/prompts/route-handler.md"
     };
   }
@@ -248,16 +259,40 @@ const importedRelativeSpecifiers = (body: string): string[] =>
     .map((match) => match[1])
     .filter((specifier): specifier is string => Boolean(specifier?.startsWith(".")));
 
-const importedTypeScriptBodies = (cwd: string, fromPath: string, body: string): string[] =>
+type TypeScriptFile = {
+  path: string;
+  body: string;
+};
+
+const importedTypeScriptFiles = (cwd: string, fromPath: string, body: string): TypeScriptFile[] =>
   importedRelativeSpecifiers(body).flatMap((specifier) => {
     const base = join(cwd, dirname(fromPath), specifier);
     const found = typeScriptPathCandidates(base).find((candidate) => existsSync(candidate));
-    return found ? [readFileSync(found, "utf8")] : [];
+    return found
+      ? [
+          {
+            path: relative(cwd, found).replaceAll("\\", "/"),
+            body: readFileSync(found, "utf8")
+          }
+        ]
+      : [];
   });
 
-const prismaClientHasBetterFeedbackDelegates = (cwd: string, path: string, body: string): boolean =>
-  hasBetterFeedbackPrismaDelegates(body) ||
-  importedTypeScriptBodies(cwd, path, body).some((importedBody) => hasBetterFeedbackPrismaDelegates(importedBody));
+const prismaClientHasBetterFeedbackDelegates = (
+  cwd: string,
+  path: string,
+  body: string,
+  depth = 3,
+  seen = new Set<string>()
+): boolean => {
+  if (hasBetterFeedbackPrismaDelegates(body)) return true;
+  if (depth <= 0 || seen.has(path)) return false;
+
+  seen.add(path);
+  return importedTypeScriptFiles(cwd, path, body).some((file) =>
+    prismaClientHasBetterFeedbackDelegates(cwd, file.path, file.body, depth - 1, seen)
+  );
+};
 
 const prismaClientCandidateFrom = (cwd: string, path: string, body: string): PrismaClientCandidate | null => {
   if (!body.includes("PrismaClient") || path.includes("/generated/")) return null;
@@ -445,7 +480,7 @@ export const setupBetterFeedback = (cwd: string, apply = false): SetupResult => 
 
   const packages = detectWorkspacePackages(cwd, pkg);
   const actions = [
-    planNextRoute(cwd, packages, apply),
+    planNextRoute(cwd, pkg, packages, apply),
     planPrismaSchema(cwd, packages, manifest.manifest.schemaPrefix, apply),
     planRepository(cwd, packages, apply)
   ];
