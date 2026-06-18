@@ -25,10 +25,11 @@ import {
   writeInitialManifest,
   type BetterFeedbackManifest
 } from "./manifest";
+import { setupBetterFeedback, type SetupActionStatus } from "./setup";
 
-export type BetterFeedbackCliCommand = "init" | "doctor" | "status" | "upgrade" | "uninstall" | "export" | "import";
+export type BetterFeedbackCliCommand = "init" | "setup" | "doctor" | "status" | "upgrade" | "uninstall" | "export" | "import";
 
-export const cliCommands: BetterFeedbackCliCommand[] = ["init", "doctor", "status", "upgrade", "uninstall", "export", "import"];
+export const cliCommands: BetterFeedbackCliCommand[] = ["init", "setup", "doctor", "status", "upgrade", "uninstall", "export", "import"];
 
 export const terminalUiPrinciples = {
   style: "react-doctor-inspired",
@@ -199,6 +200,7 @@ ${theme.heading("Usage:")}
 
 ${theme.heading("Commands:")}
   init       Generate app-owned BetterFeedback files
+  setup      Apply high-confidence route, Prisma, and repository glue
   doctor     Check install health and production readiness
   status     Show manifest and generated-file status
   upgrade    Preview additive upgrades without overwriting app-owned files
@@ -223,6 +225,7 @@ ${theme.heading("Options:")}
 ${theme.heading("Examples:")}
   bunx betterfeedback@latest init
   bunx betterfeedback@latest init --mode scoped --schema-prefix acme_feedback_
+  bunx betterfeedback@latest setup --apply
   bunx betterfeedback@latest doctor ./apps/web
   bunx betterfeedback@latest export --data ./betterfeedback-data.json --out ./betterfeedback-export.json
   bunx betterfeedback@latest import --file ./betterfeedback-export.json
@@ -410,6 +413,108 @@ ${theme.heading("Next:")}
   3. Run ${theme.info("betterfeedback doctor")} until only intentional warnings remain.
 
 ${renderBox("Copy for your agent", [agentCommand(cwd)])}
+`
+  };
+};
+
+const setupStatusMarker = (theme: ReturnType<typeof createTheme>, status: SetupActionStatus): string => {
+  if (status === "applied" || status === "ready") return theme.success("✓");
+  if (status === "planned") return theme.info("+");
+  return theme.warning("!");
+};
+
+const runSetup = (
+  cwd: string,
+  colorMode: ColorMode,
+  apply: boolean,
+  asJson: boolean
+): { exitCode: number; stdout: string } => {
+  const theme = createTheme(colorMode);
+  const result = setupBetterFeedback(cwd, apply);
+
+  if (!result.ok) {
+    if (asJson) {
+      return {
+        exitCode: 1,
+        stdout: json({
+          command: "setup",
+          version,
+          cwd,
+          ok: false,
+          reason: result.reason,
+          path: result.path,
+          ...(result.detail ? { detail: result.detail } : {})
+        })
+      };
+    }
+
+    const message =
+      result.reason === "missing-manifest"
+        ? "BetterFeedback manifest not found"
+        : result.reason === "missing-package-json"
+        ? "package.json not found"
+        : result.reason === "unsupported-manifest-version"
+        ? "BetterFeedback manifest version is unsupported"
+        : "BetterFeedback manifest is invalid";
+    const detail = result.detail ? `\n${theme.dim(result.detail)}` : "";
+
+    return {
+      exitCode: 1,
+      stdout: `${theme.brand("BetterFeedback Setup")} ${theme.dim(`v${version}`)}
+
+${theme.warning("!")} ${message}
+${theme.dim(result.path)}${detail}
+
+${theme.heading("Next:")} Run ${theme.info("betterfeedback init")} before setup automation.
+`
+    };
+  }
+
+  if (asJson) {
+    return {
+      exitCode: 0,
+      stdout: json({
+        command: "setup",
+        version,
+        cwd,
+        ok: true,
+        applied: result.applied,
+        summary: result.summary,
+        actions: result.actions
+      })
+    };
+  }
+
+  const actionLines = result.actions
+    .map((action) => {
+      const suffix = [action.path, action.detail, action.promptPath ? `prompt: ${action.promptPath}` : null]
+        .filter(Boolean)
+        .join(" · ");
+      return `  ${setupStatusMarker(theme, action.status)} ${action.label}: ${action.message}${suffix ? ` ${theme.dim(`(${suffix})`)}` : ""}`;
+    })
+    .join("\n");
+  const mode = result.applied ? theme.success("applied") : theme.info("dry run");
+  const next =
+    result.applied
+      ? `Run ${theme.info("betterfeedback doctor")} and review the diff.`
+      : `Run ${theme.info("betterfeedback setup --apply")} to apply only the planned high-confidence glue.`;
+
+  return {
+    exitCode: 0,
+    stdout: `${theme.brand("BetterFeedback Setup")} ${theme.dim(`v${version}`)}
+
+${theme.dim(cwd)}
+
+${renderBox("Mechanical glue", [
+  `${renderPill(theme, "mode", mode)}   ${renderPill(theme, "ready", result.summary.ready)}   ${renderPill(theme, result.applied ? "applied" : "planned", result.applied ? result.summary.applied : result.summary.planned)}   ${renderPill(theme, "blocked", result.summary.blocked)}`,
+  "Only high-confidence app-owned edits are automated.",
+  "Auth, permissions, rate limits, notifications, and ambiguous files stay prompt-driven."
+])}
+
+${theme.heading("Actions:")}
+${actionLines}
+
+${theme.heading("Next:")} ${next}
 `
   };
 };
@@ -1100,6 +1205,10 @@ export const runCli = (argv: readonly string[], cwd = process.cwd()): { exitCode
 
   if (command === "init") {
     return runInit(targetCwd(args, cwd), args, colorMode, asJson);
+  }
+
+  if (command === "setup") {
+    return runSetup(targetCwd(args, cwd), colorMode, shouldApply(args), asJson);
   }
 
   if (command === "status") {

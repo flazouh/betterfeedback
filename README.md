@@ -72,12 +72,13 @@ Use it today if you are comfortable reviewing generated files, wiring app-specif
 
 ```bash
 bunx betterfeedback@latest init
+bunx betterfeedback@latest setup --apply
 bunx betterfeedback@latest doctor
 ```
 
 `init` writes app-owned files and records a reviewable `uiProfile` in `.betterfeedback/manifest.json`. When your app exposes compatible shadcn-style primitives, generated UI imports those native components. When no compatible UI exists, BetterFeedback creates fallback primitives instead.
 
-After `init`, give `.betterfeedback/prompts/*.md` to your coding agent. The prompts guide the final host-app setup: current user, permissions, scope, Prisma client, optional storage, notifications, route placement, and UI placement. Rerun `doctor` until the install is healthy.
+After `init`, run `setup` to apply high-confidence mechanical glue such as route mounting, Prisma model merging, and Prisma repository wiring. Then give `.betterfeedback/prompts/*.md` to your coding agent for semantic app setup: current user, permissions, scope, optional storage, notifications, and UI placement. Rerun `doctor` until the install is healthy.
 
 For the full early-tester path, start with [docs/install/quickstart.md](docs/install/quickstart.md). The first generated proof path is documented in [docs/install/next-prisma-shadcn.md](docs/install/next-prisma-shadcn.md).
 
@@ -133,7 +134,7 @@ See [docs/install/compatibility.md](docs/install/compatibility.md) for generated
 
 Available now:
 
-- `@betterfeedback/cli`: install, doctor, status, additive upgrade, uninstall dry-run, import, and export commands.
+- `@betterfeedback/cli`: install, setup, doctor, status, additive upgrade, uninstall dry-run, import, and export commands.
 - `@betterfeedback/core`: Effect schemas, service contracts, permissions, scope, repository contracts, notifications, and domain logic.
 - `@betterfeedback/http`: framework-neutral HTTP request handling.
 - `@betterfeedback/next`: Next.js App Router route factory.
@@ -151,6 +152,8 @@ Reserved adapter boundaries:
 
 ```bash
 betterfeedback init [directory]
+betterfeedback setup [directory]
+betterfeedback setup [directory] --apply
 betterfeedback doctor [directory]
 betterfeedback status [directory]
 betterfeedback upgrade [directory]

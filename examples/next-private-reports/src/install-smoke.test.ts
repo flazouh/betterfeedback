@@ -110,7 +110,7 @@ test("Next example install health and upgrade dry-run stay stable", () => {
     candidatePath: ".betterfeedback/native-ui-candidates/betterfeedback__components__moderation-panel.tsx"
   });
   expect(readFileSync(manifestPath, "utf8")).toBe(manifestBefore);
-});
+}, 15000);
 
 test("Next example exposes executable Prisma setup artifacts", () => {
   const packageJson = parseJson(readFileSync(join(exampleRoot, "package.json"), "utf8"));

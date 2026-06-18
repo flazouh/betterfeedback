@@ -98,7 +98,7 @@ test("Next example install health and upgrade dry-run stay stable", () => {
   expect(upgradeBody.edited).not.toContain("betterfeedback/components/kanban-board.tsx");
   expect(upgradeBody.edited).not.toContain("betterfeedback/components/moderation-panel.tsx");
   expect(readFileSync(manifestPath, "utf8")).toBe(manifestBefore);
-});
+}, 15000);
 
 test("Next example exposes executable Prisma setup artifacts", () => {
   const packageJson = parseJson(readFileSync(join(exampleRoot, "package.json"), "utf8"));

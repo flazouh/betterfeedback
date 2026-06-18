@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,7 +27,7 @@ const setManifestVersion = (cwd: string, manifestVersion: string) => {
 };
 
 test("declares the initial CLI commands", () => {
-  expect(cliCommands).toEqual(["init", "doctor", "status", "upgrade", "uninstall", "export", "import"]);
+  expect(cliCommands).toEqual(["init", "setup", "doctor", "status", "upgrade", "uninstall", "export", "import"]);
 });
 
 test("keeps the CLI terminal UI direction explicit", () => {
@@ -40,6 +40,7 @@ test("renders no-color help", () => {
   expect(result.stdout).toContain("BetterFeedback v0.0.0");
   expect(result.stdout).toContain("Commands:");
   expect(result.stdout).toContain("betterfeedback [command] [directory] [options]");
+  expect(result.stdout).toContain("setup");
   expect(result.stdout).toContain("uninstall");
   expect(result.stdout).toContain("export");
   expect(result.stdout).toContain("import");
@@ -48,6 +49,76 @@ test("renders no-color help", () => {
   expect(result.stdout).toContain("--schema-prefix PREFIX");
   expect(result.stdout).not.toContain("\u001b[");
 });
+
+const createSetupFixture = (options: { generatedClientReady?: boolean } = {}) => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  writeFileSync(
+    join(cwd, "package.json"),
+    JSON.stringify({
+      dependencies: {
+        typescript: "^5.9.3",
+        effect: "^3.21.3"
+      },
+      workspaces: ["packages/*"]
+    })
+  );
+  mkdirSync(join(cwd, "packages/landing/src/app"), { recursive: true });
+  mkdirSync(join(cwd, "packages/backend/src"), { recursive: true });
+  mkdirSync(join(cwd, "packages/backend/prisma"), { recursive: true });
+  if (options.generatedClientReady) {
+    mkdirSync(join(cwd, "packages/backend/generated/prisma"), { recursive: true });
+    writeFileSync(
+      join(cwd, "packages/backend/generated/prisma/client.ts"),
+      `export class PrismaClient {
+  betterFeedbackBoard = {};
+  betterFeedbackStatus = {};
+  betterFeedbackFeedback = {};
+  betterFeedbackVote = {};
+  betterFeedbackComment = {};
+  betterFeedbackAttachment = {};
+  betterFeedbackNotificationPreference = {};
+  betterFeedbackActivity = {};
+}
+`
+    );
+  }
+  writeFileSync(join(cwd, "packages/landing/package.json"), JSON.stringify({ name: "@fixture/landing" }));
+  writeFileSync(
+    join(cwd, "packages/backend/package.json"),
+    JSON.stringify({
+      name: "@fixture/backend",
+      dependencies: {
+        prisma: "^6.19.0"
+      }
+    })
+  );
+  writeFileSync(
+    join(cwd, "packages/backend/prisma/schema.prisma"),
+    `generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+`
+  );
+  writeFileSync(
+    join(cwd, "packages/backend/src/prisma.ts"),
+    `import { PrismaClient } from "../generated/prisma/client";
+
+let client: PrismaClient | null = null;
+
+export function getPrisma(): PrismaClient {
+  client ??= new PrismaClient();
+  return client;
+}
+`
+  );
+  runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+  return cwd;
+};
 
 const betterFeedbackData = () => ({
   boards: [
@@ -292,6 +363,131 @@ test("initializes BetterFeedback files as JSON for agents", () => {
     warningCodes: ["components-json-missing"]
   });
   expect(existsSync(join(cwd, ".betterfeedback/manifest.json"))).toBe(true);
+});
+
+test("setup dry-run plans high-confidence mechanical glue without writing", () => {
+  const cwd = createSetupFixture();
+  const routePath = "packages/landing/src/app/api/betterfeedback/feedback/route.ts";
+  const schemaPath = "packages/backend/prisma/schema.prisma";
+
+  try {
+    const result = runCli(["bun", "betterfeedback", "setup", "--json"], cwd);
+    const body = parseJson(result.stdout);
+
+    expect(result.exitCode).toBe(0);
+    expect(body).toMatchObject({
+      command: "setup",
+      ok: true,
+      applied: false,
+      summary: {
+        planned: 2,
+        blocked: 1
+      }
+    });
+    expect(body.actions).toContainEqual(
+      expect.objectContaining({
+        key: "next-route",
+        status: "planned",
+        path: routePath
+      })
+    );
+    expect(body.actions).toContainEqual(
+      expect.objectContaining({
+        key: "repository",
+        status: "blocked",
+        message: "Prisma client does not expose BetterFeedback models yet"
+      })
+    );
+    expect(existsSync(join(cwd, routePath))).toBe(false);
+    expect(readFileSync(join(cwd, schemaPath), "utf8")).not.toContain("model BetterFeedbackBoard");
+    expect(readFileSync(join(cwd, "betterfeedback/repository.ts"), "utf8")).toContain(
+      "BetterFeedback repository is not wired yet"
+    );
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
+});
+
+test("setup apply wires route and Prisma schema before repository when Prisma client is stale", () => {
+  const cwd = createSetupFixture();
+  const routePath = "packages/landing/src/app/api/betterfeedback/feedback/route.ts";
+  const schemaPath = "packages/backend/prisma/schema.prisma";
+
+  try {
+    const result = runCli(["bun", "betterfeedback", "setup", "--apply", "--json"], cwd);
+    const body = parseJson(result.stdout);
+
+    expect(result.exitCode).toBe(0);
+    expect(body).toMatchObject({
+      command: "setup",
+      ok: true,
+      applied: true,
+      summary: {
+        applied: 2,
+        blocked: 1
+      }
+    });
+    expect(readFileSync(join(cwd, routePath), "utf8")).toContain("betterfeedback/route-handlers");
+    expect(readFileSync(join(cwd, schemaPath), "utf8")).toContain("model BetterFeedbackBoard");
+    expect(readFileSync(join(cwd, "betterfeedback/repository.ts"), "utf8")).toContain(
+      "BetterFeedback repository is not wired yet"
+    );
+
+    const doctor = runCli(["bun", "betterfeedback", "doctor", "--json"], cwd);
+    const doctorBody = parseJson(doctor.stdout);
+    expect(doctorBody.summary).toMatchObject({ fail: 0 });
+    expect(doctorBody.checks).toContainEqual(
+      expect.objectContaining({
+        status: "pass",
+        label: "Next route",
+        detail: routePath
+      })
+    );
+    expect(doctorBody.checks).toContainEqual(
+      expect.objectContaining({
+        status: "pass",
+        label: "Host Prisma schema",
+        detail: schemaPath
+      })
+    );
+    expect(doctorBody.checks).toContainEqual(
+      expect.objectContaining({
+        status: "warn",
+        label: "Repository",
+        message: "repository adapter is still the generated stub"
+      })
+    );
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
+});
+
+test("setup apply wires repository when Prisma client already exposes BetterFeedback models", () => {
+  const cwd = createSetupFixture({ generatedClientReady: true });
+
+  try {
+    const result = runCli(["bun", "betterfeedback", "setup", "--apply", "--json"], cwd);
+    const body = parseJson(result.stdout);
+
+    expect(result.exitCode).toBe(0);
+    expect(body).toMatchObject({
+      command: "setup",
+      ok: true,
+      applied: true,
+      summary: {
+        applied: 3,
+        blocked: 0
+      }
+    });
+    expect(readFileSync(join(cwd, "betterfeedback/repository.ts"), "utf8")).toContain(
+      "createPrismaBetterFeedbackRepository(getPrisma())"
+    );
+    expect(readFileSync(join(cwd, "betterfeedback/repository.ts"), "utf8")).toContain(
+      'import { getPrisma } from "../packages/backend/src/prisma";'
+    );
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
 });
 
 test("init accepts scoped mode and custom schema prefixes", () => {

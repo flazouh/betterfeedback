@@ -23,6 +23,7 @@ import {
   type UiProfile,
   type WorkspacePackage
 } from "./ui-profile";
+import { nextRouteCandidatePaths } from "./setup";
 
 type PackageManagerAgent = "npm" | "yarn" | "yarn@berry" | "pnpm" | "pnpm@6" | "bun" | "deno";
 
@@ -804,13 +805,8 @@ const uiProfileChecks = (cwd: string, manifest: BetterFeedbackManifest): CheckRe
   return checks;
 };
 
-const nextRouteChecks = (cwd: string): CheckResult[] => {
-  const candidates = [
-    "app/api/betterfeedback/feedback/route.ts",
-    "app/api/betterfeedback/feedback/route.tsx",
-    "src/app/api/betterfeedback/feedback/route.ts",
-    "src/app/api/betterfeedback/feedback/route.tsx"
-  ];
+const nextRouteChecks = (cwd: string, packages: WorkspacePackage[] = []): CheckResult[] => {
+  const candidates = nextRouteCandidatePaths(packages);
   const found = candidates
     .map((path) => ({ path, body: readIfExists(cwd, path) }))
     .find((candidate): candidate is { path: string; body: string } => candidate.body !== null);
@@ -1766,7 +1762,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
     checks.push(
       ...uiProfileChecks(cwd, manifest.manifest),
       ...shadcnChecks(cwd, packages),
-      ...nextRouteChecks(cwd),
+      ...nextRouteChecks(cwd, packages),
       ...prismaSetupChecks(cwd, pkg, manifest.manifest.schemaPrefix, packages),
       currentUserSetupCheck(cwd),
       scopeSetupCheck(cwd, manifest.manifest.mode),
