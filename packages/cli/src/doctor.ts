@@ -16,6 +16,7 @@ import {
 import {
   detectUiProfile,
   detectWorkspacePackages,
+  stripJsonComments,
   workspaceFileCandidates,
   type PackageJson,
   type UiPrimitiveProfile,
@@ -174,12 +175,6 @@ const findFirstExistingFile = (
 
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
 
-const hasWorkspaceDependency = (
-  pkg: PackageJson,
-  packages: WorkspacePackage[],
-  name: string
-): boolean => [pkg, ...packages.map((workspacePackage) => workspacePackage.packageJson)].some((packageJson) => hasDependency(packageJson, name));
-
 const findUp = (cwd: string, relativePath: string): string | null => {
   let current = resolve(cwd);
 
@@ -198,85 +193,47 @@ const generatedTypescriptFiles = (cwd: string, manifest: BetterFeedbackManifest)
     .map((file) => join(cwd, file.path))
     .filter((path) => existsSync(path));
 
-const typeRootsFor = (cwd: string): string[] =>
-  [
-    findUp(cwd, join("node_modules", "@types")),
-    findUp(cwd, join("node_modules", ".bun", "node_modules", "@types"))
-  ].filter((path): path is string => path !== null);
+const visibleTypeRootsFor = (cwd: string): string[] => {
+  const roots: string[] = [];
+  let current = resolve(cwd);
 
-const stripJsonComments = (body: string): string => {
-  let output = "";
-  let inString = false;
-  let inLineComment = false;
-  let inBlockComment = false;
-  let escaped = false;
+  while (true) {
+    roots.push(join(current, "node_modules", "@types"));
+    roots.push(join(current, "node_modules", ".bun", "node_modules", "@types"));
 
-  for (let index = 0; index < body.length; index += 1) {
-    const char = body[index];
-    const next = body[index + 1];
-
-    if (inLineComment) {
-      if (char === "\n") {
-        inLineComment = false;
-        output += char;
-      }
-      continue;
-    }
-
-    if (inBlockComment) {
-      if (char === "*" && next === "/") {
-        inBlockComment = false;
-        index += 1;
-      }
-      continue;
-    }
-
-    if (inString) {
-      output += char;
-      if (escaped) {
-        escaped = false;
-      } else if (char === "\\") {
-        escaped = true;
-      } else if (char === "\"") {
-        inString = false;
-      }
-      continue;
-    }
-
-    if (char === "\"") {
-      inString = true;
-      output += char;
-      continue;
-    }
-
-    if (char === "/" && next === "/") {
-      inLineComment = true;
-      index += 1;
-      continue;
-    }
-
-    if (char === "/" && next === "*") {
-      inBlockComment = true;
-      index += 1;
-      continue;
-    }
-
-    output += char;
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
   }
 
-  return output;
+  return unique(roots.filter((path) => existsSync(path)));
 };
+
+const hostProjectConfigPathFor = (cwd: string): string | null => {
+  for (const fileName of ["tsconfig.json", "jsconfig.json"]) {
+    const path = join(cwd, fileName);
+    if (existsSync(path)) return path;
+  }
+
+  return null;
+};
+
+const stringArray = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 
 const readTsconfigCompilerOptions = (
   path: string
-): { baseUrl?: string; paths?: Record<string, string[]> } => {
+): { extends?: string; baseUrl?: string; paths?: Record<string, string[]>; typeRoots?: string[] } => {
   try {
     const parsed = JSON.parse(stripJsonComments(readFileSync(path, "utf8"))) as {
+      extends?: unknown;
       compilerOptions?: {
         baseUrl?: unknown;
         paths?: unknown;
+        typeRoots?: unknown;
       };
     };
+    const extendedConfig = typeof parsed.extends === "string" ? parsed.extends : undefined;
     const baseUrl = typeof parsed.compilerOptions?.baseUrl === "string" ? parsed.compilerOptions.baseUrl : undefined;
     const rawPaths = parsed.compilerOptions?.paths;
     const paths =
@@ -289,10 +246,13 @@ const readTsconfigCompilerOptions = (
               )
           )
         : undefined;
+    const typeRoots = stringArray(parsed.compilerOptions?.typeRoots);
 
     return {
+      ...(extendedConfig ? { extends: extendedConfig } : {}),
       ...(baseUrl ? { baseUrl } : {}),
-      ...(paths ? { paths } : {})
+      ...(paths ? { paths } : {}),
+      ...(typeRoots.length > 0 ? { typeRoots } : {})
     };
   } catch {
     return {};
@@ -304,20 +264,111 @@ const pathRelativeToBaseUrl = (baseUrl: string, absolutePath: string): string =>
   return value.startsWith(".") ? value : `./${value}`;
 };
 
+const extendedTsconfigPathFor = (tsconfigPath: string, extendedConfig: string | undefined): string | null => {
+  if (!extendedConfig || (!extendedConfig.startsWith(".") && !isAbsolute(extendedConfig))) return null;
+
+  const rawPath = isAbsolute(extendedConfig) ? extendedConfig : resolve(dirname(tsconfigPath), extendedConfig);
+  for (const candidate of [rawPath, `${rawPath}.json`, join(rawPath, "tsconfig.json")]) {
+    if (existsSync(candidate)) return candidate;
+  }
+
+  return null;
+};
+
 const readTsconfigPathConfig = (
-  tsconfigPath: string
-): { baseUrl: string; paths: Record<string, string[]> } => {
+  tsconfigPath: string,
+  seen = new Set<string>()
+): { baseUrl: string; paths: Record<string, string[]>; typeRoots: string[] | null; ambientFiles: string[] } => {
+  if (seen.has(tsconfigPath)) {
+    return { baseUrl: dirname(tsconfigPath), paths: {}, typeRoots: null, ambientFiles: [] };
+  }
+
+  seen.add(tsconfigPath);
   const options = readTsconfigCompilerOptions(tsconfigPath);
-  const baseUrl = resolve(dirname(tsconfigPath), options.baseUrl ?? ".");
+  const parentPath = extendedTsconfigPathFor(tsconfigPath, options.extends);
+  const parent = parentPath ? readTsconfigPathConfig(parentPath, seen) : null;
+  const baseUrl = options.baseUrl ? resolve(dirname(tsconfigPath), options.baseUrl) : parent?.baseUrl ?? dirname(tsconfigPath);
 
-  const paths = Object.fromEntries(
-    Object.entries(options.paths ?? {}).map(([alias, values]) => [
-      alias,
-      values.map((value) => (isAbsolute(value) ? pathRelativeToBaseUrl(baseUrl, value) : value))
-    ])
-  );
+  const paths =
+    options.paths !== undefined
+      ? Object.fromEntries(
+          Object.entries(options.paths).map(([alias, values]) => [
+            alias,
+            values.map((value) => (isAbsolute(value) ? pathRelativeToBaseUrl(baseUrl, value) : value))
+          ])
+        )
+      : parent?.paths ?? {};
+  const typeRoots =
+    options.typeRoots && options.typeRoots.length > 0
+      ? options.typeRoots.map((value) => (isAbsolute(value) ? value : resolve(dirname(tsconfigPath), value)))
+      : parent?.typeRoots ?? null;
 
-  return { baseUrl, paths };
+  return { baseUrl, paths, typeRoots, ambientFiles: [] };
+};
+
+type TscShowConfig = {
+  compilerOptions?: {
+    baseUrl?: unknown;
+    paths?: unknown;
+    typeRoots?: unknown;
+  };
+  files?: unknown;
+};
+
+const readEffectiveTsconfigPathConfig = (
+  tsconfigPath: string,
+  tsc: string
+): { baseUrl: string; paths: Record<string, string[]>; typeRoots: string[] | null; ambientFiles: string[] } => {
+  const result = spawnSync(process.execPath, [tsc, "--showConfig", "--project", tsconfigPath], {
+    cwd: dirname(tsconfigPath),
+    encoding: "utf8",
+    maxBuffer: 10 * 1024 * 1024
+  });
+
+  if (result.status !== 0) {
+    return readTsconfigPathConfig(tsconfigPath);
+  }
+
+  try {
+    const parsed = JSON.parse(result.stdout) as TscShowConfig;
+    const configRoot = dirname(tsconfigPath);
+    const baseUrl =
+      typeof parsed.compilerOptions?.baseUrl === "string"
+        ? resolve(configRoot, parsed.compilerOptions.baseUrl)
+        : configRoot;
+    const rawPaths = parsed.compilerOptions?.paths;
+    const paths =
+      rawPaths && typeof rawPaths === "object" && !Array.isArray(rawPaths)
+        ? Object.fromEntries(
+            Object.entries(rawPaths).flatMap(([alias, value]) => {
+              const values = stringArray(value);
+              return values.length === 0
+                ? []
+                : [
+                    [
+                      alias,
+                      values.map((item) => (isAbsolute(item) ? pathRelativeToBaseUrl(baseUrl, item) : item))
+                    ] as const
+                  ];
+            })
+          )
+        : {};
+    const typeRoots = stringArray(parsed.compilerOptions?.typeRoots).map((value) =>
+      isAbsolute(value) ? value : resolve(configRoot, value)
+    );
+    const ambientFiles = stringArray(parsed.files)
+      .map((value) => (isAbsolute(value) ? value : resolve(configRoot, value)))
+      .filter((path) => /\.d\.[cm]?ts$/.test(path) && existsSync(path));
+
+    return {
+      baseUrl,
+      paths,
+      typeRoots: typeRoots.length > 0 ? typeRoots : null,
+      ambientFiles
+    };
+  } catch {
+    return readTsconfigPathConfig(tsconfigPath);
+  }
 };
 
 const betterFeedbackPackageTypePaths = (cwd: string, baseUrl: string): Record<string, string[]> =>
@@ -355,15 +406,13 @@ const generatedTypeScriptCheck = (
 ): CheckResult | null => {
   const absoluteCwd = resolve(cwd);
 
-  if (!hasWorkspaceDependency(pkg, packages, "typescript")) return null;
-
   const missingPackages = missingBetterFeedbackDependencies(pkg, packages);
   if (missingPackages.length > 0) return null;
 
   const files = generatedTypescriptFiles(absoluteCwd, manifest);
   if (files.length === 0) return null;
 
-  const tsc = findUp(absoluteCwd, join("node_modules", ".bin", process.platform === "win32" ? "tsc.cmd" : "tsc"));
+  const tsc = findUp(absoluteCwd, join("node_modules", "typescript", "bin", "tsc"));
   if (!tsc) {
     return {
       status: "warn",
@@ -377,17 +426,17 @@ const generatedTypeScriptCheck = (
   const cssModulesPath = join(tempDir, "css-modules.d.ts");
   const typecheckConfigPath = join(tempDir, "tsconfig.json");
   const tsBuildInfoPath = join(tempDir, "generated.tsbuildinfo");
-  const hostTsconfigPath = join(absoluteCwd, "tsconfig.json");
-  const pathConfig = existsSync(hostTsconfigPath)
-    ? readTsconfigPathConfig(hostTsconfigPath)
-    : { baseUrl: absoluteCwd, paths: {} };
+  const hostTsconfigPath = hostProjectConfigPathFor(absoluteCwd);
+  const pathConfig = hostTsconfigPath
+    ? readEffectiveTsconfigPathConfig(hostTsconfigPath, tsc)
+    : { baseUrl: absoluteCwd, paths: {}, typeRoots: null, ambientFiles: [] };
   const paths = {
     ...pathConfig.paths,
     ...betterFeedbackPackageTypePaths(absoluteCwd, pathConfig.baseUrl)
   };
-  const typeRoots = typeRootsFor(absoluteCwd);
+  const typeRoots = pathConfig.typeRoots ?? visibleTypeRootsFor(absoluteCwd);
   const compilerOptions = {
-    ...(existsSync(hostTsconfigPath)
+    ...(hostTsconfigPath
       ? {}
       : {
           strict: true,
@@ -418,17 +467,17 @@ const generatedTypeScriptCheck = (
       typecheckConfigPath,
       `${JSON.stringify(
         {
-          ...(existsSync(hostTsconfigPath) ? { extends: hostTsconfigPath } : {}),
+          ...(hostTsconfigPath ? { extends: hostTsconfigPath } : {}),
           compilerOptions,
           include: [],
-          files: [cssModulesPath, ...files]
+          files: unique([cssModulesPath, ...pathConfig.ambientFiles, ...files])
         },
         null,
         2
       )}\n`
     );
 
-    const result = spawnSync(tsc, ["--project", typecheckConfigPath, "--pretty", "false"], {
+    const result = spawnSync(process.execPath, [tsc, "--project", typecheckConfigPath, "--pretty", "false"], {
       cwd: absoluteCwd,
       encoding: "utf8",
       maxBuffer: 1024 * 1024
@@ -1641,18 +1690,26 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
         detail: "No workspace config found; BetterFeedback supports single-package apps."
       };
 
+  const typescriptInstallPath = findUp(cwd, join("node_modules", "typescript", "bin", "tsc"));
   const typescriptCheck: CheckResult = hasDependency(pkg, "typescript")
     ? {
         status: "pass",
         label: "TypeScript",
         message: "TypeScript dependency detected"
       }
-    : {
-        status: "warn",
-        label: "TypeScript",
-        message: "TypeScript dependency not detected",
-        fix: "Add TypeScript before generating typed BetterFeedback adapters."
-      };
+    : typescriptInstallPath
+      ? {
+          status: "pass",
+          label: "TypeScript",
+          message: "TypeScript install detected",
+          detail: typescriptInstallPath
+        }
+      : {
+          status: "warn",
+          label: "TypeScript",
+          message: "TypeScript dependency not detected",
+          fix: "Add TypeScript before generating typed BetterFeedback adapters."
+        };
 
   const checks: CheckResult[] = [
     {

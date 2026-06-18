@@ -215,7 +215,7 @@ const findExistingFiles = (cwd: string, paths: string[]): Array<{ path: string; 
 export const workspaceFileCandidates = (paths: string[], packages: WorkspacePackage[]): string[] =>
   unique([...paths, ...packages.flatMap((workspacePackage) => paths.map((path) => join(workspacePackage.path, path)))]);
 
-const stripJsonComments = (body: string): string =>
+export const stripJsonComments = (body: string): string =>
   body
     .replace(/\\"|"(?:\\"|[^"])*"|(\/\/.*|\/\*[\s\S]*?\*\/)/g, (match, comment) => (comment ? "" : match))
     .replace(/,(?=\s*[}\]])/g, "");

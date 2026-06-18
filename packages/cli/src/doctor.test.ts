@@ -1,24 +1,25 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { expect, test } from "bun:test";
 import { runDoctorChecks } from "./doctor";
 import { writeInitialManifest } from "./manifest";
 
 const shadcnButtonSource =
-  'export const Button = ({ variant, size, className, ...props }: { variant?: string; size?: string; className?: string } & Record<string, unknown>) => null;';
+  'import type { ComponentProps } from "react";\nexport const Button = ({ variant, size, className, ...props }: { variant?: string; size?: string } & ComponentProps<"button">) => null;';
 const shadcnBadgeSource =
-  'export const Badge = ({ variant, className, ...props }: { variant?: string; className?: string } & Record<string, unknown>) => null;';
+  'import type { ComponentProps } from "react";\nexport const Badge = ({ variant, className, ...props }: { variant?: string } & ComponentProps<"span">) => null;';
 const shadcnInputSource =
-  'export const Input = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;';
+  'import type { ComponentProps } from "react";\nexport const Input = ({ className, ...props }: ComponentProps<"input">) => null;';
 const shadcnTextareaSource =
-  'export const Textarea = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;';
+  'import type { ComponentProps } from "react";\nexport const Textarea = ({ className, ...props }: ComponentProps<"textarea">) => null;';
 const shadcnCardSource = [
-  'export const Card = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;',
-  'export const CardHeader = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;',
-  'export const CardTitle = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;',
-  'export const CardDescription = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;',
-  'export const CardContent = ({ className, ...props }: { className?: string } & Record<string, unknown>) => null;'
+  'import type { ComponentProps } from "react";',
+  'export const Card = ({ className, ...props }: ComponentProps<"div">) => null;',
+  'export const CardHeader = ({ className, ...props }: ComponentProps<"div">) => null;',
+  'export const CardTitle = ({ className, ...props }: ComponentProps<"div">) => null;',
+  'export const CardDescription = ({ className, ...props }: ComponentProps<"div">) => null;',
+  'export const CardContent = ({ className, ...props }: ComponentProps<"div">) => null;'
 ].join("\n");
 
 const writeRootShadcn = (cwd: string) => {
@@ -51,7 +52,40 @@ const writeRootShadcn = (cwd: string) => {
   );
 };
 
-const createTypecheckedProject = () => {
+const betterFeedbackTypePaths = {
+  "@betterfeedback/core": ["../packages/core/dist/index.d.mts"],
+  "@betterfeedback/http": ["../packages/http/dist/index.d.mts"],
+  "@betterfeedback/next": ["../packages/next/dist/index.d.mts"],
+  "@betterfeedback/prisma": ["../packages/prisma/dist/index.d.mts"],
+  "@betterfeedback/react": ["../packages/react/dist/index.d.mts"]
+};
+
+const reactTypePaths = {
+  react: ["../packages/react/node_modules/@types/react/index.d.ts"],
+  "react/jsx-runtime": ["../packages/react/node_modules/@types/react/jsx-runtime.d.ts"]
+};
+
+const typecheckedCompilerOptions = (paths: Record<string, string[]> = betterFeedbackTypePaths) => ({
+  strict: true,
+  target: "ES2022",
+  lib: ["ES2022", "DOM"],
+  module: "ESNext",
+  moduleResolution: "bundler",
+  jsx: "react-jsx",
+  types: ["bun"],
+  allowSyntheticDefaultImports: true,
+  esModuleInterop: true,
+  baseUrl: ".",
+  paths: {
+    ...paths,
+    ...reactTypePaths
+  }
+});
+
+const createTypecheckedProject = (
+  options: { betterFeedbackPaths?: boolean; typescriptDependency?: boolean } = {}
+) => {
+  const { betterFeedbackPaths = true, typescriptDependency = true } = options;
   const cwd = mkdtempSync(join(process.cwd(), ".tmp-betterfeedback-doctor-"));
   writeFileSync(
     join(cwd, "package.json"),
@@ -63,7 +97,7 @@ const createTypecheckedProject = () => {
         "@betterfeedback/prisma": "workspace:*",
         "@betterfeedback/react": "workspace:*",
         react: "^19.2.1",
-        typescript: "^5.9.3"
+        ...(typescriptDependency ? { typescript: "^5.9.3" } : {})
       },
       devDependencies: {
         "@types/bun": "^1.3.4",
@@ -74,31 +108,32 @@ const createTypecheckedProject = () => {
   writeFileSync(
     join(cwd, "tsconfig.json"),
     JSON.stringify({
-      compilerOptions: {
-        strict: true,
-        target: "ES2022",
-        lib: ["ES2022", "DOM"],
-        module: "ESNext",
-        moduleResolution: "bundler",
-        jsx: "react-jsx",
-        types: ["bun"],
-        allowSyntheticDefaultImports: true,
-        esModuleInterop: true,
-        baseUrl: ".",
-        paths: {
-          "@betterfeedback/core": ["../packages/core/dist/index.d.mts"],
-          "@betterfeedback/http": ["../packages/http/dist/index.d.mts"],
-          "@betterfeedback/next": ["../packages/next/dist/index.d.mts"],
-          "@betterfeedback/prisma": ["../packages/prisma/dist/index.d.mts"],
-          "@betterfeedback/react": ["../packages/react/dist/index.d.mts"],
-          react: ["../packages/react/node_modules/@types/react/index.d.ts"],
-          "react/jsx-runtime": ["../packages/react/node_modules/@types/react/jsx-runtime.d.ts"]
-        }
-      }
+      compilerOptions: typecheckedCompilerOptions(betterFeedbackPaths ? betterFeedbackTypePaths : {})
     })
   );
 
   return cwd;
+};
+
+const writeBetterFeedbackPackageDeclarations = (cwd: string) => {
+  const packageNames = ["core", "http", "next", "prisma", "react"];
+
+  for (const packageName of packageNames) {
+    const name = `@betterfeedback/${packageName}`;
+    const packageDir = join(cwd, "node_modules", "@betterfeedback", packageName);
+    mkdirSync(packageDir, { recursive: true });
+    writeFileSync(
+      join(packageDir, "package.json"),
+      JSON.stringify({
+        name,
+        exports: {
+          ".": {
+            types: relative(packageDir, join(process.cwd(), "packages", packageName, "dist/index.d.mts")).replaceAll("\\", "/")
+          }
+        }
+      })
+    );
+  }
 };
 
 test("reports a missing package.json as a failure", () => {
@@ -150,6 +185,178 @@ test("passes generated TypeScript check when manifest-tracked files compile", ()
   const cwd = createTypecheckedProject();
 
   try {
+    writeInitialManifest({ cwd });
+
+    expect(runDoctorChecks(cwd)).toContainEqual({
+      status: "pass",
+      label: "Generated TypeScript",
+      message: "manifest-tracked TypeScript files compile"
+    });
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
+});
+
+test("passes generated TypeScript check through package declaration resolution", () => {
+  const cwd = createTypecheckedProject({ betterFeedbackPaths: false });
+
+  try {
+    writeBetterFeedbackPackageDeclarations(cwd);
+    writeInitialManifest({ cwd });
+
+    expect(runDoctorChecks(cwd)).toContainEqual({
+      status: "pass",
+      label: "Generated TypeScript",
+      message: "manifest-tracked TypeScript files compile"
+    });
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
+});
+
+test("passes generated TypeScript check from a relative cwd", () => {
+  const cwd = createTypecheckedProject();
+
+  try {
+    writeInitialManifest({ cwd });
+
+    expect(runDoctorChecks(relative(process.cwd(), cwd))).toContainEqual({
+      status: "pass",
+      label: "Generated TypeScript",
+      message: "manifest-tracked TypeScript files compile"
+    });
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
+});
+
+test("passes generated TypeScript check with hoisted TypeScript", () => {
+  const cwd = createTypecheckedProject({ typescriptDependency: false });
+
+  try {
+    writeInitialManifest({ cwd });
+
+    const checks = runDoctorChecks(cwd);
+    expect(checks).toContainEqual(expect.objectContaining({
+      status: "pass",
+      label: "TypeScript",
+      message: "TypeScript install detected"
+    }));
+    expect(checks).toContainEqual({
+      status: "pass",
+      label: "Generated TypeScript",
+      message: "manifest-tracked TypeScript files compile"
+    });
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
+});
+
+test("passes generated TypeScript check with inherited aliases and ambient declarations", () => {
+  const cwd = createTypecheckedProject({ betterFeedbackPaths: false });
+
+  try {
+    writeRootShadcn(cwd);
+    writeFileSync(
+      join(cwd, "tsconfig.base.json"),
+      JSON.stringify({
+        compilerOptions: typecheckedCompilerOptions({
+          ...betterFeedbackTypePaths,
+          "@/*": ["./*"]
+        })
+      })
+    );
+    writeFileSync(
+      join(cwd, "tsconfig.json"),
+      JSON.stringify({
+        extends: "./tsconfig.base.json"
+      })
+    );
+    writeFileSync(
+      join(cwd, "global.d.ts"),
+      `declare global {
+  type BetterFeedbackHostUserId = string;
+}
+export {};
+`
+    );
+    writeInitialManifest({ cwd });
+
+    const currentUserPath = join(cwd, "betterfeedback/current-user.ts");
+    const currentUserSource = readFileSync(currentUserPath, "utf8");
+    writeFileSync(currentUserPath, `${currentUserSource}\ntype AmbientSmoke = BetterFeedbackHostUserId;\n`);
+
+    expect(runDoctorChecks(cwd)).toContainEqual({
+      status: "pass",
+      label: "Generated TypeScript",
+      message: "manifest-tracked TypeScript files compile"
+    });
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
+});
+
+test("passes generated TypeScript check with inherited aliases when showConfig has no host inputs", () => {
+  const cwd = createTypecheckedProject({ betterFeedbackPaths: false });
+
+  try {
+    writeFileSync(
+      join(cwd, "tsconfig.base.json"),
+      JSON.stringify({
+        compilerOptions: typecheckedCompilerOptions(betterFeedbackTypePaths)
+      })
+    );
+    writeFileSync(
+      join(cwd, "tsconfig.json"),
+      JSON.stringify({
+        extends: "./tsconfig.base.json",
+        include: ["src/**/*.ts"]
+      })
+    );
+    writeInitialManifest({ cwd });
+
+    expect(runDoctorChecks(cwd)).toContainEqual({
+      status: "pass",
+      label: "Generated TypeScript",
+      message: "manifest-tracked TypeScript files compile"
+    });
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
+});
+
+test("passes generated TypeScript check with JSONC tsconfig comments and trailing commas", () => {
+  const cwd = createTypecheckedProject();
+
+  try {
+    writeFileSync(
+      join(cwd, "tsconfig.json"),
+      `{
+  // Host apps commonly keep JSONC comments and trailing commas in tsconfig.
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM",],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "types": ["bun",],
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "baseUrl": ".",
+    "paths": {
+      "@betterfeedback/core": ["../packages/core/dist/index.d.mts",],
+      "@betterfeedback/http": ["../packages/http/dist/index.d.mts",],
+      "@betterfeedback/next": ["../packages/next/dist/index.d.mts",],
+      "@betterfeedback/prisma": ["../packages/prisma/dist/index.d.mts",],
+      "@betterfeedback/react": ["../packages/react/dist/index.d.mts",],
+      "react": ["../packages/react/node_modules/@types/react/index.d.ts",],
+      "react/jsx-runtime": ["../packages/react/node_modules/@types/react/jsx-runtime.d.ts",],
+    },
+  },
+}
+`
+    );
     writeInitialManifest({ cwd });
 
     expect(runDoctorChecks(cwd)).toContainEqual({
