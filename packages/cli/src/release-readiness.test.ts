@@ -151,6 +151,7 @@ test("install docs keep the route handler contract aligned", () => {
   const readme = read("README.md");
   const install = read("docs/install/next-prisma-shadcn.md");
   const doctorSource = read("packages/cli/src/doctor.ts");
+  const integrationSource = read("packages/cli/src/integrations.ts");
   const manifestSource = read("packages/cli/src/manifest.ts");
   const expectedMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
   const expectedExports = [...expectedMethods, "runtime"];
@@ -160,11 +161,12 @@ test("install docs keep the route handler contract aligned", () => {
   }
 
   for (const exportName of expectedExports) {
-    for (const source of [install, doctorSource, manifestSource]) {
+    for (const source of [install, integrationSource, manifestSource]) {
       expect(source).toContain(exportName);
     }
   }
 
+  expect(doctorSource).toContain("integrationDoctorChecks");
   expect(install).toContain("re-exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, and `runtime`");
 });
 

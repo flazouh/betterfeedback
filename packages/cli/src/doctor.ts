@@ -23,7 +23,7 @@ import {
   type UiProfile,
   type WorkspacePackage
 } from "./ui-profile";
-import { nextRouteCandidatePaths } from "./setup";
+import { integrationDoctorChecks } from "./integrations";
 
 type PackageManagerAgent = "npm" | "yarn" | "yarn@berry" | "pnpm" | "pnpm@6" | "bun" | "deno";
 
@@ -514,29 +514,6 @@ const generatedTypeScriptCheck = (
   }
 };
 
-const routeExportsName = (body: string, name: string): boolean => {
-  const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const statementBoundary = "(?:^|[;\\n])\\s*";
-  const directExport = new RegExp(`${statementBoundary}export\\s+(?:const|async\\s+function|function)\\s+${escapedName}\\b`);
-
-  if (directExport.test(body)) return true;
-
-  const exportBlocks = body.matchAll(/(?:^|[;\n])\s*export\s*\{([^}]+)\}/g);
-  for (const block of exportBlocks) {
-    const specifiers = block[1]?.split(",").map((specifier) => specifier.trim()) ?? [];
-    if (
-      specifiers.some((specifier) => {
-        const [localName, exportedName = localName] = specifier.split(/\s+as\s+/).map((part) => part.trim());
-        return localName === name || exportedName === name;
-      })
-    ) {
-      return true;
-    }
-  }
-
-  return false;
-};
-
 const exportsBooleanConst = (body: string, name: string, value: boolean): boolean => {
   const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const escapedValue = value ? "true" : "false";
@@ -803,74 +780,6 @@ const uiProfileChecks = (cwd: string, manifest: BetterFeedbackManifest): CheckRe
   }
 
   return checks;
-};
-
-const nextRouteChecks = (cwd: string, pkg: PackageJson, packages: WorkspacePackage[] = []): CheckResult[] => {
-  const candidates = nextRouteCandidatePaths(cwd, pkg, packages);
-
-  if (candidates.length === 0) {
-    return [
-      {
-        status: "warn",
-        label: "Next route",
-        message: "No Next.js app detected for App Router mounting",
-        detail: "Next package or next.config.* not found in root/workspace packages",
-        fix: "Use .betterfeedback/prompts/route-handler.md to wire the host framework route, or run setup in a Next.js App Router app."
-      }
-    ];
-  }
-
-  const found = candidates
-    .map((path) => ({ path, body: readIfExists(cwd, path) }))
-    .find((candidate): candidate is { path: string; body: string } => candidate.body !== null);
-
-  if (!found) {
-    return [
-      {
-        status: "warn",
-        label: "Next route",
-        message: "BetterFeedback API route is not mounted",
-        detail: candidates.join(", "),
-        fix: "Create app/api/betterfeedback/feedback/route.ts and re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers."
-      }
-    ];
-  }
-
-  const requiredExports = ["GET", "POST", "PUT", "PATCH", "DELETE", "runtime"];
-  const missingExports = requiredExports.filter((name) => !routeExportsName(found.body, name));
-
-  if (!found.body.includes("betterfeedback/route-handlers") && !found.body.includes("betterfeedback/route-handlers.ts")) {
-    return [
-      {
-        status: "warn",
-        label: "Next route",
-        message: "BetterFeedback API route does not reference route-handlers",
-        detail: found.path,
-        fix: "Re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers."
-      }
-    ];
-  }
-
-  if (missingExports.length > 0) {
-    return [
-      {
-        status: "warn",
-        label: "Next route",
-        message: "BetterFeedback API route is missing exports",
-        detail: `${found.path}: ${missingExports.join(", ")}`,
-        fix: "Re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers."
-      }
-    ];
-  }
-
-  return [
-    {
-      status: "pass",
-      label: "Next route",
-      message: "BetterFeedback API route is mounted",
-      detail: found.path
-    }
-  ];
 };
 
 const prismaConfigCandidates = ["prisma.config.ts", "prisma.config.mts", "prisma.config.cts", "prisma.config.js"];
@@ -1775,7 +1684,7 @@ export const runDoctorChecks = (cwd: string): CheckResult[] => {
     checks.push(
       ...uiProfileChecks(cwd, manifest.manifest),
       ...shadcnChecks(cwd, packages),
-      ...nextRouteChecks(cwd, pkg, packages),
+      ...integrationDoctorChecks({ cwd, pkg, packages }),
       ...prismaSetupChecks(cwd, pkg, manifest.manifest.schemaPrefix, packages),
       currentUserSetupCheck(cwd),
       scopeSetupCheck(cwd, manifest.manifest.mode),

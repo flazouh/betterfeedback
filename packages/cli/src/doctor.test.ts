@@ -449,7 +449,8 @@ test("warns when generated setup glue is still stubbed", () => {
     label: "Next route",
     message: "No Next.js app detected for App Router mounting",
     detail: "Next package or next.config.* not found in root/workspace packages",
-    fix: "Use .betterfeedback/prompts/route-handler.md to wire the host framework route, or run setup in a Next.js App Router app."
+    fix: "Use .betterfeedback/prompts/route-handler.md to wire the host framework route, or run setup in a Next.js App Router app.",
+    promptPath: ".betterfeedback/prompts/route-handler.md"
   });
   expect(checks).toContainEqual({
     status: "warn",
@@ -1440,7 +1441,8 @@ test("warns when the Next route is present but incomplete", () => {
     label: "Next route",
     message: "BetterFeedback API route is missing exports",
     detail: "src/app/api/betterfeedback/feedback/route.ts: PUT, PATCH, DELETE, runtime",
-    fix: "Re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers."
+    fix: "Re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers.",
+    promptPath: ".betterfeedback/prompts/route-handler.md"
   });
 });
 
@@ -1462,7 +1464,8 @@ test("warns when the Next route only mentions required exports in comments", () 
     label: "Next route",
     message: "BetterFeedback API route is missing exports",
     detail: "src/app/api/betterfeedback/feedback/route.ts: GET, POST, PUT, PATCH, DELETE, runtime",
-    fix: "Re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers."
+    fix: "Re-export GET, POST, PUT, PATCH, DELETE, and runtime from betterfeedback/route-handlers.",
+    promptPath: ".betterfeedback/prompts/route-handler.md"
   });
 });
 

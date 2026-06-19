@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { setupIntegrationActions } from "./integrations";
 import { readManifest } from "./manifest";
 import { detectWorkspacePackages, workspaceFileCandidates, type PackageJson, type WorkspacePackage } from "./ui-profile";
 
 export type SetupActionStatus = "ready" | "planned" | "applied" | "blocked";
-export type SetupActionKey = "next-route" | "prisma-schema" | "repository";
+export type SetupActionKey = "next-route" | "prisma-schema" | "repository" | (string & {});
 
 export type SetupAction = {
   key: SetupActionKey;
@@ -51,107 +52,6 @@ const withoutExtension = (path: string): string => path.replace(/\.[cm]?[tj]sx?$
 const relativeImport = (fromDir: string, toPath: string): string => {
   const value = withoutExtension(relative(fromDir, toPath).replaceAll("\\", "/"));
   return value.startsWith(".") ? value : `./${value}`;
-};
-
-const hasDependency = (pkg: PackageJson, dependencyName: string): boolean =>
-  Boolean(pkg.dependencies?.[dependencyName] ?? pkg.devDependencies?.[dependencyName]);
-
-const nextConfigCandidates = ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.mts"];
-
-const hasNextConfig = (cwd: string, packagePath = ""): boolean =>
-  nextConfigCandidates.some((path) => existsSync(join(cwd, packagePath, path)));
-
-const isNextPackage = (cwd: string, pkg: PackageJson, packagePath = ""): boolean =>
-  hasDependency(pkg, "next") || hasNextConfig(cwd, packagePath);
-
-const routeRootCandidates = (cwd: string, pkg: PackageJson, packages: WorkspacePackage[]): string[] =>
-  unique([
-    ...(isNextPackage(cwd, pkg) ? ["app", "src/app"] : []),
-    ...packages.flatMap((workspacePackage) => {
-      if (!isNextPackage(cwd, workspacePackage.packageJson, workspacePackage.path)) return [];
-      return [join(workspacePackage.path, "app"), join(workspacePackage.path, "src/app")];
-    })
-  ]);
-
-export const nextRouteCandidatePaths = (cwd: string, pkg: PackageJson, packages: WorkspacePackage[] = []): string[] =>
-  unique(
-    routeRootCandidates(cwd, pkg, packages).flatMap((root) => [
-      join(root, "api/betterfeedback/feedback/route.ts"),
-      join(root, "api/betterfeedback/feedback/route.tsx")
-    ])
-  );
-
-const routePathForRoot = (root: string): string => join(root, "api/betterfeedback/feedback/route.ts");
-
-const routeBody = (cwd: string, routePath: string): string => {
-  const routeDir = dirname(join(cwd, routePath));
-  const routeHandlersPath = join(cwd, "betterfeedback/route-handlers.ts");
-  return `export { DELETE, GET, PATCH, POST, PUT, runtime } from "${relativeImport(routeDir, routeHandlersPath)}";
-`;
-};
-
-const planNextRoute = (cwd: string, pkg: PackageJson, packages: WorkspacePackage[], apply: boolean): SetupAction => {
-  const candidates = nextRouteCandidatePaths(cwd, pkg, packages);
-  const existing = candidates
-    .map((path) => ({ path, body: readIfExists(cwd, path) }))
-    .find((candidate): candidate is { path: string; body: string } => candidate.body !== null);
-
-  if (existing) {
-    return existing.body.includes("betterfeedback/route-handlers")
-      ? {
-          key: "next-route",
-          label: "Next route",
-          status: "ready",
-          path: existing.path,
-          message: "BetterFeedback route is already mounted"
-        }
-      : {
-          key: "next-route",
-          label: "Next route",
-          status: "blocked",
-          path: existing.path,
-          message: "existing route needs review before BetterFeedback can edit it",
-          promptPath: ".betterfeedback/prompts/route-handler.md"
-        };
-  }
-
-  const roots = routeRootCandidates(cwd, pkg, packages).filter((path) => existsSync(join(cwd, path)));
-  if (roots.length !== 1) {
-    return {
-      key: "next-route",
-      label: "Next route",
-      status: "blocked",
-      message: roots.length === 0 ? "no Next.js App Router root found" : "multiple App Router roots found",
-      detail: roots.length > 0 ? roots.join(", ") : "Next package or next.config.* not detected in root/workspace packages",
-      promptPath: ".betterfeedback/prompts/route-handler.md"
-    };
-  }
-
-  const root = roots[0];
-  if (!root) {
-    return {
-      key: "next-route",
-      label: "Next route",
-      status: "blocked",
-      message: "no Next.js App Router root found",
-      detail: "Next package or next.config.* not detected in root/workspace packages",
-      promptPath: ".betterfeedback/prompts/route-handler.md"
-    };
-  }
-
-  const path = routePathForRoot(root);
-  if (apply) {
-    mkdirSync(dirname(join(cwd, path)), { recursive: true });
-    writeFileSync(join(cwd, path), routeBody(cwd, path));
-  }
-
-  return {
-    key: "next-route",
-    label: "Next route",
-    status: apply ? "applied" : "planned",
-    path,
-    message: apply ? "mounted BetterFeedback route" : "would mount BetterFeedback route"
-  };
 };
 
 const planPrismaSchema = (cwd: string, packages: WorkspacePackage[], schemaPrefix: string, apply: boolean): SetupAction => {
@@ -479,8 +379,9 @@ export const setupBetterFeedback = (cwd: string, apply = false): SetupResult => 
   }
 
   const packages = detectWorkspacePackages(cwd, pkg);
+  const context = { cwd, pkg, packages };
   const actions = [
-    planNextRoute(cwd, pkg, packages, apply),
+    ...setupIntegrationActions(context, apply),
     planPrismaSchema(cwd, packages, manifest.manifest.schemaPrefix, apply),
     planRepository(cwd, packages, apply)
   ];
