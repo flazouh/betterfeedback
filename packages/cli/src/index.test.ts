@@ -327,6 +327,43 @@ test("renders doctor output", () => {
   expect(result.stdout).toContain("Use the BetterFeedback setup prompts");
 });
 
+test("doctor and setup handoffs name detected route integration targets", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "betterfeedback-cli-"));
+  writeFileSync(
+    join(cwd, "package.json"),
+    JSON.stringify({
+      dependencies: {
+        "@effect/platform": "^0.90.0",
+        "@tanstack/react-start": "^1.95.0",
+        typescript: "^5.9.3"
+      }
+    })
+  );
+  mkdirSync(join(cwd, "src"), { recursive: true });
+  writeFileSync(
+    join(cwd, "src/server.ts"),
+    `import { HttpApiBuilder } from "@effect/platform";
+export const ApiLayer = HttpApiBuilder.api({} as never);
+`
+  );
+
+  try {
+    runCli(["bun", "betterfeedback", "init", "--no-color"], cwd);
+
+    const doctor = runCli(["bun", "betterfeedback", "doctor", "--no-color"], cwd);
+    expect(doctor.stdout).toContain("Route: TanStack Start (.) target /api/betterfeedback/feedback");
+    expect(doctor.stdout).toContain("Route: Effect HttpApi (src/server.ts) target /api/betterfeedback/feedback");
+    expect(doctor.stdout).toContain("createBetterFeedbackRequestHandler");
+
+    const setup = runCli(["bun", "betterfeedback", "setup", "--no-color"], cwd);
+    expect(setup.stdout).toContain("Agent handoff");
+    expect(setup.stdout).toContain("Route: TanStack Start (.) target /api/betterfeedback/feedback");
+    expect(setup.stdout).toContain("Route: Effect HttpApi (src/server.ts) target /api/betterfeedback/feedback");
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
+});
+
 test("reports unknown commands", () => {
   const result = runCli(["bun", "betterfeedback", "wat", "--no-color"], "/tmp/project");
   expect(result.exitCode).toBe(1);

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   detectCliIntegrations,
+  integrationHandoffLines,
   integrationDoctorChecks,
   nextRouteCandidatePaths,
   setupIntegrationActions
@@ -51,6 +52,14 @@ test("detects Next App Router only from Next signals", () => {
         status: "planned",
         path: "app/api/betterfeedback/feedback/route.ts"
       })
+    );
+    expect(integrationHandoffLines(context)).toContain(
+      "Route: Next App Router (.) target app/api/betterfeedback/feedback/route.ts; setup can mount the generated handler when one App Router root is unambiguous."
+    );
+    mkdirSync(join(cwd, "app/api/betterfeedback/feedback"), { recursive: true });
+    writeFileSync(join(cwd, "app/api/betterfeedback/feedback/route.ts"), "export const GET = () => new Response();");
+    expect(integrationHandoffLines(contextFor(cwd))).toContain(
+      "Route: Next App Router (.) target app/api/betterfeedback/feedback/route.ts; keep it re-exporting the generated handler."
     );
   } finally {
     rmSync(cwd, { force: true, recursive: true });
@@ -128,6 +137,48 @@ test("detects TanStack Start separately from Router-only SPA installs", () => {
         promptPath: ".betterfeedback/prompts/route-handler.md"
       })
     );
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
+});
+
+test("renders handoff lines from detected integrations", () => {
+  const cwd = createFixture({
+    workspaces: ["packages/*"]
+  });
+
+  try {
+    mkdirSync(join(cwd, "packages/start"), { recursive: true });
+    mkdirSync(join(cwd, "packages/backend/src"), { recursive: true });
+    writeFileSync(
+      join(cwd, "packages/start/package.json"),
+      JSON.stringify({
+        name: "@fixture/start",
+        dependencies: {
+          "@tanstack/react-start": "^1.95.0"
+        }
+      })
+    );
+    writeFileSync(
+      join(cwd, "packages/backend/package.json"),
+      JSON.stringify({
+        name: "@fixture/backend",
+        dependencies: {
+          "@effect/platform": "^0.90.0"
+        }
+      })
+    );
+    writeFileSync(
+      join(cwd, "packages/backend/src/server.ts"),
+      `import { HttpApiBuilder } from "@effect/platform";
+export const ApiLayer = HttpApiBuilder.api({} as never);
+`
+    );
+
+    expect(integrationHandoffLines(contextFor(cwd))).toEqual([
+      "Route: TanStack Start (packages/start) target /api/betterfeedback/feedback; wire it with createBetterFeedbackRequestHandler from @betterfeedback/http.",
+      "Route: Effect HttpApi (packages/backend/src/server.ts) target /api/betterfeedback/feedback; extend the HttpApi contract and bridge it to createBetterFeedbackRequestHandler."
+    ]);
   } finally {
     rmSync(cwd, { force: true, recursive: true });
   }

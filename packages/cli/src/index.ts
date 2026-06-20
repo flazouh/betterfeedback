@@ -16,6 +16,7 @@ import {
 import { renderBox, renderChecks, renderPill, summarizeChecks, type CheckResult } from "./render";
 import { createTheme, type ColorMode } from "./theme";
 import { runDoctorChecks } from "./doctor";
+import { integrationHandoffLines } from "./integrations";
 import {
   getGeneratedFileStatus,
   getUiProfileStatus,
@@ -26,6 +27,7 @@ import {
   type BetterFeedbackManifest
 } from "./manifest";
 import { setupBetterFeedback, type SetupActionStatus } from "./setup";
+import { detectWorkspacePackages, type PackageJson } from "./ui-profile";
 
 export type BetterFeedbackCliCommand = "init" | "setup" | "doctor" | "status" | "upgrade" | "uninstall" | "export" | "import";
 
@@ -122,6 +124,14 @@ const optionValue = (args: readonly string[], name: string): string | undefined 
 
 const resolvePath = (cwd: string, path: string): string => (isAbsolute(path) ? path : join(cwd, path));
 
+const readPackageJson = (cwd: string): PackageJson | null => {
+  try {
+    return JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")) as PackageJson;
+  } catch {
+    return null;
+  }
+};
+
 type InitMode = "single-scope" | "scoped";
 type InitOptions = { mode?: InitMode; schemaPrefix?: string };
 
@@ -186,8 +196,28 @@ const parseSnapshotFields = (value: string | undefined): UserSnapshotField[] | u
   return fields as UserSnapshotField[];
 };
 
-const agentCommand = (cwd: string): string =>
-  `Use the BetterFeedback setup prompts in ${cwd}/.betterfeedback/prompts. Wire the host app current user, permission adapter, scope resolver, Prisma repository, Next.js route, user widget, and moderator panel. Preserve app-owned files, keep adapters fail-closed, then run betterfeedback doctor.`;
+const frameworkHandoffLines = (cwd: string): string[] => {
+  const pkg = readPackageJson(cwd);
+
+  if (!pkg) {
+    return ["Route: Use .betterfeedback/prompts/route-handler.md to mount /api/betterfeedback/feedback in the host server framework."];
+  }
+
+  return integrationHandoffLines({
+    cwd,
+    pkg,
+    packages: detectWorkspacePackages(cwd, pkg)
+  });
+};
+
+const setupPromptHandoffLines = (cwd: string): string[] => [
+  `Use the BetterFeedback setup prompts in ${cwd}/.betterfeedback/prompts.`,
+  "Wire the host app current user, permissions, scope, Prisma repository, user widget, and moderator panel.",
+  ...frameworkHandoffLines(cwd),
+  "Preserve app-owned files, keep adapters fail-closed, then run betterfeedback doctor."
+];
+
+const agentCommand = (cwd: string): string => setupPromptHandoffLines(cwd).join(" ");
 
 const help = (colorMode: ColorMode): string => {
   const theme = createTheme(colorMode);
@@ -263,7 +293,7 @@ ${renderBox("Agent handoff", [
     : summary.warn > 0
     ? "Wire the remaining adapters, then rerun doctor."
     : "Ship the widget where users already work.",
-  agentCommand(cwd)
+  ...setupPromptHandoffLines(cwd)
 ])}
 `;
 };
@@ -515,6 +545,11 @@ ${theme.heading("Actions:")}
 ${actionLines}
 
 ${theme.heading("Next:")} ${next}
+
+${renderBox("Agent handoff", [
+  "Use setup output for safe mechanical glue; use prompts for framework-specific or app-owned decisions.",
+  ...setupPromptHandoffLines(cwd)
+])}
 `
   };
 };

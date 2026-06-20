@@ -24,12 +24,14 @@ export type IntegrationAdapter = {
   id: IntegrationId;
   label: string;
   detect(context: IntegrationContext): IntegrationDetection;
+  handoffLines?(context: IntegrationContext): string[];
   setupActions?(context: IntegrationContext, apply: boolean): SetupAction[];
   doctorChecks?(context: IntegrationContext): CheckResult[];
 };
 
 const routePromptPath = ".betterfeedback/prompts/route-handler.md";
 const uiPromptPath = ".betterfeedback/prompts/ui-component.md";
+const feedbackEndpointPath = "/api/betterfeedback/feedback";
 
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
 
@@ -103,6 +105,9 @@ const relativeImport = (fromDir: string, toPath: string): string => {
   const value = withoutExtension(relative(fromDir, toPath).replaceAll("\\", "/"));
   return value.startsWith(".") ? value : `./${value}`;
 };
+
+const detectionLabel = (detection: IntegrationDetection): string =>
+  `${detection.label}${detection.detail ? ` (${detection.detail})` : ""}`;
 
 const routeExportsName = (body: string, name: string): boolean => {
   const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -300,6 +305,23 @@ const nextAppRouterIntegration: IntegrationAdapter = {
       promptPath: routePromptPath
     };
   },
+  handoffLines(context) {
+    const detection = this.detect(context);
+    if (!detection.detected) return [];
+
+    const routeTargets = nextRouteCandidatePaths(context);
+    const mountedRouteTarget = routeTargets.find((path) => existsSync(join(context.cwd, path)));
+    const routeTarget =
+      mountedRouteTarget ??
+      routeTargets.find((path) => path.endsWith("/route.ts")) ??
+      "app/api/betterfeedback/feedback/route.ts";
+    const routeGuidance = mountedRouteTarget
+      ? "keep it re-exporting the generated handler."
+      : "setup can mount the generated handler when one App Router root is unambiguous.";
+    return [
+      `Route: ${detectionLabel(detection)} target ${routeTarget}; ${routeGuidance}`
+    ];
+  },
   setupActions(context, apply) {
     return [planNextRoute(context, apply)];
   },
@@ -320,6 +342,14 @@ const tanStackStartIntegration: IntegrationAdapter = {
       ...(scopes.length > 0 ? { detail: scopes.map((scope) => scope.path || ".").join(", ") } : {}),
       promptPath: routePromptPath
     };
+  },
+  handoffLines(context) {
+    const detection = this.detect(context);
+    if (!detection.detected) return [];
+
+    return [
+      `Route: ${detectionLabel(detection)} target ${feedbackEndpointPath}; wire it with createBetterFeedbackRequestHandler from @betterfeedback/http.`
+    ];
   },
   doctorChecks(context) {
     const detection = this.detect(context);
@@ -350,6 +380,14 @@ const tanStackRouterSpaIntegration: IntegrationAdapter = {
       ...(scopes.length > 0 ? { detail: scopes.map((scope) => scope.path || ".").join(", ") } : {}),
       promptPath: uiPromptPath
     };
+  },
+  handoffLines(context) {
+    const detection = this.detect(context);
+    if (!detection.detected) return [];
+
+    return [
+      `UI: ${detectionLabel(detection)} should mount BetterFeedbackWidget and BetterFeedbackKanbanBoard in the route tree; the backend endpoint still lives at ${feedbackEndpointPath} in the server framework.`
+    ];
   },
   doctorChecks(context) {
     const detection = this.detect(context);
@@ -402,6 +440,14 @@ const effectHttpApiIntegration: IntegrationAdapter = {
       promptPath: routePromptPath
     };
   },
+  handoffLines(context) {
+    const detection = this.detect(context);
+    if (!detection.detected) return [];
+
+    return [
+      `Route: ${detectionLabel(detection)} target ${feedbackEndpointPath}; extend the HttpApi contract and bridge it to createBetterFeedbackRequestHandler.`
+    ];
+  },
   doctorChecks(context) {
     const detection = this.detect(context);
     if (!detection.detected) return [];
@@ -427,6 +473,16 @@ export const integrationAdapters: IntegrationAdapter[] = [
 
 export const detectCliIntegrations = (context: IntegrationContext): IntegrationDetection[] =>
   integrationAdapters.map((adapter) => adapter.detect(context));
+
+export const integrationHandoffLines = (context: IntegrationContext): string[] => {
+  const lines = integrationAdapters.flatMap((adapter) => adapter.handoffLines?.(context) ?? []);
+
+  return lines.length
+    ? lines
+    : [
+        `Route: Mount ${feedbackEndpointPath} with the host server framework using ${routePromptPath}.`
+      ];
+};
 
 export const setupIntegrationActions = (context: IntegrationContext, apply: boolean): SetupAction[] =>
   integrationAdapters.flatMap((adapter) => adapter.setupActions?.(context, apply) ?? []);
