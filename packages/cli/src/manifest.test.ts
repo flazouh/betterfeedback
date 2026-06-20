@@ -348,6 +348,57 @@ test("writes an initial manifest and setup prompts", async () => {
   }
 });
 
+test("writes framework-aware route setup prompts", async () => {
+  const cwd = await createProject();
+  writeFileSync(
+    join(cwd, "package.json"),
+    JSON.stringify({
+      dependencies: {
+        typescript: "^5.9.3"
+      },
+      workspaces: ["packages/*"]
+    })
+  );
+  mkdirSync(join(cwd, "packages/landing/src/app"), { recursive: true });
+  mkdirSync(join(cwd, "packages/backend/src"), { recursive: true });
+  writeFileSync(
+    join(cwd, "packages/landing/package.json"),
+    JSON.stringify({
+      name: "@fixture/landing",
+      dependencies: {
+        "@tanstack/react-router": "^1.95.0"
+      }
+    })
+  );
+  writeFileSync(
+    join(cwd, "packages/backend/package.json"),
+    JSON.stringify({
+      name: "@fixture/backend",
+      dependencies: {
+        "@effect/platform": "^0.90.0"
+      }
+    })
+  );
+  writeFileSync(
+    join(cwd, "packages/backend/src/server.ts"),
+    `import { HttpApiBuilder } from "@effect/platform";
+export const ApiLayer = HttpApiBuilder.api({} as never);
+`
+  );
+
+  writeInitialManifest({ cwd });
+
+  const routePrompt = readFileSync(join(cwd, ".betterfeedback/prompts/route-handler.md"), "utf8");
+  expect(routePrompt).toContain("Detected route integrations:");
+  expect(routePrompt).toContain("- TanStack Router SPA: packages/landing");
+  expect(routePrompt).toContain("- Effect HttpApi: packages/backend/src/server.ts");
+  expect(routePrompt).toContain("Import `createBetterFeedbackRequestHandler` from `@betterfeedback/http`.");
+  expect(routePrompt).toContain("TanStack Start path:");
+  expect(routePrompt).toContain("Effect HttpApi path:");
+  expect(routePrompt).toContain("Do not bypass the existing HttpApi contract");
+  expect(routePrompt).toContain("while the backend endpoint lives in the server package");
+});
+
 test("writes native UI profile metadata from host shadcn config", async () => {
   const cwd = await createProject();
   writeRootShadcn(cwd);

@@ -188,7 +188,7 @@
     },
     {
       "path": ".betterfeedback/prompts/route-handler.md",
-      "purpose": "Wire Next.js App Router handlers to the host app Prisma client."
+      "purpose": "Wire BetterFeedback route handlers to the host app server framework and Prisma client."
     },
     {
       "path": ".betterfeedback/prompts/ui-component.md",

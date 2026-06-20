@@ -4,6 +4,7 @@ import { dirname, join, relative } from "node:path";
 import { createPostgresMigrationSql, createPostgresSeedSql, createPrismaSchema } from "@betterfeedback/prisma";
 import { Schema } from "effect";
 import { installedFeatureNames } from "./feature-units";
+import { detectCliIntegrations, type IntegrationDetection } from "./integrations";
 import {
   renderReactShadcnButtonImport,
   renderReactShadcnCardImportWithoutAction,
@@ -241,7 +242,7 @@ const promptFiles = [
   },
   {
     path: ".betterfeedback/prompts/route-handler.md",
-    purpose: "Wire Next.js App Router handlers to the host app Prisma client."
+    purpose: "Wire BetterFeedback route handlers to the host app server framework and Prisma client."
   },
   {
     path: ".betterfeedback/prompts/ui-component.md",
@@ -2701,27 +2702,76 @@ const mergeGeneratedFiles = (
   return [...byPath.values()];
 };
 
-const routePromptBody = (): string => `# BetterFeedback Route Handler Setup Prompt
+const detectManifestIntegrations = (cwd: string): IntegrationDetection[] => {
+  const rootPackageJson = readRootPackageJson(cwd) ?? {};
+  return detectCliIntegrations({
+    cwd,
+    pkg: rootPackageJson,
+    packages: detectWorkspacePackages(cwd, rootPackageJson)
+  });
+};
 
-Wire BetterFeedback into this app's Next.js App Router and Prisma client.
+const routeIntegrationSummary = (integrations: readonly IntegrationDetection[]): string => {
+  const detected = integrations.filter((integration) => integration.detected);
+
+  if (detected.length === 0) {
+    return "Detected route integrations:\n- None. Use the Fetch-compatible handler path below and adapt it to the host server framework.";
+  }
+
+  return `Detected route integrations:
+${detected
+  .map((integration) => `- ${integration.label}${integration.detail ? `: ${integration.detail}` : ""}`)
+  .join("\n")}`;
+};
+
+const routePromptBody = (integrations: readonly IntegrationDetection[] = []): string => `# BetterFeedback Route Handler Setup Prompt
+
+Wire BetterFeedback into this app's server framework and Prisma client.
+
+${routeIntegrationSummary(integrations)}
 
 Agent task:
 
 1. Replace \`betterfeedback/repository.ts\` with \`createPrismaBetterFeedbackRepository(prisma)\` using the app's existing Prisma client.
-2. Create \`app/api/betterfeedback/feedback/route.ts\` or the nearest equivalent route file.
+2. Paste or merge \`.betterfeedback/prisma/schema.prisma\` into the app's Prisma schema.
+3. Review \`.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql\` before running Prisma Migrate.
+4. Review and adapt \`.betterfeedback/prisma/seed.sql\`, then run it after migrations so the default boards and statuses exist.
+5. If this app uses a custom repository, implement \`mergeFeedbackData\` for explicit copy/move merge policies or keep it unavailable so copy/move requests fail instead of silently moving votes, comments, or attachments.
+6. Mount one HTTP endpoint at \`/api/betterfeedback/feedback\` that forwards \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, and \`DELETE\` to BetterFeedback.
+7. Add route wiring contract checks that prove all supported methods reach the generated BetterFeedback handler instead of bypassing the core service.
+8. Run \`betterfeedback doctor\` and add a small request-level test for signed-in create/list/comment/vote feedback.
+
+Next.js App Router path:
+
+1. Keep \`betterfeedback/route-handlers.ts\` as the shared app-owned handler module.
+2. Create \`app/api/betterfeedback/feedback/route.ts\`, \`src/app/api/betterfeedback/feedback/route.ts\`, or the matching package-local App Router path.
 3. Re-export \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, \`DELETE\`, and \`runtime\` from \`betterfeedback/route-handlers.ts\`.
-4. Paste or merge \`.betterfeedback/prisma/schema.prisma\` into the app's Prisma schema.
-5. Review \`.betterfeedback/prisma/migrations/0001_betterfeedback_init.sql\` before running Prisma Migrate.
-6. Review and adapt \`.betterfeedback/prisma/seed.sql\`, then run it after migrations so the default boards and statuses exist.
-7. If this app uses a custom repository, implement \`mergeFeedbackData\` for explicit copy/move merge policies or keep it unavailable so copy/move requests fail instead of silently moving votes, comments, or attachments.
-8. Add route wiring contract checks that prove \`GET\`, \`POST\`, \`PUT\`, \`PATCH\`, and \`DELETE\` reach \`betterfeedback/route-handlers.ts\` instead of bypassing the core service.
-9. Run \`betterfeedback doctor\` and add a small request-level test for signed-in create/list/comment/vote feedback.
+
+Fetch-compatible server path:
+
+1. Import \`createBetterFeedbackRequestHandler\` from \`@betterfeedback/http\`.
+2. Create a host-owned route module that builds \`const handleBetterFeedback = createBetterFeedbackRequestHandler(betterFeedbackConfig, { boardSlug: "bug-reports" })\`.
+3. Convert the host framework's incoming request into a standard \`Request\` without dropping method, URL, headers, or body.
+4. Return the resulting standard \`Response\`, preserving status, headers, and body.
+
+TanStack Start path:
+
+1. Add a server route for \`/api/betterfeedback/feedback\` using TanStack Start's server route API.
+2. Delegate every method to \`createBetterFeedbackRequestHandler(betterFeedbackConfig, { boardSlug: "bug-reports" })\`.
+3. Keep the UI route placement separate: TanStack Router SPA packages should mount \`BetterFeedbackWidget\` and \`BetterFeedbackKanbanBoard\` in the route tree, while the backend endpoint lives in the server package.
+
+Effect HttpApi path:
+
+1. Extend the host HttpApi contract with a BetterFeedback group or endpoint for \`/api/betterfeedback/feedback\`.
+2. Implement that endpoint by calling \`createBetterFeedbackRequestHandler(betterFeedbackConfig, { boardSlug: "bug-reports" })\`.
+3. Bridge Effect's request/response types to standard \`Request\` and \`Response\` while preserving the app's auth middleware, CORS policy, error handling, and route tests.
+4. Do not bypass the existing HttpApi contract or mount an untyped side-channel route unless the app already has a reviewed escape hatch for raw Fetch handlers.
 
 Constraints:
 
 - Keep the generated schema and route glue app-owned and reviewable.
 - Do not add foreign keys to the app's user table; use user snapshots and host user ids.
-- Keep route handlers on the Node.js runtime for database-backed flows.
+- Keep Next route handlers on the Node.js runtime for database-backed flows.
 - Fail closed when current user, permissions, or scope cannot be resolved.
 - Contract checks should cover signed-in create/list, signed-out auth-required, denied permission, scoped list isolation when scoped mode is enabled, explicit merge copy/move policy behavior, and malformed payloads returning \`invalid_request\`.
 `;
@@ -2953,7 +3003,11 @@ Constraints:
 - Keep database schema and migration application inside the host app's normal review process.
 `;
 
-const promptBody = (purpose: string, uiProfile?: UiProfileMetadata | null): string => {
+const promptBody = (
+  purpose: string,
+  uiProfile?: UiProfileMetadata | null,
+  integrations: readonly IntegrationDetection[] = []
+): string => {
   if (purpose.includes("current-user")) {
     return currentUserPromptBody();
   }
@@ -2966,8 +3020,8 @@ const promptBody = (purpose: string, uiProfile?: UiProfileMetadata | null): stri
     return scopePromptBody();
   }
 
-  if (purpose.includes("Next.js App Router")) {
-    return routePromptBody();
+  if (purpose.includes("route handlers")) {
+    return routePromptBody(integrations);
   }
 
   if (purpose.includes("UI component")) {
@@ -3125,6 +3179,7 @@ export const writeInitialManifest = (options: InitOptions): InitResult => {
   const schemaPrefix = existing?.schemaPrefix ?? options.schemaPrefix ?? "betterfeedback_";
   const mode = existing?.mode ?? options.mode ?? "single-scope";
   const detectedUiProfile = detectManifestUiProfile(cwd, now);
+  const detectedIntegrations = detectManifestIntegrations(cwd);
   const requiredGeneratedFiles = requiredGeneratedFilesFor(schemaPrefix, mode, detectedUiProfile);
 
   const manifest: BetterFeedbackManifest = existing ?? {
@@ -3158,7 +3213,7 @@ export const writeInitialManifest = (options: InitOptions): InitResult => {
       continue;
     }
 
-    writeFileSync(absolutePath, promptBody(prompt.purpose, nextManifest.uiProfile));
+    writeFileSync(absolutePath, promptBody(prompt.purpose, nextManifest.uiProfile, detectedIntegrations));
     created.push(prompt.path);
   }
 
@@ -3194,6 +3249,7 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
 
   const now = new Date().toISOString();
   const nextManifest = nextRequiredManifest(read.manifest, now, options.cwd);
+  const detectedIntegrations = detectManifestIntegrations(options.cwd);
   const preserved: string[] = [];
   const wouldCreate: string[] = [];
   const created: string[] = [];
@@ -3207,7 +3263,7 @@ export const upgradeManifest = (options: UpgradeOptions): UpgradeResult => {
   const requiredFiles = [
     ...promptFiles.map((prompt) => ({
       path: prompt.path,
-      body: promptBody(prompt.purpose, nextManifest.uiProfile)
+      body: promptBody(prompt.purpose, nextManifest.uiProfile, detectedIntegrations)
     })),
     ...latestGeneratedFiles.map((file) => ({
       path: file.path,
